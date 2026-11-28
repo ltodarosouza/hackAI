@@ -10,7 +10,8 @@ import { Avatar, StatusRing, spring, statusMeta } from "./ui";
 export function ProcessingRail() {
   const { status, turmaIniciada, prontos } = useDemo();
   const busy = Object.values(status).some((s) => s === "lendo" || s === "corrigindo");
-  const visible = turmaIniciada || busy;
+  // some quando a turma inteira termina, para não cobrir o conteúdo
+  const visible = busy || (turmaIniciada && prontos.length < STUDENTS.length);
   const atual = STUDENTS.find((s) => status[s.id] === "lendo" || status[s.id] === "corrigindo");
 
   return (

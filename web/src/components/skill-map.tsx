@@ -133,7 +133,8 @@ export function SkillMap({ students, total, pulse, selectedNode, selectedStudent
       {SKILLS.map((k) => {
         const nRaiz = raiz[k.id] ?? 0;
         const nPassa = passa[k.id] ?? 0;
-        const ratio = Math.max(nRaiz / total, (nPassa / total) * 0.45);
+        // 1.6× para que a raiz dominante (≈ metade da turma) chegue ao vermelho
+        const ratio = Math.min(1, Math.max((nRaiz / total) * 1.6, (nPassa / total) * 0.6));
         const hot = ratio > 0.3;
         const filtrado =
           (filtro === "antigos" && k.serie === "EM") || (filtro === "atual" && k.serie !== "EM");
