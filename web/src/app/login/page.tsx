@@ -29,13 +29,12 @@ export default function Login() {
   const valido = EMAIL_OK.test(email) && senha.length >= 6;
 
   const [erro, setErro] = useState<string | null>(null);
+  const [criar, setCriar] = useState(false);
 
   const enviar = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setTocado({ email: true, senha: true });
     if (!valido) return;
-    // "Criar conta com este e-mail" também é um botão de envio do formulário
-    const criar = (e.nativeEvent as SubmitEvent).submitter?.dataset.acao === "criar";
     const emailLimpo = email.trim().toLowerCase();
     setErro(null);
     setEnviando(true);
@@ -71,9 +70,11 @@ export default function Login() {
           transition={softSpring}
           className="m-auto w-full max-w-[380px] py-10"
         >
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Entrar</p>
-          <h1 className="mt-1 font-display text-[34px] font-medium leading-tight tracking-tight">Bom te ver por aqui.</h1>
-          <p className="mt-2 text-sm text-ink-soft">Use o e-mail da escola para acessar suas turmas e avaliações.</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">{criar ? "Criar conta" : "Entrar"}</p>
+          <h1 className="mt-1 font-display text-[34px] font-medium leading-tight tracking-tight">{criar ? "Comece por aqui." : "Bom te ver por aqui."}</h1>
+          <p className="mt-2 text-sm text-ink-soft">
+            {criar ? "Use o e-mail da escola e escolha uma senha." : "Use o e-mail da escola para acessar suas turmas e avaliações."}
+          </p>
 
           <Campo label="E-mail" erro={erroEmail}>
             <input
@@ -83,7 +84,7 @@ export default function Login() {
               autoFocus
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              onBlur={() => setTocado((t) => ({ ...t, email: true }))}
+              onBlur={() => email.trim() && setTocado((t) => ({ ...t, email: true }))}
               placeholder="voce@escola.edu.br"
               aria-invalid={!!erroEmail}
               className={inputCls(!!erroEmail)}
@@ -94,18 +95,20 @@ export default function Login() {
             label="Senha"
             erro={erroSenha}
             extra={
-              <button type="button" className="text-xs font-semibold text-brand hover:underline">
-                Esqueci a senha
-              </button>
+              criar ? undefined : (
+                <button type="button" className="text-xs font-semibold text-brand hover:underline">
+                  Esqueci a senha
+                </button>
+              )
             }
           >
             <div className="relative">
               <input
                 type={ver ? "text" : "password"}
-                autoComplete="current-password"
+                autoComplete={criar ? "new-password" : "current-password"}
                 value={senha}
                 onChange={(e) => setSenha(e.target.value)}
-                onBlur={() => setTocado((t) => ({ ...t, senha: true }))}
+                onBlur={() => senha && setTocado((t) => ({ ...t, senha: true }))}
                 placeholder="••••••••"
                 aria-invalid={!!erroSenha}
                 className={cx(inputCls(!!erroSenha), "pr-12")}
@@ -129,14 +132,22 @@ export default function Login() {
 
           <Button type="submit" variant="primary" disabled={enviando} className="mt-8 w-full justify-center py-3.5 disabled:opacity-70">
             {enviando ? <Loader2 size={17} className="animate-spin" /> : null}
-            {enviando ? "Entrando…" : "Entrar"}
+            {enviando ? (criar ? "Criando…" : "Entrando…") : criar ? "Criar conta" : "Entrar"}
             {!enviando && <ArrowRight size={16} />}
           </Button>
 
           <p className="mt-6 text-center text-sm text-ink-soft">
-            Primeira vez?{" "}
-            <button type="submit" data-acao="criar" disabled={enviando} className="font-semibold text-brand hover:underline">
-              Criar conta com este e-mail
+            {criar ? "Já tem conta? " : "Primeira vez? "}
+            <button
+              type="button"
+              onClick={() => {
+                setCriar((c) => !c);
+                setErro(null);
+              }}
+              disabled={enviando}
+              className="font-semibold text-brand hover:underline"
+            >
+              {criar ? "Entrar" : "Criar conta"}
             </button>
           </p>
         </motion.form>
