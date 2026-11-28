@@ -85,7 +85,7 @@ function Correcao() {
         <section className="min-w-0">
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">nº {aluno.numero} · Foto da prova</p>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Foto da prova</p>
               <h2 className="font-display text-2xl font-medium tracking-tight">{aluno.nome}</h2>
             </div>
             {!semProva && (

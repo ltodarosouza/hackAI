@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { BookOpen, Home, LifeBuoy, Menu, Settings, Users, X } from "lucide-react";
-import { PROVA, TURMAS } from "@/lib/data";
+import { BookOpen, Home, LifeBuoy, LogOut, Menu, Settings, Users, X } from "lucide-react";
+import { PROVA } from "@/lib/data";
+import { alunosDaTurma, useConta } from "@/lib/conta";
 import { cx, spring } from "./ui";
 
 export function Logo() {
@@ -85,6 +86,14 @@ export function MobileBar() {
 
 function SidebarContent({ pillId }: { pillId: string }) {
   const path = usePathname();
+  const { conta, sair } = useConta();
+  const turmas = conta?.turmas ?? [];
+  const iniciais = (conta?.nome ?? "")
+    .split(" ")
+    .slice(0, 2)
+    .map((p) => p[0])
+    .join("")
+    .toUpperCase();
   const nav = [
     { href: "/", label: "Início", icon: Home },
     { href: `/avaliacao/${PROVA.id}/captura`, label: "Avaliações", icon: BookOpen, match: "/avaliacao" },
@@ -126,19 +135,25 @@ function SidebarContent({ pillId }: { pillId: string }) {
       <div>
         <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Turmas</p>
         <div className="flex flex-col gap-0.5">
-          {TURMAS.map((t) => (
-            <Link
-              key={t.id}
-              href={t.ativa ? `/avaliacao/${PROVA.id}/captura` : "#"}
-              className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-ink-soft hover:bg-surface hover:text-ink"
-            >
-              <span className="flex items-center gap-2.5">
-                <span className={cx("h-2 w-2 rounded-full", t.ativa ? "bg-pen" : "bg-line-strong")} />
-                {t.nome}
-              </span>
-              <span className="text-xs text-ink-faint">{t.alunos}</span>
-            </Link>
-          ))}
+          {turmas.map((t) => {
+            const ativa = t.nome === PROVA.turma;
+            const n = alunosDaTurma(t);
+            return (
+              <Link
+                key={t.id}
+                href={ativa ? `/avaliacao/${PROVA.id}/captura` : "/"}
+                className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-ink-soft hover:bg-surface hover:text-ink"
+              >
+                <span className="flex items-center gap-2.5">
+                  <span className={cx("h-2 w-2 rounded-full", ativa ? "bg-amber" : "bg-line-strong")} />
+                  {t.nome}
+                </span>
+                <span className="text-xs tabular-nums text-ink-faint" title={n ? `${n} alunos` : "Sem alunos ainda"}>
+                  {n || "—"}
+                </span>
+              </Link>
+            );
+          })}
         </div>
       </div>
 
@@ -150,11 +165,19 @@ function SidebarContent({ pillId }: { pillId: string }) {
           <Settings size={17} /> Configurações
         </a>
         <div className="card mt-3 flex items-center gap-3 p-3">
-          <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-soft text-sm font-semibold text-brand">AL</span>
-          <div className="leading-tight">
-            <p className="text-sm font-semibold">Prof. Ana Lúcia</p>
-            <p className="text-xs text-ink-faint">Matemática · EM</p>
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-soft text-sm font-semibold text-brand">{iniciais || "?"}</span>
+          <div className="min-w-0 flex-1 leading-tight">
+            <p className="truncate text-sm font-semibold">{conta?.nome || "Professor(a)"}</p>
+            <p className="truncate text-xs text-ink-faint">{conta?.email}</p>
           </div>
+          <button
+            onClick={sair}
+            aria-label="Sair"
+            title="Sair"
+            className="-mr-1 grid h-11 w-11 shrink-0 place-items-center rounded-full text-ink-faint hover:bg-paper-deep hover:text-ink"
+          >
+            <LogOut size={17} />
+          </button>
         </div>
       </div>
     </>

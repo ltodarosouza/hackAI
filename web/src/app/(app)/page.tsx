@@ -2,10 +2,13 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowRight, Camera, GitBranch, Plus, Sparkles, Users } from "lucide-react";
-import { PROVA, TURMAS } from "@/lib/data";
+import { ArrowRight, Camera, GitBranch, Sparkles, Users } from "lucide-react";
+import { PROVA } from "@/lib/data";
+import { alunosDaTurma, useConta } from "@/lib/conta";
+import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
+import { NovaTurmaButton } from "@/components/nova-turma";
 import { MiniMap } from "@/components/mini-map";
-import { Button, softSpring } from "@/components/ui";
+import { softSpring } from "@/components/ui";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 18 },
@@ -13,13 +16,16 @@ const fadeUp = {
 };
 
 export default function Inicio() {
+  const { conta } = useConta();
+  const turmas = conta?.turmas ?? [];
+  const primeiroNome = conta?.nome.split(" ")[0];
   return (
     <div className="mx-auto max-w-[1180px] px-10 py-10">
       <motion.div initial="hidden" animate="show" custom={0} variants={fadeUp} className="mb-10 flex items-end justify-between">
         <div>
           <p className="mb-2 text-sm text-ink-faint">Sexta-feira, 28 de novembro</p>
           <h1 className="font-display text-[44px] font-medium leading-[1.05] tracking-tight">
-            Bom dia, Ana Lúcia.
+            {primeiroNome ? `Bom dia, ${primeiroNome}.` : "Bom dia."}
             <br />
             <span className="text-ink-soft">Vamos descobrir </span>
             <span className="relative inline-block text-ink">
@@ -40,9 +46,7 @@ export default function Inicio() {
             <span className="text-ink-soft">.</span>
           </h1>
         </div>
-        <Button variant="soft">
-          <Plus size={16} /> Nova avaliação
-        </Button>
+        <NovaAvaliacaoButton variant="soft" />
       </motion.div>
 
       {/* avaliação em andamento */}
@@ -109,20 +113,29 @@ export default function Inicio() {
       {/* turmas */}
       <motion.div initial="hidden" animate="show" custom={3} variants={fadeUp} className="mt-12">
         <h3 className="mb-4 font-display text-xl font-medium">Suas turmas</h3>
-        <div className="grid grid-cols-3 gap-4">
-          {TURMAS.map((t) => (
-            <motion.div key={t.id} whileHover={{ y: -3 }} transition={softSpring} className="card p-6 hover:shadow-lift">
-              <div className="flex items-start justify-between">
-                <span className="font-display text-4xl font-medium">{t.nome}</span>
-                <span className="flex items-center gap-1.5 rounded-full bg-paper-deep px-2.5 py-1 text-xs text-ink-soft">
-                  <Users size={13} /> {t.alunos}
-                </span>
-              </div>
-              <p className="mt-6 text-xs uppercase tracking-[0.12em] text-ink-faint">Última avaliação</p>
-              <p className="mt-1 text-sm font-medium">{t.ultima}</p>
-              <p className="mt-0.5 text-xs text-ink-faint">{t.turno}</p>
-            </motion.div>
-          ))}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {turmas.map((t) => {
+            const n = alunosDaTurma(t);
+            const ativa = t.nome === PROVA.turma;
+            return (
+              <motion.div key={t.id} whileHover={{ y: -3 }} transition={softSpring} className="card p-6 hover:shadow-lift">
+                <div className="flex items-start justify-between">
+                  <span className="font-display text-4xl font-medium">{t.nome}</span>
+                  <span className="flex items-center gap-1.5 rounded-full bg-paper-deep px-2.5 py-1 text-xs text-ink-soft">
+                    <Users size={13} /> {n || "—"}
+                  </span>
+                </div>
+                <p className="mt-6 text-xs uppercase tracking-[0.12em] text-ink-faint">Última avaliação</p>
+                <p className="mt-1 text-sm font-medium">{ativa ? PROVA.titulo : "Nenhuma ainda"}</p>
+                <p className="mt-0.5 text-xs text-ink-faint">
+                  {n ? `${n} alunos vindos das provas` : "Os alunos aparecem quando você fotografar as provas"}
+                </p>
+              </motion.div>
+            );
+          })}
+          <div className="grid min-h-[170px] place-items-center rounded-[22px] border-2 border-dashed border-line-strong">
+            <NovaTurmaButton variant="ghost" />
+          </div>
         </div>
       </motion.div>
     </div>
