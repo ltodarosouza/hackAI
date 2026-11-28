@@ -35,7 +35,8 @@ type Marca =
   | (Base & { tipo: "final"; em: [number, number]; texto: string });
 
 /** Quanto a caneta "demora" em cada tipo de marcação antes de passar para a próxima (ms). */
-const RITMO: Record<Marca["tipo"], number> = { leitura: 170, circulo: 1000, xis: 650, certo: 650, bilhete: 1300, anotacao: 1250, nota: 1100, final: 2600 };
+/** Pausa entre uma marcação e a próxima (ms). Textos à mão esperam a própria escrita terminar (ver `esperar`). */
+const RITMO: Record<Exclude<Marca["tipo"], "bilhete" | "anotacao" | "final">, number> = { leitura: 170, circulo: 1000, xis: 650, certo: 650, nota: 1100 };
 /** A caneta viaja até o ponto antes de começar o traço (s). */
 const ATRASO = 0.28;
 /** Tamanho da letra (cqw) e largura média de um caractere (fração da folha). */
@@ -46,6 +47,35 @@ const ACAO: Record<Marca["tipo"], string> = {
   leitura: "lendo", circulo: "achou um erro", xis: "marcando", certo: "conferindo",
   bilhete: "anotando", anotacao: "comentando", nota: "dando a nota", final: "deixando um recado",
 };
+
+/** Pausa entre o fim de uma linha escrita e o começo da próxima, com a caneta descendo (s). */
+const RETORNO = 0.12;
+/** Seta da linha errada até o bilhete e sublinhado da anotação (s). */
+const SETA_TEMPO = 0.3;
+const SUBLINHA_TEMPO = 0.4;
+
+/** Tempo para escrever um texto inteiro (s). Única fonte: a caneta e as letras usam esta conta. */
+function tempoDeEscrita(texto: string, tipo: "final" | "curto") {
+  return tipo === "final" ? 2 : Math.min(1.1, 0.35 + texto.length * 0.022);
+}
+
+/** Quebra o texto em linhas pela largura (fração da folha), com a mesma conta de caracteres da escrita. */
+function quebrarLinhas(texto: string, largura: number, tam: number) {
+  const cabe = Math.max(1, Math.floor(largura / larguraDoTexto("a", tam)));
+  const linhas: string[] = [];
+  let atual = "";
+  for (const palavra of texto.trim().split(/\s+/)) {
+    const candidata = atual ? `${atual} ${palavra}` : palavra;
+    if (atual && candidata.length > cabe) {
+      linhas.push(atual);
+      atual = palavra;
+    } else {
+      atual = candidata;
+    }
+  }
+  if (atual) linhas.push(atual);
+  return linhas;
+}
 
 /** Mesma estimativa do backend (etapas/roteiro.ts): o trecho errado pela proporção de caracteres. */
 function caixaDoTrecho(texto: string, trecho: string | null, caixa: Caixa): Caixa {
@@ -108,53 +138,99 @@ function lugarDoBilhete(m: { linha: Caixa; alvo: Caixa }) {
   return { left, top, largura: naDireita ? 0.97 - left : 0.38 };
 }
 
-/** Caminho da ponta da caneta enquanto faz a marcação (pontos de 0 a 1, na ordem). `proporcao` = largura/altura da folha. */
-function trajetoDa(m: Marca, proporcao: number): [number, number][] {
-  if (m.tipo === "nota") {
-    return [0, 1, 2, 3, 4, 5, 6].map((i) => {
-      const t = -Math.PI * 0.75 + (i / 6) * Math.PI * 2.1;
-      return [0.89 + 0.065 * Math.cos(t), 0.06 + 0.032 * Math.sin(t)];
-    });
-  }
-  if (m.tipo === "final") {
-    const w = Math.min(0.82, larguraDoTexto(m.texto, LETRA.final));
-    const linhas = Math.ceil(larguraDoTexto(m.texto, LETRA.final) / 0.82);
-    return Array.from({ length: linhas }, (_, i) => [
-      [m.em[0], m.em[1] + 0.018 + i * 0.024] as [number, number],
-      [m.em[0] + (i === linhas - 1 ? w * 0.6 : w), m.em[1] + 0.018 + i * 0.024] as [number, number],
-    ]).flat();
-  }
-  if (m.tipo === "anotacao") {
-    const y = m.em[1] + 0.017;
-    const texto: [number, number][] = [[m.em[0], y], [m.em[0] + Math.min(0.55, larguraDoTexto(m.texto, LETRA.anotacao)), y]];
-    if (!m.sublinha) return texto;
+/** Caminho da ponta: pontos de 0 a 1, o instante de cada um (s, contado a partir do primeiro) e a duração. */
+type Trajeto = { pontos: [number, number][]; tempos: number[]; duracao: number };
+type Linha = { texto: string; x0: number; x1: number; y: number; inicio: number; duracao: number };
+type Escrita = Extract<Marca, { tipo: "bilhete" | "anotacao" | "final" }>;
+const ehEscrita = (m: Marca): m is Escrita => m.tipo === "bilhete" || m.tipo === "anotacao" || m.tipo === "final";
+
+/** Caixa onde o texto à mão começa e até onde pode ir (fração da folha). */
+function caixaDoTexto(m: Escrita) {
+  if (m.tipo === "bilhete") return lugarDoBilhete(m);
+  return { left: m.em[0], top: m.em[1], largura: m.tipo === "final" ? 0.82 : 0.97 - m.em[0] };
+}
+
+/**
+ * Escrita à mão, linha a linha: antes, a seta ou o sublinhado (se houver); depois cada linha
+ * da esquerda para a direita, no tempo em que as letras dela aparecem. A caneta e o `Letra`
+ * usam este mesmo plano, então a ponta sempre está onde a letra está sendo escrita.
+ */
+function escritaDa(m: Escrita, proporcao: number): { linhas: Linha[]; trajeto: Trajeto } {
+  const b = caixaDoTexto(m);
+  const tam = LETRA[m.tipo];
+  const quebradas = quebrarLinhas(m.texto, b.largura, tam);
+  if (!quebradas.length) return { linhas: [], trajeto: { pontos: [[b.left, b.top]], tempos: [0], duracao: 0.3 } };
+  const altura = ((1.15 * tam) / 100) * proporcao; // uma linha, em fração da altura da folha
+  const total = tempoDeEscrita(m.texto, m.tipo === "final" ? "final" : "curto");
+  const caracteres = quebradas.reduce((s, l) => s + l.length, 0);
+  const pontos: [number, number][] = [];
+  const tempos: number[] = [];
+  let t = 0;
+  if (m.tipo === "bilhete" && m.alvo !== m.linha) {
+    pontos.push([m.alvo[2], m.alvo[1]]);
+    tempos.push(0);
+    t = SETA_TEMPO;
+  } else if (m.tipo === "anotacao" && m.sublinha) {
     const [x0, , x1, y1] = m.sublinha;
-    return [[x0, y1], [x1, y1], ...texto];
+    pontos.push([x0, y1], [x1, y1]);
+    tempos.push(0, SUBLINHA_TEMPO);
+    t = SUBLINHA_TEMPO + RETORNO;
   }
-  if (m.tipo === "bilhete") {
-    const b = lugarDoBilhete(m);
-    const y = b.top + 0.02;
-    return [[m.alvo[2], m.alvo[1]], [b.left, y], [b.left + Math.min(b.largura, larguraDoTexto(m.texto, LETRA.bilhete)), y]];
+  const linhas: Linha[] = quebradas.map((texto, i) => {
+    const y = b.top + altura * (i + 0.55);
+    const duracao = (total * texto.length) / caracteres;
+    const x1 = b.left + larguraDoTexto(texto, tam);
+    const linha: Linha = { texto, x0: b.left, x1, y, inicio: t, duracao };
+    pontos.push([linha.x0, y], [x1, y]);
+    tempos.push(t, t + duracao);
+    t += duracao + RETORNO;
+    return linha;
+  });
+  return { linhas, trajeto: { pontos, tempos, duracao: t - RETORNO } };
+}
+
+/** Caminho da ponta da caneta enquanto faz a marcação. `proporcao` = largura/altura da folha. */
+function trajetoDa(m: Marca, proporcao: number): Trajeto {
+  if (ehEscrita(m)) return escritaDa(m, proporcao).trajeto;
+  const uniforme = (pontos: [number, number][], duracao: number): Trajeto => ({
+    pontos,
+    tempos: pontos.length > 1 ? pontos.map((_, i) => (duracao * i) / (pontos.length - 1)) : [duracao],
+    duracao,
+  });
+  if (m.tipo === "nota") {
+    return uniforme(
+      [0, 1, 2, 3, 4, 5, 6].map((i) => {
+        const t = -Math.PI * 0.75 + (i / 6) * Math.PI * 2.1;
+        return [0.89 + 0.065 * Math.cos(t), 0.06 + 0.032 * Math.sin(t)];
+      }),
+      0.95,
+    );
   }
   const [x0, y0, x1, y1] = m.caixa;
   const meioY = (y0 + y1) / 2;
-  if (m.tipo === "leitura") return [[x0, meioY], [x1, meioY]];
+  if (m.tipo === "leitura") return uniforme([[x0, meioY], [x1, meioY]], 0.17);
   if (m.tipo === "circulo") {
     const cx = (x0 + x1) / 2;
     const rx = (x1 - x0) / 2 + 0.012;
     const ry = (y1 - y0) / 2 + 0.008;
-    return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-      const t = -Math.PI * 0.75 + (i / 7) * Math.PI * 2.1;
-      return [cx + rx * Math.cos(t), meioY + ry * Math.sin(t)];
-    });
+    return uniforme(
+      [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+        const t = -Math.PI * 0.75 + (i / 7) * Math.PI * 2.1;
+        return [cx + rx * Math.cos(t), meioY + ry * Math.sin(t)];
+      }),
+      0.75,
+    );
   }
   // ✓ ou ✗ logo depois da última linha
   const s = Math.max(0.022, (y1 - y0) * 1.1);
   const x = Math.min(0.97, x1 + 0.02);
   const sx = s / proporcao;
-  return m.tipo === "certo"
-    ? [[x, meioY], [x + sx * 0.35, meioY + s * 0.4], [x + sx, meioY - s * 0.55]]
-    : [[x, meioY - s * 0.45], [x + sx * 0.8, meioY + s * 0.45], [x + sx * 0.8, meioY - s * 0.45], [x, meioY + s * 0.45]];
+  return uniforme(
+    m.tipo === "certo"
+      ? [[x, meioY], [x + sx * 0.35, meioY + s * 0.4], [x + sx, meioY - s * 0.55]]
+      : [[x, meioY - s * 0.45], [x + sx * 0.8, meioY + s * 0.45], [x + sx * 0.8, meioY - s * 0.45], [x, meioY + s * 0.45]],
+    0.42,
+  );
 }
 
 // ------------------------------------------------------------------ traços à mão
@@ -260,28 +336,17 @@ function IconeCaneta() {
   );
 }
 
-/** Quanto tempo a ponta leva percorrendo o traço, depois de chegar (s). */
-function duracaoDoTraco(m: Marca) {
-  switch (m.tipo) {
-    case "leitura": return 0.17;
-    case "circulo": return 0.75;
-    case "certo": case "xis": return 0.42;
-    case "bilhete": return 0.3 + Math.min(1.1, 0.35 + m.texto.length * 0.022);
-    case "anotacao": return (m.sublinha ? 0.4 : 0) + Math.min(1.1, 0.35 + m.texto.length * 0.022);
-    case "nota": return 0.95;
-    case "final": return 2;
-  }
-}
-
 /** A caneta que se move pela folha, com o nome do agente e o que ele está fazendo. */
 function Caneta({ marca, proporcao, reduzido }: { marca?: Marca; proporcao: number; reduzido: boolean }) {
-  const pontos = marca ? trajetoDa(marca, proporcao) : [[0.5, 0.12] as [number, number]];
+  const trajeto: Trajeto = marca ? trajetoDa(marca, proporcao) : { pontos: [[0.5, 0.12]], tempos: [0.6], duracao: 0.6 };
+  const pontos = trajeto.pontos;
   const chegada = marca && marca.tipo !== "leitura" ? ATRASO : 0;
-  const traco = marca ? duracaoDoTraco(marca) : 0.6;
-  const total = chegada + traco;
-  // chega ao primeiro ponto e depois percorre o resto em velocidade constante
-  const times = [0, ...pontos.map((_, i) => (chegada + (pontos.length > 1 ? (traco * i) / (pontos.length - 1) : traco)) / total)];
+  const total = chegada + trajeto.duracao;
+  // chega ao primeiro ponto e depois percorre cada trecho no tempo que ele leva na tela
+  const times = [0, ...trajeto.tempos.map((t) => (chegada + t) / total)];
   times[1] = Math.max(times[1], 0.0001);
+  // texto à mão anda na velocidade das letras (linear); as outras marcas suavizam a curva
+  const escrevendo = !!marca && ehEscrita(marca);
   const pct = (v: number) => `${(v * 100).toFixed(3)}%`;
   // perto da borda direita o nome vai para o outro lado da caneta
   const aEsquerda = Math.max(...pontos.map((p) => p[0])) > 0.7;
@@ -296,7 +361,7 @@ function Caneta({ marca, proporcao, reduzido }: { marca?: Marca; proporcao: numb
           ? { left: pct(pontos.at(-1)![0]), top: pct(pontos.at(-1)![1]) }
           : { left: [null, ...pontos.map((p) => pct(p[0]))], top: [null, ...pontos.map((p) => pct(p[1]))] }
       }
-      transition={{ duration: reduzido ? 0 : total, times, ease: "easeInOut" }}
+      transition={{ duration: reduzido ? 0 : total, times, ease: escrevendo ? "linear" : "easeInOut" }}
     >
       <motion.div
         className="h-full w-full origin-bottom-left drop-shadow-[0_3px_4px_rgba(0,0,0,.28)]"
@@ -358,7 +423,12 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
 
   // Depende só das chaves: a consulta a cada ~1 s traz objetos novos e não pode reiniciar o relógio.
   const proxima = naFila?.k;
-  const esperar = ultimaVista ? RITMO[ultimaVista.tipo] : 250;
+  // texto à mão: a fila espera a caneta terminar de escrever (a duração não depende da proporção da folha)
+  const esperar = !ultimaVista
+    ? 250
+    : ehEscrita(ultimaVista)
+      ? (ATRASO + trajetoDa(ultimaVista, 1).duracao) * 1000 + 250
+      : RITMO[ultimaVista.tipo];
   const todas = marcas.map((m) => m.k).join("|");
   useEffect(() => {
     if (!proxima) return;
@@ -516,30 +586,34 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
 
               {/* bilhetes e nota: texto à mão, escrito da esquerda para a direita */}
               {daPagina.map((m) => {
-                if (m.tipo === "bilhete" || m.tipo === "anotacao" || m.tipo === "final") {
-                  const b = m.tipo === "bilhete"
-                    ? lugarDoBilhete(m)
-                    : { left: m.em[0], top: m.em[1], largura: m.tipo === "final" ? 0.82 : 0.97 - m.em[0] };
-                  const tam = LETRA[m.tipo];
-                  // o sublinhado vem antes do texto
-                  const espera = ATRASO + (m.tipo === "bilhete" && m.alvo !== m.linha ? 0.3 : m.tipo === "anotacao" && m.sublinha ? 0.4 : 0);
+                if (ehEscrita(m)) {
+                  // cada linha é revelada da esquerda para a direita no instante que a caneta passa por ela
+                  const b = caixaDoTexto(m);
+                  const { linhas } = escritaDa(m, W / H);
                   return (
                     <motion.p
                       key={m.k}
                       className="pointer-events-none absolute font-caneta leading-[1.15]"
                       style={{
-                        left: `${b.left * 100}%`, top: `${b.top * 100}%`, maxWidth: `${b.largura * 100}%`,
-                        fontSize: `${tam}cqw`, color: VERMELHO, rotate: m.tipo === "final" ? "-1deg" : "-2deg",
+                        left: `${b.left * 100}%`, top: `${b.top * 100}%`,
+                        fontSize: `${LETRA[m.tipo]}cqw`, color: VERMELHO, rotate: m.tipo === "final" ? "-1deg" : "-2deg",
                         WebkitTextStroke: `0.025em ${VERMELHO}`, letterSpacing: "0.01em",
                       }}
-                      initial={anima(m) ? { clipPath: "inset(0 100% 0 0)" } : false}
-                      animate={{ clipPath: "inset(0 0% 0 0)", opacity: apagada(m.q) ? 0.3 : 1 }}
-                      transition={{
-                        clipPath: { duration: m.tipo === "final" ? 2 : Math.min(1.1, 0.35 + m.texto.length * 0.022), ease: "linear", delay: espera },
-                        opacity: { duration: 0.2 },
-                      }}
+                      animate={{ opacity: apagada(m.q) ? 0.3 : 1 }}
+                      transition={{ opacity: { duration: 0.2 } }}
                     >
-                      <Letra texto={m.texto} semente={m.k} />
+                      {linhas.map((l, i) => (
+                        <motion.span
+                          key={i}
+                          className="block whitespace-nowrap"
+                          style={{ width: "max-content" }}
+                          initial={anima(m) ? { clipPath: "inset(0 100% 0 0)" } : false}
+                          animate={{ clipPath: "inset(0 0% 0 0)" }}
+                          transition={{ clipPath: { duration: l.duracao, ease: "linear", delay: ATRASO + l.inicio } }}
+                        >
+                          <Letra texto={l.texto} semente={`${m.k}-${i}`} />
+                        </motion.span>
+                      ))}
                     </motion.p>
                   );
                 }
