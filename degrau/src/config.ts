@@ -26,6 +26,9 @@ export const MODELO_VISAO = process.env.DEGRAU_MODELO_VISAO ?? "moonshotai/Kimi-
 /** Etapa 2b – explicar o erro e escolher o degrau. Maior modelo de texto da Featherless. */
 export const MODELO_RACIOCINIO = process.env.DEGRAU_MODELO_RACIOCINIO ?? "Qwen/Qwen3.8-2.4T-A95B";
 
+/** Plano de aulas – escreve o roteiro de cada aula da cascata. Mesmo modelo de raciocínio por padrão. */
+export const MODELO_PLANO = process.env.DEGRAU_MODELO_PLANO ?? MODELO_RACIOCINIO;
+
 /** Opcional – narração em voz. */
 export const MODELO_VOZ = process.env.DEGRAU_MODELO_VOZ ?? "hexgrad/Kokoro-82M";
 

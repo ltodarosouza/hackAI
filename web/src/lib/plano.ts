@@ -13,6 +13,7 @@
    ================================================================== */
 
 import { SKILL, SKILLS, type Serie, type Skill, type Student } from "./data";
+import type { PedidoPlano } from "./api";
 
 /* ----------------------------- Tipos ----------------------------- */
 
@@ -257,4 +258,66 @@ export function montarCascata(
   });
 
   return { inicial, passos, dificuldadeAtual };
+}
+
+/* --------------------------- Pedido ao agente --------------------------- */
+
+const unicos = (xs: (string | undefined)[], max: number) =>
+  [...new Set(xs.filter((x): x is string => !!x && x.trim().length > 0))].slice(0, max);
+
+/**
+ * O que vai para o agente escrever o roteiro: a cascata já ordenada, com
+ * contagens e trechos escritos na prova. Nenhum nome de aluno sai daqui.
+ */
+export function pedidoDoPlano(
+  cascata: Cascata,
+  students: Student[],
+  prova: { titulo: string; turma: string; questoes: { n: number; enunciado: string; skill: string }[] },
+  totalAlunos: number,
+  porId: Record<string, Skill> = SKILL,
+): PedidoPlano {
+  const errosDe = (skill: string, alunos?: Set<string>) =>
+    students
+      .filter((s) => !alunos || alunos.has(s.id))
+      .flatMap((s) => s.respostas.filter((r) => r.status === "errada" && r.skill === skill));
+
+  return {
+    turma: prova.turma,
+    prova: prova.titulo,
+    totalAlunos,
+    corrigidos: students.length,
+    aulas: cascata.passos.map((p) => {
+      const k = porId[p.aula];
+      const dificuldade = cascata.dificuldadeAtual.find((d) => d.skill === p.aula);
+      return {
+        aula: p.aula,
+        ordem: p.ordem,
+        nome: k?.nome ?? p.aula,
+        bncc: k?.bncc ?? "",
+        serie: k?.serie ?? "",
+        questoes: prova.questoes.filter((q) => q.skill === p.aula).map((q) => ({ n: q.n, enunciado: q.enunciado })),
+        retomadas: p.retomadas.map((r) => {
+          const g = porId[r.skill];
+          const respostas = errosDe(r.skill, new Set(r.alunos));
+          return {
+            skill: r.skill,
+            nome: g?.nome ?? r.skill,
+            bncc: g?.bncc ?? "",
+            serie: g?.serie ?? "",
+            alunos: r.alunos.length,
+            primeiraVez: r.primeiraVez,
+            erros: unicos(respostas.map((x) => x.citacao), 3),
+            concepcao: unicos(respostas.map((x) => x.misconception), 1)[0] ?? null,
+          };
+        }),
+        desbloqueia: p.desbloqueia.map((id) => porId[id]?.nome ?? id),
+        dificuldadeAtual: dificuldade
+          ? {
+              alunos: dificuldade.alunos.length,
+              erros: unicos(errosDe(p.aula, new Set(dificuldade.alunos)).map((x) => x.citacao), 3),
+            }
+          : null,
+      };
+    }),
+  };
 }

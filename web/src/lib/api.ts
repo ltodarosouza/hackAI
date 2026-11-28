@@ -1,3 +1,5 @@
+import type { ConteudoAula } from "./plano";
+
 export type DegrauId = "fracoes" | "sinais" | "distrib" | "equacoes" | "funcoes";
 
 export type Caixa = [number, number, number, number];
@@ -161,3 +163,67 @@ export async function enviarProva(foto: Blob, opcoes: { aluno?: string; vinculo?
 }
 
 export const urlResultado = (arquivo: string) => "/resultados/" + encodeURIComponent(arquivo);
+
+/* ----------------------------- Plano de aulas ----------------------------- */
+/* Mesmo contrato de degrau/src/schemas.ts (PedidoPlano / RespostaPlano).
+   Vai só contagem e trecho escrito na prova: nenhum nome de aluno. */
+
+export type PedidoPlano = {
+  turma: string;
+  prova: string;
+  totalAlunos: number;
+  corrigidos: number;
+  minutosPorAula?: number;
+  aulas: {
+    aula: string;
+    ordem: number;
+    nome: string;
+    bncc: string;
+    serie: string;
+    questoes: { n: number; enunciado: string }[];
+    retomadas: {
+      skill: string;
+      nome: string;
+      bncc: string;
+      serie: string;
+      alunos: number;
+      primeiraVez: boolean;
+      erros: string[];
+      concepcao: string | null;
+    }[];
+    desbloqueia: string[];
+    dificuldadeAtual: { alunos: number; erros: string[] } | null;
+  }[];
+};
+
+export type RespostaPlano = {
+  aulas: Record<string, ConteudoAula>;
+  fonte: "agente";
+  modelo: string;
+};
+
+export async function pedirPlano(pedido: PedidoPlano, signal?: AbortSignal): Promise<RespostaPlano> {
+  let res: Response;
+  try {
+    res = await fetch("/api/plano", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(pedido),
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw new Error("Não consegui falar com o servidor do Degrau. Ele está rodando?");
+  }
+
+  let json: Record<string, unknown> = {};
+  try {
+    json = await res.json();
+  } catch {
+    // Respostas sem JSON usam a mensagem padrão abaixo.
+  }
+  if (!res.ok) {
+    throw new Error((typeof json.erro === "string" && json.erro) || `O plano de aulas falhou (erro ${res.status}).`);
+  }
+  return json as RespostaPlano;
+}
