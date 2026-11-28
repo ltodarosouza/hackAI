@@ -8,7 +8,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { Camera, Check, ChevronRight, Loader2 } from "lucide-react";
 import { ANTERIORES, PENDENTES, PROVA, TURMA_ROSTER } from "@/lib/data";
-import { DemoProvider, useDemo, type ExamStatus } from "@/lib/demo-store";
+import { useDemo, type ExamStatus } from "@/lib/demo-store";
 import { Avatar, softSpring } from "@/components/ui";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 import { TURMA_DA_PROVA, corDaTurma, rotaProvaDemo, temProvaDemo } from "@/lib/rotas";
@@ -29,9 +29,7 @@ export default function ProvasDaTurma() {
       <CabecalhoTurma turma={turma} aba="provas" />
 
       {temProvaDemo(id) ? (
-        <DemoProvider>
-          <ProvaAtual />
-        </DemoProvider>
+        <ProvaAtual />
       ) : (
         <SemProvas turma={turma.nome} turmaId={id} />
       )}

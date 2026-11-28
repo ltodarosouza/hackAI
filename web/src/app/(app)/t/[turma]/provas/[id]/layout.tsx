@@ -5,18 +5,14 @@ import { useEffect } from "react";
 import { useParams, usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { DemoProvider, useDemo } from "@/lib/demo-store";
+import { useDemo } from "@/lib/demo-store";
 import { PROVA, TURMA_ROSTER } from "@/lib/data";
 import { useConta } from "@/lib/conta";
 import { ABAS_RESULTADO, PASSOS, TURMA_DA_PROVA, corDaTurma, rotaProva, rotaTurma, type EtapaProva } from "@/lib/rotas";
 import { cx, spring } from "@/components/ui";
 
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <DemoProvider>
-      <Workspace>{children}</Workspace>
-    </DemoProvider>
-  );
+  return <Workspace>{children}</Workspace>;
 }
 
 function Workspace({ children }: { children: React.ReactNode }) {

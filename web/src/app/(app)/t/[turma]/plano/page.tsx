@@ -2,7 +2,6 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { DemoProvider } from "@/lib/demo-store";
 import { PROVA } from "@/lib/data";
 import { softSpring } from "@/components/ui";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
@@ -58,9 +57,7 @@ export default function PlanoDaTurma() {
         </motion.div>
       </div>
 
-      <DemoProvider>
-        <TelaMapa modo="plano" />
-      </DemoProvider>
+      <TelaMapa modo="plano" />
     </>
   );
 }
