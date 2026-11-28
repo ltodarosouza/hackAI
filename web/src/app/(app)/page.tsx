@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowRight, Camera } from "lucide-react";
+import { Camera } from "lucide-react";
 import { PENDENTES, PROVA } from "@/lib/data";
 import { SegmentedBar, softSpring } from "@/components/ui";
 
@@ -50,15 +50,15 @@ export default function Inicio() {
             transition={softSpring}
             className="card flex items-center gap-5 p-6"
           >
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-paper-deep text-ink">
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-paper-deep text-ink">
               <Camera size={26} />
             </span>
             <div className="flex-1">
               <p className="font-display text-2xl font-medium">Nova correção</p>
               <p className="text-base text-ink-soft">Escolha a turma e fotografe as provas pelo celular.</p>
             </div>
-            <span className="inline-flex min-h-12 items-center gap-2 rounded-full bg-ink px-6 text-base font-semibold text-white">
-              Começar <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
+            <span className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-ink px-6 text-base font-semibold text-white">
+              Começar
             </span>
           </motion.div>
         </Link>
@@ -86,8 +86,8 @@ export default function Inicio() {
                     total={p.alunos}
                     label={`${p.revisadas} corrigidas, ${p.capturadas} fotos batidas, de ${p.alunos} alunos`}
                     segments={[
-                      { value: p.revisadas, color: "#4f9474" },
-                      { value: p.capturadas - p.revisadas, color: "#d99a2b" },
+                      { value: p.revisadas, color: "#2f9e63" },
+                      { value: p.capturadas - p.revisadas, color: "#e6b012" },
                     ]}
                   />
                   <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-soft">
@@ -110,9 +110,9 @@ export default function Inicio() {
                   <span className="text-sm text-ink-faint">Faltam {p.alunos - p.revisadas}</span>
                   <Link
                     href={`${base}/correcao`}
-                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-soft px-5 text-sm font-semibold text-brand hover:bg-[#dde2f5]"
+                    className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-ink px-5 text-sm font-semibold text-white hover:bg-[#2a2a2a]"
                   >
-                    Continuar <ArrowRight size={16} />
+                    Continuar
                   </Link>
                 </div>
               </div>
@@ -120,7 +120,7 @@ export default function Inicio() {
           </div>
           {PENDENTES.length > MAX_VISIVEIS && (
             <Link href="/avaliacoes" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-ink-soft hover:text-ink">
-              Ver todas <ArrowRight size={14} />
+              Ver todas
             </Link>
           )}
         </motion.section>

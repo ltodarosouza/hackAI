@@ -58,7 +58,7 @@ export function SkillMap({ students, total, pulse, selectedNode, selectedStudent
           className="absolute inset-x-0 flex items-center"
           style={{ top: `${((SERIE_Y[sr] - 52) / H) * 100}%`, height: `${(104 / H) * 100}%` }}
         >
-          <div className={cx("absolute inset-x-2 inset-y-1 rounded-2xl", sr === "EM" ? "bg-brand-soft/50" : "bg-surface/40")} />
+          <div className={cx("absolute inset-x-2 inset-y-1 rounded-xl", sr === "EM" ? "bg-brand-soft/50" : "bg-surface/40")} />
           <span className="relative ml-5 w-16 text-[11px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-faint">
             {serieLabel(sr)}
           </span>
@@ -157,7 +157,7 @@ export function SkillMap({ students, total, pulse, selectedNode, selectedStudent
               {nRaiz > 0 && (
                 <motion.span
                   key={`p${nRaiz}`}
-                  className="absolute inset-0 rounded-[18px]"
+                  className="absolute inset-0 rounded-xl"
                   initial={{ boxShadow: "0 0 0 0 rgba(217,65,47,.55)" }}
                   animate={{ boxShadow: "0 0 0 22px rgba(217,65,47,0)" }}
                   transition={{ duration: 0.9 }}
@@ -167,7 +167,7 @@ export function SkillMap({ students, total, pulse, selectedNode, selectedStudent
 
             <motion.span
               className={cx(
-                "relative flex w-[150px] flex-col items-start gap-0.5 rounded-[18px] border px-3 py-2.5 text-left",
+                "relative flex w-[150px] flex-col items-start gap-0.5 rounded-xl border px-3 py-2.5 text-left",
                 selected ? "border-ink" : "border-white/70",
               )}
               initial={false}

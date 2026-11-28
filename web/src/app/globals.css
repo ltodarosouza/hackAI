@@ -2,30 +2,32 @@
 
 /* ------------------------------------------------------------------
    Identidade visual — "caderno refinado"
-   Papel quente, tinta azul-marinho, caneta vermelha para o erro.
-   O calor é a única cor saturada: o mapa é sempre o centro.
+   Preto e branco sóbrios; cor só em detalhes pequenos (azul, laranja,
+   vermelho, amarelo, verde). O mapa de calor é o centro visual.
 ------------------------------------------------------------------- */
 
 @theme {
-  --color-paper: #faf8f3;
-  --color-paper-deep: #f3efe6;
+  --color-paper: #fafafa;
+  --color-paper-deep: #f2f2f2;
   --color-surface: #ffffff;
-  --color-line: #ebe5d8;
-  --color-line-strong: #ddd5c4;
+  --color-line: #e5e5e5;
+  --color-line-strong: #d0d0d0;
 
-  --color-ink: #1b2340;
-  --color-ink-soft: #5b6280;
-  --color-ink-faint: #9399ad;
+  --color-ink: #0a0a0a;
+  --color-ink-soft: #585858;
+  --color-ink-faint: #8a8a8a;
 
-  --color-brand: #2b3a8c;
-  --color-brand-soft: #e8ebf7;
+  --color-brand: #2456d6;
+  --color-brand-soft: #e6edfc;
 
   --color-pen: #d9412f;
   --color-pen-soft: #fbe7e2;
-  --color-sage: #4f9474;
-  --color-sage-soft: #e3f1ea;
-  --color-amber: #d99a2b;
-  --color-amber-soft: #fbf0db;
+  --color-orange: #e8661a;
+  --color-orange-soft: #fdebdc;
+  --color-sage: #2f9e63;
+  --color-sage-soft: #e0f3e8;
+  --color-amber: #e6b012;
+  --color-amber-soft: #fcf3d2;
 
   /* escala de calor: neutro → âmbar → coral → vermelho-caneta */
   --color-heat-0: #efebe2;
@@ -39,14 +41,14 @@
   --font-mono: var(--font-jetbrains);
   --font-hand: var(--font-caveat);
 
-  --radius-card: 22px;
+  --radius-card: 12px;
 
-  --shadow-card: 0 1px 0 rgb(27 35 64 / 0.03), 0 1px 2px rgb(27 35 64 / 0.04),
-    0 8px 24px -12px rgb(27 35 64 / 0.12);
-  --shadow-lift: 0 1px 0 rgb(27 35 64 / 0.03), 0 4px 10px rgb(27 35 64 / 0.06),
-    0 24px 48px -20px rgb(27 35 64 / 0.25);
-  --shadow-paper: 0 1px 1px rgb(27 35 64 / 0.06), 0 6px 14px -6px rgb(27 35 64 / 0.18),
-    0 30px 60px -30px rgb(27 35 64 / 0.35);
+  --shadow-card: 0 1px 0 rgb(10 10 10 / 0.03), 0 1px 2px rgb(10 10 10 / 0.04),
+    0 8px 24px -12px rgb(10 10 10 / 0.12);
+  --shadow-lift: 0 1px 0 rgb(10 10 10 / 0.03), 0 4px 10px rgb(10 10 10 / 0.06),
+    0 24px 48px -20px rgb(10 10 10 / 0.25);
+  --shadow-paper: 0 1px 1px rgb(10 10 10 / 0.06), 0 6px 14px -6px rgb(10 10 10 / 0.18),
+    0 30px 60px -30px rgb(10 10 10 / 0.35);
 }
 
 html,
@@ -92,7 +94,7 @@ body::before {
 
 /* palco do mapa: pontilhado suave */
 .dotgrid {
-  background-image: radial-gradient(rgb(27 35 64 / 0.09) 1px, transparent 1px);
+  background-image: radial-gradient(rgb(10 10 10 / 0.09) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 

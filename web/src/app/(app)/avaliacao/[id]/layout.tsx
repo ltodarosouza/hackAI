@@ -50,8 +50,8 @@ function Workspace({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="flex items-center gap-5 text-sm">
-            <Meter label="recebidas" value={recebidas} total={STUDENTS.length} color="#2b3a8c" />
-            <Meter label="corrigidas" value={prontos.length} total={STUDENTS.length} color="#4f9474" />
+            <Meter label="recebidas" value={recebidas} total={STUDENTS.length} color="#2456d6" />
+            <Meter label="corrigidas" value={prontos.length} total={STUDENTS.length} color="#2f9e63" />
           </div>
         </div>
 

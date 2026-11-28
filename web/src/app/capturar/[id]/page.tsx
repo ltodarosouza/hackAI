@@ -77,7 +77,7 @@ export default function Capturar() {
       </div>
 
       {/* visor */}
-      <div className="relative mx-4 flex-1 overflow-hidden rounded-[28px] bg-gradient-to-b from-[#1c2136] to-[#11141f]">
+      <div className="relative mx-4 flex-1 overflow-hidden rounded-xl bg-gradient-to-b from-[#1c2136] to-[#11141f]">
         <video ref={video} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
         {foto && <img src={foto} alt="" className="absolute inset-0 h-full w-full object-cover" />}
 
@@ -88,7 +88,7 @@ export default function Capturar() {
             boxShadow:
               fase === "mirando"
                 ? "0 0 0 2000px rgba(15,18,32,.45), inset 0 0 0 2px rgba(255,255,255,.55)"
-                : "0 0 0 2000px rgba(15,18,32,.6), inset 0 0 0 3px #4f9474",
+                : "0 0 0 2000px rgba(15,18,32,.6), inset 0 0 0 3px #2f9e63",
           }}
         >
           {["left-0 top-0", "right-0 top-0", "left-0 bottom-0", "right-0 bottom-0"].map((p, i) => (
@@ -96,8 +96,8 @@ export default function Capturar() {
               key={p}
               className={`absolute ${p} m-2 h-5 w-5 rounded-[3px] border-2`}
               animate={{
-                borderColor: fase === "mirando" ? "rgba(255,255,255,.8)" : "#4f9474",
-                backgroundColor: fase === "mirando" ? "rgba(255,255,255,0)" : "#4f9474",
+                borderColor: fase === "mirando" ? "rgba(255,255,255,.8)" : "#2f9e63",
+                backgroundColor: fase === "mirando" ? "rgba(255,255,255,0)" : "#2f9e63",
                 scale: fase === "processando" ? [1, 1.3, 1] : 1,
               }}
               transition={{ delay: i * 0.12 }}
@@ -130,7 +130,7 @@ export default function Capturar() {
             <motion.div
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              className="absolute inset-x-6 bottom-6 flex items-center gap-3 rounded-2xl bg-white p-4 text-ink"
+              className="absolute inset-x-6 bottom-6 flex items-center gap-3 rounded-xl bg-white p-4 text-ink"
             >
               <span className="grid h-10 w-10 place-items-center rounded-full bg-sage text-white">
                 <Check size={20} />
@@ -146,7 +146,7 @@ export default function Capturar() {
 
       {/* controles */}
       <div className="flex items-center justify-between px-10 pb-[max(env(safe-area-inset-bottom),24px)] pt-6">
-        <button onClick={() => file.current?.click()} className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10">
+        <button onClick={() => file.current?.click()} className="grid h-12 w-12 place-items-center rounded-xl bg-white/10">
           <ImageIcon size={20} />
         </button>
         <motion.button
