@@ -97,6 +97,11 @@ export const CorrecaoProva = z.object({
   degrau: DegrauId.nullable().describe("Degrau mais baixo em que o aluno travou (null = pode avançar)"),
   resumo: z.string(),
   roteiro: z.array(Passo),
+  // Vínculo com o cadastro (opcional: provas antigas e o script corrigir.ts não têm).
+  turmaId: z.string().optional(),
+  avaliacaoId: z.string().optional(),
+  alunoId: z.string().optional().describe("Ausente = prova ainda não atribuída a um aluno"),
+  criadaEm: z.string().optional().describe("ISO 8601"),
 });
 
 // ---------------------------------------------------------------------------
@@ -112,6 +117,38 @@ export const Turma = z.object({
   destaque: z.string().describe('Ex.: "9 de 16 alunos travaram em Números negativos (7º ano)"'),
 });
 
+// ---------------------------------------------------------------------------
+// Cadastro: turma → alunos e avaliações → provas
+// ---------------------------------------------------------------------------
+export const TurmaCadastro = z.object({
+  id: z.string(),
+  nome: z.string(),
+  criadaEm: z.string(),
+});
+
+/** Não há lista de chamada: o aluno nasce quando a primeira prova dele é atribuída. */
+export const AlunoCadastro = z.object({
+  id: z.string(),
+  turmaId: z.string(),
+  nome: z.string(),
+  criadoEm: z.string(),
+});
+
+export const QuestaoAvaliacao = z.object({
+  n: z.number().int(),
+  enunciado: z.string().optional(),
+  degrau: DegrauId.optional().describe("Conteúdo cobrado pela questão, se o professor informar"),
+});
+
+export const Avaliacao = z.object({
+  id: z.string(),
+  turmaId: z.string(),
+  titulo: z.string(),
+  data: z.string().describe("AAAA-MM-DD"),
+  questoes: z.array(QuestaoAvaliacao).default([]),
+  criadaEm: z.string(),
+});
+
 export type Caixa = z.infer<typeof Caixa>;
 export type Imagem = z.infer<typeof Imagem>;
 export type Linha = z.infer<typeof Linha>;
@@ -122,3 +159,6 @@ export type Diagnostico = z.infer<typeof Diagnostico>;
 export type Passo = z.infer<typeof Passo>;
 export type CorrecaoProva = z.infer<typeof CorrecaoProva>;
 export type Turma = z.infer<typeof Turma>;
+export type TurmaCadastro = z.infer<typeof TurmaCadastro>;
+export type AlunoCadastro = z.infer<typeof AlunoCadastro>;
+export type Avaliacao = z.infer<typeof Avaliacao>;

@@ -1,52 +1,168 @@
-/** API do Degrau, exportada para a Vercel e para o servidor local. */
+/** API do Degrau, exportada para a Vercel e para o servidor local. Contrato em docs/api.md. */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { list, put } from "@vercel/blob";
+import { list } from "@vercel/blob";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
+import { salvar, usaBlob } from "./armazem.ts";
+import {
+  apagarProva,
+  criarAvaliacao,
+  criarTurma,
+  ErroCadastro,
+  lerAluno,
+  lerAvaliacao,
+  lerProva,
+  lerTurma,
+  listarAlunos,
+  listarAvaliacoes,
+  listarProvas,
+  listarTurmas,
+  vincularProva,
+} from "./cadastro.ts";
 import { PASTA_RESULTADOS } from "./config.ts";
+import { desempenhoProva, desempenhoTurma, historicoAluno, mapaAvaliacao } from "./desempenho.ts";
 import { ErroRespostaIA } from "./featherless.ts";
 import { montarTurma } from "./etapas/turma.ts";
 import { corrigirProva } from "./pipeline.ts";
-import { CorrecaoProva } from "./schemas.ts";
+import { QuestaoAvaliacao } from "./schemas.ts";
 
 const TAMANHO_MAX_FOTO = 4 * 1024 * 1024;
-const usaBlob = Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 const app = new Hono();
 
-async function jsonsSalvos() {
-  if (usaBlob) {
-    const { blobs } = await list({ prefix: "resultados/", limit: 1000 });
-    const jsons = blobs.filter((blob) => blob.pathname.endsWith(".json"));
-    return Promise.all(jsons.map(async (blob) => CorrecaoProva.parse(await (await fetch(blob.url)).json())));
+app.onError((e, c) => {
+  if (e instanceof ErroCadastro) return c.json({ erro: e.message }, e.status);
+  console.error(e);
+  return c.json({ erro: "Erro interno: " + e.message }, 500);
+});
+
+const naoAchou = (c: Context, o: string) => c.json({ erro: `${o} não encontrada.` }, 404);
+const corpo = async (c: Context): Promise<Record<string, unknown>> => {
+  try {
+    const j = await c.req.json();
+    return j && typeof j === "object" ? j : {};
+  } catch {
+    return {};
   }
-  await fs.mkdir(PASTA_RESULTADOS, { recursive: true });
-  const arquivos = (await fs.readdir(PASTA_RESULTADOS)).filter((f) => f.endsWith(".json")).sort();
-  return Promise.all(arquivos.map(async (f) => CorrecaoProva.parse(JSON.parse(await fs.readFile(path.join(PASTA_RESULTADOS, f), "utf8")))));
-}
+};
+const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 
-async function salvarNoBlob(id: string) {
-  const foto = await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`));
-  const json = await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.json`));
-  await Promise.all([
-    put(`resultados/${id}.jpg`, foto, { access: "public", addRandomSuffix: false, contentType: "image/jpeg" }),
-    put(`resultados/${id}.json`, json, { access: "public", addRandomSuffix: false, contentType: "application/json" }),
-  ]);
-}
+// ===========================================================================
+// Turmas
+// ===========================================================================
+app.get("/api/turmas", async (c) => {
+  const [turmas, alunos, avaliacoes] = await Promise.all([listarTurmas(), listarAlunos(), listarAvaliacoes()]);
+  return c.json(
+    turmas
+      .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"))
+      .map((t) => ({
+        ...t,
+        alunos: alunos.filter((a) => a.turmaId === t.id).length,
+        avaliacoes: avaliacoes.filter((a) => a.turmaId === t.id).length,
+        ultimaAvaliacao: avaliacoes.find((a) => a.turmaId === t.id) ?? null,
+      })),
+  );
+});
 
+app.post("/api/turmas", async (c) => {
+  const nome = texto((await corpo(c)).nome);
+  if (!nome) return c.json({ erro: "Envie o nome da turma em 'nome'." }, 400);
+  const { turma, criada } = await criarTurma(nome);
+  return c.json(turma, criada ? 201 : 200);
+});
+
+app.get("/api/turmas/:id", async (c) => {
+  const turma = await lerTurma(c.req.param("id"));
+  if (!turma) return naoAchou(c, "Turma");
+  const [alunos, avaliacoes] = await Promise.all([listarAlunos(turma.id), listarAvaliacoes(turma.id)]);
+  return c.json({ ...turma, alunos: alunos.sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")), avaliacoes });
+});
+
+app.get("/api/turmas/:id/alunos", async (c) => {
+  const turma = await lerTurma(c.req.param("id"));
+  if (!turma) return naoAchou(c, "Turma");
+  return c.json((await listarAlunos(turma.id)).sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR")));
+});
+
+app.get("/api/turmas/:id/avaliacoes", async (c) => {
+  const turma = await lerTurma(c.req.param("id"));
+  if (!turma) return naoAchou(c, "Turma");
+  return c.json(await listarAvaliacoes(turma.id));
+});
+
+app.post("/api/turmas/:id/avaliacoes", async (c) => {
+  const turma = await lerTurma(c.req.param("id"));
+  if (!turma) return naoAchou(c, "Turma");
+  const b = await corpo(c);
+  const data = texto(b.data);
+  if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) return c.json({ erro: "Use a data no formato AAAA-MM-DD." }, 400);
+  const questoes = QuestaoAvaliacao.array().safeParse(b.questoes ?? []);
+  if (!questoes.success) return c.json({ erro: "Questões inválidas: " + questoes.error.issues[0]?.message }, 400);
+  const avaliacao = await criarAvaliacao(turma.id, { titulo: texto(b.titulo) ?? "", data, questoes: questoes.data });
+  return c.json(avaliacao, 201);
+});
+
+/** Visão geral da turma ao longo do tempo: cada avaliação e cada aluno. */
+app.get("/api/turmas/:id/desempenho", async (c) => {
+  const turma = await lerTurma(c.req.param("id"));
+  if (!turma) return naoAchou(c, "Turma");
+  const [alunos, avaliacoes, provas] = await Promise.all([listarAlunos(turma.id), listarAvaliacoes(turma.id), listarProvas()]);
+  return c.json(desempenhoTurma(turma, alunos, avaliacoes, provas.filter((p) => p.turmaId === turma.id)));
+});
+
+// ===========================================================================
+// Avaliações
+// ===========================================================================
+app.get("/api/avaliacoes/:id", async (c) => {
+  const av = await lerAvaliacao(c.req.param("id"));
+  if (!av) return naoAchou(c, "Avaliação");
+  const provas = (await listarProvas()).filter((p) => p.avaliacaoId === av.id);
+  return c.json({ ...av, provas: provas.map((p) => ({ id: p.id, alunoId: p.alunoId ?? null, aluno: p.aluno, degrau: p.degrau, criadaEm: p.criadaEm ?? null })) });
+});
+
+/** O que o mapa da turma consome: desempenho por aluno, por questão e por degrau. */
+app.get("/api/avaliacoes/:id/mapa", async (c) => {
+  const av = await lerAvaliacao(c.req.param("id"));
+  if (!av) return naoAchou(c, "Avaliação");
+  const [turma, alunos, provas] = await Promise.all([lerTurma(av.turmaId), listarAlunos(av.turmaId), listarProvas()]);
+  if (!turma) return naoAchou(c, "Turma");
+  return c.json(mapaAvaliacao(turma, av, alunos, provas.filter((p) => p.avaliacaoId === av.id)));
+});
+
+// ===========================================================================
+// Alunos
+// ===========================================================================
+app.get("/api/alunos/:id", async (c) => {
+  const aluno = await lerAluno(c.req.param("id"));
+  if (!aluno) return c.json({ erro: "Aluno não encontrado." }, 404);
+  const [provas, avaliacoes] = await Promise.all([listarProvas(), listarAvaliacoes(aluno.turmaId)]);
+  return c.json(historicoAluno(aluno, provas.filter((p) => p.alunoId === aluno.id), avaliacoes));
+});
+
+// ===========================================================================
+// Provas
+// ===========================================================================
 app.post("/api/provas", async (c) => {
   const form = await c.req.formData();
   const foto = form.get("foto");
   if (!(foto instanceof File)) return c.json({ erro: "Envie a foto no campo 'foto'." }, 400);
   if (!foto.type.startsWith("image/")) return c.json({ erro: "Envie uma imagem (JPG ou PNG)." }, 400);
   if (foto.size > TAMANHO_MAX_FOTO) return c.json({ erro: "A imagem passa de 4 MB. Envie uma foto menor." }, 413);
-  const aluno = (form.get("aluno") as string | null) || undefined;
+  const campo = (k: string) => texto(form.get(k));
+  const alvo = { turmaId: campo("turmaId"), avaliacaoId: campo("avaliacaoId"), alunoId: campo("alunoId"), nome: campo("aluno") };
+
+  // Confere o vínculo ANTES de gastar ~30 s com a IA.
+  if (alvo.avaliacaoId && !(await lerAvaliacao(alvo.avaliacaoId))) return naoAchou(c, "Avaliação");
+  if (alvo.turmaId && !(await lerTurma(alvo.turmaId))) return naoAchou(c, "Turma");
+  if (alvo.alunoId && !(await lerAluno(alvo.alunoId))) return c.json({ erro: "Aluno não encontrado." }, 404);
+
   const id = `prova-${Date.now()}`;
   try {
-    const correcao = await corrigirProva(Buffer.from(await foto.arrayBuffer()), id, aluno, (e, d) => console.log(`[${id}] ${e} ${d ?? ""}`));
-    if (usaBlob) await salvarNoBlob(id);
-    return c.json(correcao);
+    const correcao = await corrigirProva(Buffer.from(await foto.arrayBuffer()), id, alvo.nome, (e, d) => console.log(`[${id}] ${e} ${d ?? ""}`));
+    if (usaBlob()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
+    return c.json(await vincularProva(correcao, alvo));
   } catch (e) {
+    if (e instanceof ErroCadastro) throw e;
     if (e instanceof ErroRespostaIA) console.error(`[${id}] ${e.name}: ${e.motivo}`);
     else console.error(e);
     const mensagem = (e as Error).message;
@@ -54,16 +170,51 @@ app.post("/api/provas", async (c) => {
   }
 });
 
-app.get("/api/provas", async (c) => c.json((await jsonsSalvos()).map((p) => ({ id: p.id, aluno: p.aluno, degrau: p.degrau }))));
-
-app.get("/api/provas/:id", async (c) => {
-  const p = (await jsonsSalvos()).find((x) => x.id === c.req.param("id"));
-  return p ? c.json(p) : c.json({ erro: "Prova não encontrada." }, 404);
+/** Filtros opcionais: ?turmaId=&avaliacaoId=&alunoId=&semAluno=1 */
+app.get("/api/provas", async (c) => {
+  const q = c.req.query();
+  const provas = (await listarProvas()).filter(
+    (p) =>
+      (!q.turmaId || p.turmaId === q.turmaId) &&
+      (!q.avaliacaoId || p.avaliacaoId === q.avaliacaoId) &&
+      (!q.alunoId || p.alunoId === q.alunoId) &&
+      (!q.semAluno || !p.alunoId),
+  );
+  return c.json(provas.map((p) => ({ id: p.id, aluno: p.aluno, degrau: p.degrau, turmaId: p.turmaId ?? null, avaliacaoId: p.avaliacaoId ?? null, alunoId: p.alunoId ?? null, criadaEm: p.criadaEm ?? null })));
 });
 
-app.get("/api/turma", async (c) => c.json(montarTurma(c.req.query("nome") ?? "1º ano B", await jsonsSalvos())));
+app.get("/api/provas/:id", async (c) => {
+  const p = await lerProva(c.req.param("id"));
+  return p ? c.json(p) : naoAchou(c, "Prova");
+});
 
-if (usaBlob) {
+app.get("/api/provas/:id/desempenho", async (c) => {
+  const p = await lerProva(c.req.param("id"));
+  return p ? c.json(desempenhoProva(p)) : naoAchou(c, "Prova");
+});
+
+/** Corrige o vínculo: { alunoId } ou { aluno: "Nome" }, e/ou { avaliacaoId } / { turmaId }. */
+app.patch("/api/provas/:id", async (c) => {
+  const p = await lerProva(c.req.param("id"));
+  if (!p) return naoAchou(c, "Prova");
+  const b = await corpo(c);
+  return c.json(await vincularProva(p, { turmaId: texto(b.turmaId), avaliacaoId: texto(b.avaliacaoId), alunoId: texto(b.alunoId), nome: texto(b.aluno) }));
+});
+
+app.delete("/api/provas/:id", async (c) => {
+  const p = await lerProva(c.req.param("id"));
+  if (!p) return naoAchou(c, "Prova");
+  await apagarProva(p.id);
+  return c.body(null, 204);
+});
+
+/** Legado: junta todas as provas salvas numa turma só. Prefira /api/avaliacoes/:id/mapa. */
+app.get("/api/turma", async (c) => c.json(montarTurma(c.req.query("nome") ?? "1º ano B", await listarProvas())));
+
+// ===========================================================================
+// Imagens tratadas
+// ===========================================================================
+if (usaBlob()) {
   async function urlResultado(arquivo: string) {
     if (path.basename(arquivo) !== arquivo) return null;
     const { blobs } = await list({ prefix: `resultados/${arquivo}`, limit: 100 });

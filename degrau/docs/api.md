@@ -1,0 +1,130 @@
+# API do Degrau: turmas, alunos e desempenho
+
+Base: `http://localhost:8787` (local) ou `DEGRAU_API_URL`. O `web/` já repassa `/api/*` para o backend, então no front basta `fetch("/api/...")`.
+Os erros sempre vêm como `{ "erro": "mensagem para mostrar ao professor" }`, com status 400, 404 ou 500.
+
+## Modelo
+
+```
+Turma ──┬── Alunos        (nascem sozinhos quando a 1ª prova deles chega; não há lista de chamada)
+        └── Avaliações ── Provas corrigidas (cada uma ligada a 1 aluno, ou "sem aluno")
+```
+
+| Entidade | id | Exemplo |
+|---|---|---|
+| Turma | nome sem acento nem espaço (igual ao `turmaId()` de `web/src/lib/conta.tsx`) | `2b` |
+| Aluno | `<turmaId>--<nome-em-slug>` | `2b--joao-pedro` |
+| Avaliação | `<turmaId>--<titulo>-<carimbo>` | `2b--prova-3-mx0k60lh` |
+| Prova | `prova-<timestamp>` | `prova-1764340900123` |
+
+Regras:
+- **Mesmo nome na mesma turma = mesmo aluno.** "João Pedro" e "joao  pedro" caem no mesmo id.
+- Nome do aluno: o que o front mandar em `aluno` ou `alunoId` > o que o modelo de visão leu na folha > nenhum (a prova fica em `semAluno` até alguém atribuir).
+- Se o mesmo aluno tiver duas provas na mesma avaliação, **vale a mais recente**.
+- Degrau final do aluno = o mais baixo da escada em que ele errou (`fracoes` < `sinais` < `distrib` < `equacoes` < `funcoes`). `null` = pode avançar.
+- `tipo`: `lacuna` (travou num degrau), `lapso` (errou ou deixou em branco, mas sem degrau apontado), `domina` (acertou tudo).
+
+## Rotas
+
+### Turmas
+| Método | Rota | Corpo / resposta |
+|---|---|---|
+| `GET` | `/api/turmas` | Lista, com `alunos`, `avaliacoes` (quantidades) e `ultimaAvaliacao` |
+| `POST` | `/api/turmas` | `{ "nome": "2º B" }` → 201 (criou) ou 200 (já existia, devolve a mesma) |
+| `GET` | `/api/turmas/:id` | Turma + `alunos[]` + `avaliacoes[]` |
+| `GET` | `/api/turmas/:id/alunos` | Alunos em ordem alfabética |
+| `GET` | `/api/turmas/:id/avaliacoes` | Da mais recente para a mais antiga |
+| `POST` | `/api/turmas/:id/avaliacoes` | `{ "titulo": "Prova 3", "data": "2026-11-26", "questoes": [{ "n": 1, "enunciado": "...", "degrau": "equacoes" }] }`. `data` e `questoes` são opcionais |
+| `GET` | `/api/turmas/:id/desempenho` | Evolução da turma: resumo de cada avaliação + cada aluno com `degrauAtual`, `mediaNota`, `errosPorDegrau` |
+
+### Avaliações
+| Método | Rota | |
+|---|---|---|
+| `GET` | `/api/avaliacoes/:id` | Avaliação + lista curta das provas |
+| `GET` | `/api/avaliacoes/:id/mapa` | **O que o mapa da turma usa** (abaixo) |
+
+### Alunos
+| Método | Rota | |
+|---|---|---|
+| `GET` | `/api/alunos/:id` | Histórico: `degrauAtual`, `mediaNota`, `errosPorDegrau` e o desempenho em cada avaliação, da mais antiga para a mais nova |
+
+### Provas
+| Método | Rota | |
+|---|---|---|
+| `POST` | `/api/provas` | `multipart/form-data`: `foto` (obrigatório) + `avaliacaoId` e, opcionalmente, `alunoId` ou `aluno` (nome). Devolve a `CorrecaoProva` completa com `turmaId`, `avaliacaoId`, `alunoId`. O vínculo é conferido **antes** de chamar a IA |
+| `GET` | `/api/provas?turmaId=&avaliacaoId=&alunoId=&semAluno=1` | Lista curta, com filtros opcionais |
+| `GET` | `/api/provas/:id` | `CorrecaoProva` completa (leitura, diagnósticos, roteiro) |
+| `GET` | `/api/provas/:id/desempenho` | Só o desempenho dessa prova (mesmo formato de `mapa.alunos[i]`) |
+| `PATCH` | `/api/provas/:id` | Corrige o vínculo: `{ "alunoId": "2b--ana" }`, ou `{ "aluno": "Ana Beatriz" }` (cria o aluno se precisar), e/ou `{ "avaliacaoId": "..." }` |
+| `DELETE` | `/api/provas/:id` | Apaga a prova e a imagem. 204 |
+
+`GET /api/turma` (singular) continua existindo para a demo antiga, mas junta **todas** as provas. Use o mapa da avaliação.
+
+## `GET /api/avaliacoes/:id/mapa`
+
+```jsonc
+{
+  "avaliacao": { "id": "2b--prova-3-mx0k60lh", "turmaId": "2b", "titulo": "Prova 3", "data": "2026-11-26", "questoes": [], "criadaEm": "..." },
+  "turma": { "id": "2b", "nome": "2º B", "criadaEm": "..." },
+  "totais": {
+    "alunosNaTurma": 17,       // alunos já conhecidos da turma
+    "provasCorrigidas": 16,
+    "semAluno": 0,             // provas sem dono, para o professor atribuir
+    "mediaNota": 5.8,          // 0 a 10
+    "contagem": { "sinais": 9, "fracoes": 4, "avancar": 3 }
+  },
+  "destaque": "9 de 16 alunos travaram em Números negativos (7º ano)",
+
+  // Um por aluno, em ordem alfabética
+  "alunos": [{
+    "provaId": "prova-1", "alunoId": "2b--ana-beatriz", "nome": "Ana Beatriz",
+    "nota": 3.3, "acertos": 1, "erros": 2, "brancos": 0, "total": 3,
+    "degrau": "sinais", "tipo": "lacuna",
+    "resumo": "Errou 2 questões. ...",
+    "imagem": "prova-1.jpg",   // use em /resultados/<imagem>
+    "questoes": [{
+      "n": 2, "enunciado": "Resolva: 2x − 3(x − 5) = 7",
+      "resultado": "errada",   // certa | errada | branco
+      "degrau": "sinais", "tipo": "sinal na multiplicação de negativos",
+      "erroLinha": 1, "escreveu": "−3 · (−5) = −15", "certo": "−3 · (−5) = +15",
+      "bilhete": "Menos com menos dá mais."
+    }]
+  }],
+  "pendentes": [{ "id": "2b--rafael-dias", "nome": "Rafael Dias" }],  // da turma, sem prova nesta avaliação
+  "semAluno": [],                                                     // mesmo formato de "alunos", alunoId = null
+
+  // Uma por questão
+  "questoes": [{
+    "n": 2, "enunciado": "...", "degrauCobrado": null,  // vem do cadastro da avaliação, se informado
+    "acertos": 7, "erros": 9, "brancos": 0, "taxaAcerto": 0.44,
+    "degraus": { "sinais": 9 }                          // degraus apontados nos erros desta questão
+  }],
+
+  // A escada inteira, de baixo para cima (sempre os 5 degraus, mesmo vazios)
+  "degraus": [{
+    "id": "sinais", "titulo": "Números negativos", "ano": "7º ano", "bncc": "EF07MA04",
+    "alunos": [{ "id": "2b--ana-beatriz", "nome": "Ana Beatriz" }],  // degrau FINAL deles é este
+    "tocaram": 11,           // erraram alguma questão neste degrau, mesmo que o final seja mais baixo
+    "questoes": [2, 3]
+  }],
+
+  // Grupos para a aula seguinte, do maior para o menor; "avancar" por último
+  "grupos": [{ "degrau": "sinais", "alunos": [{ "id": "...", "nome": "..." }] }]
+}
+```
+
+Para o mapa de calor: `degraus[i].alunos.length / totais.provasCorrigidas` dá a intensidade do degrau; `tocaram` mostra quem passou por ele.
+
+## Fluxo no front
+
+1. `POST /api/turmas` quando o professor cria a turma.
+2. `POST /api/turmas/:id/avaliacoes` quando ele começa a corrigir uma prova.
+3. Cada foto: `POST /api/provas` com `avaliacaoId` (+ `alunoId`/`aluno` se ele escolheu o aluno).
+4. Se vier sem aluno ou com o nome errado: `PATCH /api/provas/:id`.
+5. Mapa: `GET /api/avaliacoes/:id/mapa`. Ficha do aluno: `GET /api/alunos/:id`. Evolução: `GET /api/turmas/:id/desempenho`.
+
+## Onde os dados ficam
+
+- Local: `degrau/data/cadastro/{turmas,alunos,avaliacoes}/<id>.json` e `degrau/data/resultados/<prova>.json|.jpg`. Para zerar, apague essas pastas.
+- Vercel: os mesmos caminhos no Blob store (`BLOB_READ_WRITE_TOKEN`).
+- Os tipos estão em `src/schemas.ts` (cadastro) e `src/desempenho.ts` (respostas de desempenho).

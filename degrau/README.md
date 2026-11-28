@@ -14,6 +14,7 @@ Defina `FEATHERLESS_API_KEY` em `.env` e inicie com `npm run dev` (porta 8787).
 Execute os testes com `npm test`.
 
 A rota `POST /api/provas` recebe uma prova para correção.
+Turmas, alunos, avaliações e o mapa de desempenho estão em [docs/api.md](docs/api.md).
 O `web/` conversa com o backend por meio de `DEGRAU_API_URL`.
 
 ## Deploy na Vercel

@@ -4,3 +4,4 @@ data/provas/*
 !data/provas/.gitkeep
 data/resultados/*
 !data/resultados/.gitkeep
+data/cadastro/
