@@ -133,14 +133,17 @@ export function SegmentedBar({
   total,
   segments,
   label,
+  track = "#e2e2e2",
 }: {
   total: number;
   /** em ordem de preenchimento; cada value é a quantidade daquele segmento */
   segments: { value: number; color: string }[];
   label: string;
+  /** cor do trilho (o que ainda falta) */
+  track?: string;
 }) {
   return (
-    <div role="img" aria-label={label} className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-[#e2e2e2]">
+    <div role="img" aria-label={label} className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full" style={{ background: track }}>
       {segments.map((sg, i) => (
         <motion.div
           key={i}
