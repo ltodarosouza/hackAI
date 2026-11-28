@@ -141,7 +141,7 @@ export function ProgressRing({
   size?: number;
   children?: React.ReactNode;
 }) {
-  const stroke = 10;
+  const stroke = Math.max(6, Math.round(size / 13));
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
   const p = total > 0 ? Math.min(value / total, 1) : 0;

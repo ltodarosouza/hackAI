@@ -66,31 +66,30 @@ export default function Inicio() {
       {/* continuar de onde parou: só turma, prova, data, fotos tiradas e revisadas */}
       <motion.section initial="hidden" animate="show" custom={2} variants={fadeUp} className="mt-10">
         <h2 className="mb-3 font-display text-xl font-medium">Continuar de onde parou</h2>
-        <div className="card p-7">
-          <p className="font-display text-4xl font-medium tracking-tight">Turma {PROVA.turma}</p>
-          <p className="mt-1 text-base text-ink-soft">
-            {PROVA.titulo} · {PROVA.data}
-          </p>
-
-          <div className="mt-7 flex items-center gap-7">
-            <ProgressRing value={PROGRESSO.revisadas} total={PROGRESSO.capturadas}>
-              <span className="font-display text-4xl font-medium tabular-nums">{PROGRESSO.revisadas}</span>
-            </ProgressRing>
-            <div>
-              <p className="font-display text-3xl font-medium tabular-nums">
-                {PROGRESSO.revisadas} <span className="text-ink-faint">de {PROGRESSO.capturadas}</span>
-              </p>
-              <p className="mt-1 text-base text-ink-soft">provas revisadas</p>
-              <p className="mt-3 text-base text-ink-faint">{PROGRESSO.capturadas} fotos tiradas</p>
-            </div>
+        <div className="card flex items-center justify-between gap-6 p-6">
+          <div className="min-w-0">
+            <p className="font-display text-3xl font-medium tracking-tight">Turma {PROVA.turma}</p>
+            <p className="mt-0.5 text-base text-ink-soft">
+              {PROVA.titulo} · {PROVA.data}
+            </p>
+            <p className="mt-3 text-base">
+              <span className="font-semibold tabular-nums">
+                {PROGRESSO.revisadas} de {PROGRESSO.capturadas}
+              </span>{" "}
+              provas revisadas
+              <span className="text-ink-faint"> · {PROGRESSO.capturadas} fotos tiradas</span>
+            </p>
+            <Link
+              href={`${base}/correcao`}
+              className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-full bg-brand-soft px-6 text-base font-semibold text-brand hover:bg-[#dde2f5]"
+            >
+              Continuar revisão <ArrowRight size={18} />
+            </Link>
           </div>
 
-          <Link
-            href={`${base}/correcao`}
-            className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-brand-soft px-6 text-base font-semibold text-brand hover:bg-[#dde2f5]"
-          >
-            Continuar revisão <ArrowRight size={18} />
-          </Link>
+          <ProgressRing value={PROGRESSO.revisadas} total={PROGRESSO.capturadas} size={104}>
+            <span className="font-display text-3xl font-medium tabular-nums">{PROGRESSO.revisadas}</span>
+          </ProgressRing>
         </div>
       </motion.section>
 
