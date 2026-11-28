@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useParams } from "next/navigation";
+import Link from "next/link";
+import { useParams, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Sparkles } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
@@ -58,7 +59,9 @@ export default function Mapa() {
   );
 
   /* ---- plano de aulas: calculado só com as provas já corrigidas ---- */
-  const [modo, setModo] = useState<Modo>("diagnostico");
+  // o modo vai no endereço para continuar o mesmo ao trocar de prova
+  const busca = useSearchParams();
+  const [modo, setModo] = useState<Modo>(busca.get("modo") === "plano" ? "plano" : "diagnostico");
   const exemplo = useMemo(() => planoExemplo(done, prova), [done, prova]);
   // o plano espera o diagnóstico (que explica de onde vem cada erro) e o leva junto para o agente
   const esperandoDiagnostico = agenteDiagnostico.estado === "escrevendo";
@@ -117,6 +120,8 @@ export default function Mapa() {
 
   return (
     <div className="mx-auto max-w-[1180px] px-4 py-7 pb-32 md:px-10">
+      <SeletorDeProva atual={prova.id} turma={prova.turma} modo={modo} />
+
       {/* manchete + seletor */}
       <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-8">
         {modo === "plano" ? (
@@ -274,5 +279,35 @@ export default function Mapa() {
         </>
       )}
     </div>
+  );
+}
+
+/** provas da mesma turma, da mais recente para a mais antiga: cada uma tem o seu diagnóstico e o seu plano */
+function SeletorDeProva({ atual, turma, modo }: { atual: string; turma: string; modo: Modo }) {
+  const provas = [PROVA, ...Object.values(PROVAS_CONCLUIDAS).map((c) => c.prova)].filter((p) => p.turma === turma);
+  if (provas.length < 2) return null;
+  const curto = (titulo: string) => titulo.split(" — ")[0];
+  return (
+    <nav aria-label="Escolher prova" className="mb-6 flex flex-wrap items-center gap-2">
+      <span className="mr-1 text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Prova</span>
+      {provas.map((p) => {
+        const ativa = p.id === atual;
+        return (
+          <Link
+            key={p.id}
+            href={`/avaliacao/${p.id}/mapa${modo === "plano" ? "?modo=plano" : ""}`}
+            aria-current={ativa ? "page" : undefined}
+            title={`${p.titulo} · ${p.data}`}
+            className={cx(
+              "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 text-sm font-medium transition-colors active:bg-paper-deep",
+              ativa ? "border-ink bg-ink text-white active:bg-ink" : "border-line bg-surface text-ink-soft hover:text-ink",
+            )}
+          >
+            {curto(p.titulo)}
+            <span className={cx("text-xs", ativa ? "text-white/60" : "text-ink-faint")}>{p.data.replace(/ \d{4}$/, "")}</span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
