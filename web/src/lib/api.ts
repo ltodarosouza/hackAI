@@ -1,5 +1,5 @@
 import type { ConteudoAula } from "./plano";
-import { PROVA_MOCADA, correcaoMocada, ehMocada, novaCorrecaoMocada } from "./correcao-mocada";
+import { alunoDaProvaExemplo, correcaoMocada, ehMocada, novaCorrecaoMocada } from "./correcao-mocada";
 
 export type DegrauId = "fracoes" | "sinais" | "distrib" | "equacoes" | "funcoes";
 
@@ -162,7 +162,6 @@ async function criarVinculo(av: AvaliacaoDemo): Promise<Vinculo | null> {
 
 /** Garante que a avaliação da demo existe no backend. Nunca lança. */
 export function garantirVinculo(av: AvaliacaoDemo): Promise<Vinculo | null> {
-  if (PROVA_MOCADA) return Promise.resolve(null);
   const confirmado = vinculosConfirmados.get(av.chave);
   if (confirmado) return Promise.resolve(confirmado);
   vinculoEmAndamento ??= criarVinculo(av).finally(() => {
@@ -219,10 +218,11 @@ const semServidor = () => new Error("Não consegui falar com o servidor do Degra
  * `estado: "corrigindo"`; o agente segue corrigindo e cada avanço aparece em `buscarProva`.
  */
 export async function enviarProva(fotos: Blob | Blob[], opcoes: { aluno?: string; vinculo?: Vinculo | null } = {}): Promise<CorrecaoProva> {
-  if (PROVA_MOCADA) {
-    // demo: a foto nem sai do aparelho; o "envio" só leva um instante
+  const exemplo = alunoDaProvaExemplo(fotos);
+  if (exemplo) {
+    // prova de exemplo: a foto nem sai do aparelho e o agente não é chamado; o "envio" só leva um instante
     await new Promise((r) => setTimeout(r, 900));
-    return novaCorrecaoMocada();
+    return novaCorrecaoMocada(exemplo);
   }
   const { aluno, vinculo } = opcoes;
   const paginas = await Promise.all((Array.isArray(fotos) ? fotos : [fotos]).map(reduzirFoto));

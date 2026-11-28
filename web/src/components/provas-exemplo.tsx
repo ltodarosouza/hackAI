@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Modal } from "@/components/modal";
+import { marcarProvaExemplo } from "@/lib/correcao-mocada";
 import { cx } from "@/components/ui";
 
 /** As provas respondidas da demo (geradas por demo-prova/gerar-provas.mjs). O id é o do aluno na turma. */
@@ -24,7 +25,9 @@ export async function fotoDeExemplo(id: string): Promise<File> {
   const resp = await fetch(arquivo(id));
   if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
   const blob = await resp.blob();
-  return new File([blob], `prova-${id}.jpg`, { type: blob.type || "image/jpeg" });
+  const foto = new File([blob], `prova-${id}.jpg`, { type: blob.type || "image/jpeg" });
+  marcarProvaExemplo(foto, id); // corrige pelo roteiro pronto, sem chamar o agente
+  return foto;
 }
 
 /** Lista de provas prontas: um clique envia a foto para o aluno, como se fosse do computador. */
