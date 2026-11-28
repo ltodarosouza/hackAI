@@ -208,7 +208,7 @@ export default function Capturar() {
                 ) : (
                   <>
                     <p className="text-sm font-semibold">Enviada{qr.aluno ? ` · ${aluno.nome}` : ""}{paginas.length > 1 ? ` · ${paginas.length} páginas` : ""}</p>
-                    <p className="text-xs text-ink-faint">O agente já está corrigindo. Acompanhe no computador.</p>
+                    <p className="text-xs text-ink-faint">O agente já está corrigindo. Pode levar uns 5 minutos; acompanhe no computador.</p>
                   </>
                 )}
               </div>

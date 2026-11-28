@@ -301,7 +301,7 @@ function Captura() {
                               ? "A correção parou; a foto foi salva"
                               : conferindo.envioId && status[conferindo.envioId] === "pronta"
                                 ? "Prova corrigida"
-                                : "O agente já está corrigindo. Veja ao vivo."}
+                                : "O agente já está corrigindo. Pode levar uns 5 minutos; siga fotografando."}
                       </span>
                     </p>
                     {/* a pergunta que leva ao próximo passo */}

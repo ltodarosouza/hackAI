@@ -178,6 +178,7 @@ function AndamentoAoVivo({ correcao, hoverQ, onHoverQ }: { correcao: CorrecaoPro
       <div className="border-b border-line px-5 py-4">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Correção ao vivo</p>
         <p className="mt-0.5 inline-flex items-center gap-2 text-sm text-ink-soft" role="status"><Loader2 size={14} className="animate-spin" /> {correcao.andamento ?? "Corrigindo"}…</p>
+        <p className="mt-1 text-xs text-ink-faint">Cada prova leva até uns 5 minutos para ser corrigida. Não travou: o agente está trabalhando.</p>
       </div>
       {questoes.length === 0 ? (
         <p className="px-5 py-4 text-sm text-ink-soft">O agente está lendo {paginas > 1 ? "as páginas" : "a prova"}. As questões aparecem aqui assim que forem lidas.</p>
