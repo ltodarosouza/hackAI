@@ -77,13 +77,16 @@ function NovaAvaliacaoModal({ open, onClose, turmaId }: { open: boolean; onClose
     <Modal open={open} onClose={fechar}>
       {etapa === "dados" ? (
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Nova avaliação</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Enviar provas dos alunos</p>
           <h2 className="mt-1 font-display text-[26px] font-medium tracking-tight">
-            {turmaId ? `Nova prova na ${nomeTurma}` : "Qual prova você vai corrigir?"}
+            {turmaId ? `Provas da ${nomeTurma}` : "De qual turma são as provas?"}
           </h2>
+          <p className="mt-1.5 text-sm text-ink-soft">
+            Você vai fotografar a prova que cada aluno fez. Uma foto por aluno; a gente reconhece o nome na folha.
+          </p>
 
           <label className="mt-6 block text-sm font-medium">
-            Título
+            Qual prova os alunos fizeram?
             <input
               value={titulo}
               onChange={(e) => setTitulo(e.target.value)}

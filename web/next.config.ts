@@ -22,6 +22,12 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, ".."),
   outputFileTracingIncludes: { "/api/[...rota]": ["../degrau/src/prompts/**"] },
   serverExternalPackages: ["sharp"],
+  // o sharp é importado pelo código do degrau (fora de web/), e aí o serverExternalPackages não pega:
+  // sem isto o webpack embute o sharp no bundle e o binário nativo não carrega no Linux da Vercel
+  webpack(config, { isServer }) {
+    if (isServer) config.externals = [...(Array.isArray(config.externals) ? config.externals : [config.externals]), { sharp: "commonjs sharp" }];
+    return config;
+  },
   async redirects() {
     // rotas antigas da prova de demonstração: vão para a turma 2b
     return [

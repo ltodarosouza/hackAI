@@ -2,7 +2,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { Hono, type Context } from "hono";
-import { lerArquivo } from "./armazem.ts";
+import { lerArquivo, lerJson, salvar, salvarJson, usaNuvem, usuarioDoToken } from "./armazem.ts";
 import {
   apagarProva,
   criarAvaliacao,
@@ -25,7 +25,7 @@ import { montarDiagnostico } from "./etapas/diagnosticoTurma.ts";
 import { montarPlano } from "./etapas/plano.ts";
 import { montarTurma } from "./etapas/turma.ts";
 import { corrigirProva, provaPendente } from "./pipeline.ts";
-import { PedidoDiagnostico, PedidoPlano, QuestaoAvaliacao, type RespostaDiagnostico, type RespostaPlano } from "./schemas.ts";
+import { ContaProfessor, PedidoDiagnostico, PedidoPlano, QuestaoAvaliacao, type RespostaDiagnostico, type RespostaPlano } from "./schemas.ts";
 
 const TAMANHO_MAX_FOTO = 4 * 1024 * 1024;
 const app = new Hono();
@@ -46,6 +46,32 @@ const corpo = async (c: Context): Promise<Record<string, unknown>> => {
   }
 };
 const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+
+// ===========================================================================
+// Conta do professor (login pelo Supabase Auth): nome e turmas em contas/<id do usuário>.json
+// ===========================================================================
+async function usuario(c: Context) {
+  const token = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  return usuarioDoToken(token);
+}
+
+app.get("/api/conta", async (c) => {
+  if (!usaNuvem()) return c.json({ erro: "Login indisponível: o Supabase não está configurado." }, 501);
+  const u = await usuario(c);
+  if (!u) return c.json({ erro: "Faça login de novo." }, 401);
+  const conta = await lerJson(`contas/${u.id}.json`, ContaProfessor);
+  return conta ? c.json(conta) : c.json({ erro: "Conta ainda sem dados." }, 404);
+});
+
+app.put("/api/conta", async (c) => {
+  if (!usaNuvem()) return c.json({ erro: "Login indisponível: o Supabase não está configurado." }, 501);
+  const u = await usuario(c);
+  if (!u) return c.json({ erro: "Faça login de novo." }, 401);
+  const r = ContaProfessor.safeParse({ ...(await corpo(c)), email: u.email });
+  if (!r.success) return c.json({ erro: "Conta inválida: " + r.error.issues[0]?.message }, 400);
+  await salvarJson(`contas/${u.id}.json`, r.data);
+  return c.json(r.data);
+});
 
 // ===========================================================================
 // Turmas
@@ -142,6 +168,11 @@ app.get("/api/alunos/:id", async (c) => {
 // ===========================================================================
 // Provas
 // ===========================================================================
+/** O pipeline grava a imagem tratada no disco da instância; na nuvem ela também vai para o armazem. */
+async function subirImagem(id: string) {
+  if (usaNuvem()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
+}
+
 app.post("/api/provas", async (c) => {
   const form = await c.req.formData();
   const foto = form.get("foto");
@@ -160,6 +191,7 @@ app.post("/api/provas", async (c) => {
   const buffer = Buffer.from(await foto.arrayBuffer());
   try {
     const correcao = await corrigirProva(buffer, id, alvo.nome, (e, d) => console.log(`[${id}] ${e} ${d ?? ""}`));
+    await subirImagem(id);
     return c.json(await vincularProva(correcao, alvo));
   } catch (e) {
     if (e instanceof ErroCadastro) throw e;
@@ -169,6 +201,7 @@ app.post("/api/provas", async (c) => {
     // A foto entra na plataforma mesmo assim, como prova pendente.
     try {
       const pendente = await provaPendente(buffer, id, alvo.nome, mensagem);
+      await subirImagem(id);
       return c.json(await vincularProva(pendente, alvo), 202);
     } catch (e2) {
       if (e2 instanceof ErroCadastro) throw e2;

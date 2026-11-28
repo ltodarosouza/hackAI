@@ -11,10 +11,10 @@ import { useParams } from "next/navigation";
 import { motion } from "motion/react";
 import { PENDENTES } from "@/lib/data";
 import { alunosDaTurma, useConta, type Turma } from "@/lib/conta";
-import { corDaTurma, rotaAlunos, rotaGrupos, rotaTurma } from "@/lib/rotas";
+import { corDaTurma, rotaAlunos, rotaDiagnostico, rotaGrupos, rotaPlano, rotaTurma } from "@/lib/rotas";
 import { cx, softSpring } from "@/components/ui";
 
-export type AbaTurma = "provas" | "grupos" | "alunos";
+export type AbaTurma = "provas" | "alunos" | "diagnostico" | "grupos" | "plano";
 
 /** largura e respiro de todas as páginas da turma */
 export const CONTAINER = "mx-auto max-w-[920px] px-5 py-8 sm:px-10";
@@ -52,8 +52,10 @@ export function CabecalhoTurma({ turma, aba }: { turma: Turma; aba: AbaTurma }) 
 
   const abas: { id: AbaTurma; label: string; href: string }[] = [
     { id: "provas", label: "Provas", href: rotaTurma(turma.id) },
-    { id: "grupos", label: "Grupos", href: rotaGrupos(turma.id) },
     { id: "alunos", label: "Alunos", href: rotaAlunos(turma.id) },
+    { id: "diagnostico", label: "Diagnóstico", href: rotaDiagnostico(turma.id) },
+    { id: "grupos", label: "Grupos", href: rotaGrupos(turma.id) },
+    { id: "plano", label: "Plano de aulas", href: rotaPlano(turma.id) },
   ];
 
   return (
@@ -80,8 +82,8 @@ export function CabecalhoTurma({ turma, aba }: { turma: Turma; aba: AbaTurma }) 
         </div>
       </div>
 
-      {/* abas: Provas · Grupos · Alunos */}
-      <nav aria-label="Seções da turma" className="mt-6 flex gap-1 border-b border-line">
+      {/* abas: Provas · Alunos · Diagnóstico · Grupos · Plano de aulas */}
+      <nav aria-label="Seções da turma" className="mt-6 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {abas.map((a) => {
           const atual = a.id === aba;
           return (
@@ -90,7 +92,7 @@ export function CabecalhoTurma({ turma, aba }: { turma: Turma; aba: AbaTurma }) 
               href={a.href}
               aria-current={atual ? "page" : undefined}
               className={cx(
-                "-mb-px flex min-h-11 items-center border-b-2 px-4 text-sm transition-colors",
+                "-mb-px flex min-h-11 shrink-0 items-center border-b-2 px-4 text-sm transition-colors",
                 atual ? "font-semibold text-ink" : "border-transparent text-ink-soft hover:text-ink",
               )}
               style={atual ? { borderColor: cor } : undefined}

@@ -15,7 +15,13 @@ import { Avatar, Bncc, Button, Counter, cx, spring } from "@/components/ui";
 
 type Modo = "diagnostico" | "plano";
 
+/** página da prova: abre em "Onde a turma travou" */
 export default function Mapa() {
+  return <TelaMapa />;
+}
+
+/** a seção "Plano de aulas" da turma usa a mesma tela, abrindo direto no plano (sem o grafo) */
+export function TelaMapa({ modoInicial = "diagnostico" }: { modoInicial?: Modo }) {
   const { envios, demos, status, ultimo, corrigirTurma, loteAtivo } = useDemo();
   const [node, setNode] = useState<string | null>(null);
   const [aluno, setAluno] = useState<Student | null>(null);
@@ -39,7 +45,7 @@ export default function Mapa() {
   const agenteDiagnostico = useDiagnosticoAgente(corrigindo ? null : baseDiagnostico);
 
   /* ---- plano de aulas: calculado só com as provas já corrigidas ---- */
-  const [modo, setModo] = useState<Modo>("diagnostico");
+  const [modo, setModo] = useState<Modo>(modoInicial);
   const exemplo = useMemo(() => planoExemplo(done), [done]);
   // o plano espera o diagnóstico (que explica de onde vem cada erro) e o leva junto para o agente
   const esperandoDiagnostico = agenteDiagnostico.estado === "escrevendo";

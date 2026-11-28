@@ -9,6 +9,7 @@ import { diagnosticosAna, leituraAna } from "./fixtures.ts";
 
 const pasta = await fs.mkdtemp(path.join(os.tmpdir(), "degrau-teste-"));
 process.env.DEGRAU_PASTA_DADOS = pasta;
+process.env.SUPABASE_URL = ""; // vazio: o dotenv não sobrescreve, e os testes ficam no disco
 const { default: app } = await import("../src/app.ts");
 const { salvarProva } = await import("../src/cadastro.ts");
 const { desempenhoProva } = await import("../src/desempenho.ts");
