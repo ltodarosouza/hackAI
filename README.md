@@ -1,6 +1,6 @@
-# Raiz
+# Fatto
 
-**O stack trace da turma.** O Raiz mostra ao professor de matemática *por que* cada aluno errou, até a habilidade-raiz, e transforma isso em aulas planejadas para a turma real que ele tem na frente.
+**O stack trace da turma.** O Fatto mostra ao professor de matemática *por que* cada aluno errou, até a habilidade-raiz, e transforma isso em aulas planejadas para a turma real que ele tem na frente.
 
 > De cada 100 estudantes que terminam o Ensino Médio, só **8,5** aprendem o básico de matemática. **91,5** saem da escola sem saber.
 > — SAEB
@@ -32,16 +32,16 @@ O professor sabe que isso acontece. Mas, com 30 a 40 alunos por turma, várias t
 
 O resultado é que a matéria segue em frente enquanto as lacunas se acumulam. É assim que 91,5% chegam ao fim da escola sem a matemática básica: não por falta de esforço do professor, mas por falta de **visibilidade** sobre onde cada aluno travou.
 
-## O que o Raiz faz
+## O que o Fatto faz
 
-O Raiz existe para fechar essa lacuna: **personalizar muito mais as aulas do professor, a partir do que os alunos escreveram de fato**, e mostrar o impacto disso.
+O Fatto existe para fechar essa lacuna: **personalizar muito mais as aulas do professor, a partir do que os alunos escreveram de fato**, e mostrar o impacto disso.
 
 1. **O professor fotografa as provas.** Sem planilha, sem digitar nota, sem cadastro de aluno. Os alunos nascem das fotos.
 2. **A IA lê o raciocínio, não só a resposta.** Cada linha escrita pelo aluno é transcrita exatamente como está, inclusive os erros.
 3. **A matemática é conferida pela matemática.** Um verificador (mathjs) acha a primeira linha em que a conta deixa de bater. A IA não inventa erro que não existe.
 4. **O erro vira uma habilidade-raiz.** O modelo explica o que o aluno pensou e aponta o degrau quebrado na escada da BNCC, do 6º ano ao 3º ano do Ensino Médio (frações → números negativos → expressões com letras → equações → funções).
 5. **A turma inteira vira um mapa.** O professor vê quantos alunos travaram em cada habilidade, quais erros se repetem e quais lacunas destravam o resto.
-6. **O mapa vira plano de aulas.** O Raiz sugere a ordem das aulas e o roteiro de cada uma, retomando cada lacuna **dentro** do conteúdo atual, com os erros reais da turma como exemplo no quadro (sempre sem nome de aluno).
+6. **O mapa vira plano de aulas.** O Fatto sugere a ordem das aulas e o roteiro de cada uma, retomando cada lacuna **dentro** do conteúdo atual, com os erros reais da turma como exemplo no quadro (sempre sem nome de aluno).
 
 O professor não precisa parar a matéria para dar uma aula de 6º ano. Ele retoma a lacuna no momento exato em que ela atrapalha.
 
@@ -53,9 +53,9 @@ O plano e o feedback são **só para o professor**. Nada é entregue ao aluno po
 
 ## O impacto que queremos mostrar
 
-Corrigir prova não muda nada se o resultado não volta para a sala de aula. O Raiz mede o caminho inteiro:
+Corrigir prova não muda nada se o resultado não volta para a sala de aula. O Fatto mede o caminho inteiro:
 
-| Hoje | Com o Raiz |
+| Hoje | Com o Fatto |
 |---|---|
 | Nota: "errou" | Causa: "acha que (−)·(−) = (−)", vinda do 7º ano |
 | Mesma aula para toda a turma | Aula organizada pelas lacunas que a turma realmente tem |
