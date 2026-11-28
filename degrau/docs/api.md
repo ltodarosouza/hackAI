@@ -115,6 +115,34 @@ Regras:
 
 Para o mapa de calor: `degraus[i].alunos.length / totais.provasCorrigidas` dá a intensidade do degrau; `tocaram` mostra quem passou por ele.
 
+## `POST /api/plano`
+
+Escreve o roteiro de cada aula do plano de aulas (só para o professor). **A ordem não é decidida aqui**: o front calcula a cascata pelo mapa de pré-requisitos (`web/src/lib/plano.ts`) e manda pronta; o modelo (`MODELO_PLANO`, padrão: o modelo de raciocínio) só escreve o conteúdo. Nada de nome de aluno no pedido: só contagens e trechos escritos na prova.
+
+```jsonc
+// pedido (PedidoPlano)
+{
+  "turma": "2º B", "prova": "Prova 3 — Equações e funções", "totalAlunos": 16, "corrigidos": 15,
+  "minutosPorAula": 50, // opcional
+  "aulas": [{
+    "aula": "distributiva", "ordem": 2, "nome": "Propriedade distributiva", "bncc": "EF08MA06", "serie": "8º",
+    "questoes": [{ "n": 2, "enunciado": "Simplifique: −2(x − 3) + 4x" }],
+    "retomadas": [{ "skill": "int_mult", "nome": "Multiplicação de inteiros", "bncc": "EF07MA04", "serie": "7º",
+                    "alunos": 8, "primeiraVez": true, "erros": ["−2·(−3) = −6"], "concepcao": "Acha que (−)·(−) = (−)" }],
+    "desbloqueia": ["Expressões algébricas", "Fórmula de Bhaskara"],
+    "dificuldadeAtual": null
+  }]
+}
+
+// resposta (RespostaPlano): um ConteudoAula por aula, chaveado pelo id
+{ "aulas": { "distributiva": { "aula": "distributiva", "titulo": "...", "porQue": "...", "objetivo": "...",
+    "momentos": [{ "nome": "Retomada: regra de sinais", "minutos": 20, "descricao": "...", "retomada": "int_mult" }],
+    "errosEsperados": [{ "skill": "int_mult", "erro": "..." }], "checagem": ["(−4)·(−5) = ?"], "preparo": ["..."] } },
+  "fonte": "agente", "modelo": "..." }
+```
+
+400 se o pedido estiver fora do formato; 500 se o modelo falhar duas vezes (o front cai no roteiro de exemplo). O mesmo pedido devolve o mesmo plano sem chamar o modelo de novo enquanto a instância estiver viva.
+
 ## Fluxo no front
 
 1. `POST /api/turmas` quando o professor cria a turma.

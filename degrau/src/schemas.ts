@@ -150,6 +150,77 @@ export const Avaliacao = z.object({
   criadaEm: z.string(),
 });
 
+// ---------------------------------------------------------------------------
+// Plano de aulas (só para o professor)
+// O front manda a cascata já ordenada pelo mapa de pré-requisitos; o modelo
+// só escreve o conteúdo de cada aula. Nada de nomes de alunos: só contagens
+// e trechos do que foi escrito na prova.
+// ---------------------------------------------------------------------------
+const texto = z.string().trim().min(1);
+
+export const RetomadaPedida = z.object({
+  skill: z.string(),
+  nome: texto,
+  bncc: z.string(),
+  serie: z.string(),
+  alunos: z.number().int().min(0),
+  primeiraVez: z.boolean().describe("false = reforço de uma lacuna já retomada antes"),
+  erros: z.array(z.string()).max(5).default([]).describe('Trechos escritos pelos alunos, ex.: "−2·(−3) = −6"'),
+  concepcao: z.string().nullable().default(null).describe('Ex.: "Acha que (−)·(−) = (−)"'),
+});
+
+export const AulaPedida = z.object({
+  aula: z.string(),
+  ordem: z.number().int().min(1),
+  nome: texto,
+  bncc: z.string(),
+  serie: z.string(),
+  questoes: z.array(z.object({ n: z.number().int(), enunciado: z.string() })),
+  retomadas: z.array(RetomadaPedida),
+  desbloqueia: z.array(z.string()).describe("Nomes das habilidades que ficam liberadas depois desta aula"),
+  dificuldadeAtual: z
+    .object({ alunos: z.number().int().min(0), erros: z.array(z.string()).max(5).default([]) })
+    .nullable()
+    .default(null),
+});
+
+export const PedidoPlano = z.object({
+  turma: z.string(),
+  prova: z.string(),
+  totalAlunos: z.number().int().min(0),
+  corrigidos: z.number().int().min(0),
+  minutosPorAula: z.number().int().min(20).max(120).default(50),
+  aulas: z.array(AulaPedida).min(1).max(8),
+});
+
+export const MomentoAula = z.object({
+  nome: texto,
+  minutos: z.number().int().min(1).max(120),
+  descricao: texto,
+  retomada: z.string().optional().describe("Habilidade retomada neste momento, se houver"),
+});
+
+/** mesmo formato de ConteudoAula em web/src/lib/plano.ts */
+export const ConteudoAula = z.object({
+  aula: z.string(),
+  titulo: texto,
+  porQue: texto,
+  objetivo: texto,
+  momentos: z.array(MomentoAula).min(2).max(6),
+  errosEsperados: z.array(z.object({ skill: z.string(), erro: texto })).max(4),
+  checagem: z.array(texto).min(1).max(4),
+  preparo: z.array(texto).max(4),
+});
+
+export const RespostaPlano = z.object({
+  aulas: z.record(z.string(), ConteudoAula),
+  fonte: z.literal("agente"),
+  modelo: z.string(),
+});
+
+export type PedidoPlano = z.infer<typeof PedidoPlano>;
+export type ConteudoAula = z.infer<typeof ConteudoAula>;
+export type RespostaPlano = z.infer<typeof RespostaPlano>;
 export type Caixa = z.infer<typeof Caixa>;
 export type Imagem = z.infer<typeof Imagem>;
 export type Linha = z.infer<typeof Linha>;

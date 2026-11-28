@@ -20,12 +20,13 @@ import {
   listarTurmas,
   vincularProva,
 } from "./cadastro.ts";
-import { PASTA_RESULTADOS } from "./config.ts";
+import { MODELO_PLANO, PASTA_RESULTADOS } from "./config.ts";
 import { desempenhoProva, desempenhoTurma, historicoAluno, mapaAvaliacao } from "./desempenho.ts";
 import { ErroRespostaIA } from "./featherless.ts";
+import { montarPlano } from "./etapas/plano.ts";
 import { montarTurma } from "./etapas/turma.ts";
 import { corrigirProva, provaPendente } from "./pipeline.ts";
-import { QuestaoAvaliacao } from "./schemas.ts";
+import { PedidoPlano, QuestaoAvaliacao, type RespostaPlano } from "./schemas.ts";
 
 const TAMANHO_MAX_FOTO = 4 * 1024 * 1024;
 const app = new Hono();
@@ -220,6 +221,42 @@ app.delete("/api/provas/:id", async (c) => {
 
 /** Legado: junta todas as provas salvas numa turma só. Prefira /api/avaliacoes/:id/mapa. */
 app.get("/api/turma", async (c) => c.json(montarTurma(c.req.query("nome") ?? "1º ano B", await listarProvas())));
+
+// ===========================================================================
+// Plano de aulas: a ordem vem pronta do front; o modelo escreve o roteiro.
+// O mesmo pedido devolve o mesmo plano sem chamar o modelo de novo (enquanto a instância viver).
+const planosProntos = new Map<string, RespostaPlano>();
+const MAX_PLANOS_GUARDADOS = 50;
+
+app.post("/api/plano", async (c) => {
+  let corpo: unknown;
+  try {
+    corpo = await c.req.json();
+  } catch {
+    return c.json({ erro: "Envie o pedido do plano em JSON." }, 400);
+  }
+  const pedido = PedidoPlano.safeParse(corpo);
+  if (!pedido.success) {
+    const problema = pedido.error.issues[0];
+    return c.json({ erro: `Pedido do plano inválido: ${problema?.path.join(".") ?? ""} ${problema?.message ?? ""}`.trim() }, 400);
+  }
+
+  const chave = JSON.stringify(pedido.data);
+  const pronto = planosProntos.get(chave);
+  if (pronto) return c.json(pronto);
+
+  try {
+    const plano: RespostaPlano = { aulas: await montarPlano(pedido.data), fonte: "agente", modelo: MODELO_PLANO };
+    if (planosProntos.size >= MAX_PLANOS_GUARDADOS) planosProntos.delete(planosProntos.keys().next().value!);
+    planosProntos.set(chave, plano);
+    return c.json(plano);
+  } catch (e) {
+    if (e instanceof ErroRespostaIA) console.error(`[plano] ${e.name}: ${e.motivo}`);
+    else console.error(e);
+    const mensagem = (e as Error).message;
+    return c.json({ erro: mensagem.includes("FEATHERLESS_API_KEY") ? mensagem : "Não consegui montar o plano de aulas: " + mensagem }, 500);
+  }
+});
 
 // ===========================================================================
 // Imagens tratadas
