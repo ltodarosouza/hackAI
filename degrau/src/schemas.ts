@@ -103,6 +103,7 @@ export const CorrecaoProva = z.object({
   alunoId: z.string().optional().describe("Ausente = prova ainda não atribuída a um aluno"),
   criadaEm: z.string().optional().describe("ISO 8601"),
   pendente: z.string().optional().describe("A foto chegou, mas a correção não rodou (motivo). Fica fora do desempenho."),
+  processando: z.boolean().optional().describe("A IA ainda está corrigindo esta prova."),
 });
 
 // ---------------------------------------------------------------------------

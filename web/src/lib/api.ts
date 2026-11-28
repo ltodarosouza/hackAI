@@ -41,6 +41,10 @@ export type CorrecaoProva = {
   roteiro: unknown[];
   /** A foto chegou, mas a correção não rodou (motivo). */
   pendente?: string;
+  /** A correção ainda roda no servidor em segundo plano (até ~5 min). */
+  processando?: boolean;
+  /** Quando a foto chegou ao servidor (ISO). */
+  criadaEm?: string;
 };
 
 /** Reduz fotos grandes antes do envio para caber no limite de requisição. */
@@ -160,6 +164,10 @@ export const retirarFotosPendentes = () => {
   return f;
 };
 
+/**
+ * Envia a foto. 200 (correção pronta) e 202 (prova provisória, `processando: true`, a correção
+ * segue no servidor) são sucesso: res.ok cobre os dois.
+ */
 export async function enviarProva(foto: Blob, opcoes: { aluno?: string; vinculo?: Vinculo | null } = {}): Promise<CorrecaoProva> {
   const { aluno, vinculo } = opcoes;
   foto = await reduzirFoto(foto);
@@ -195,6 +203,13 @@ export async function enviarProva(foto: Blob, opcoes: { aluno?: string; vinculo?
     throw new Error(`A correção falhou (erro ${res.status}).`);
   }
   return json as CorrecaoProva;
+}
+
+/** Estado atual de uma prova (GET /api/provas/:id). Devolve null se o backend não respondeu com sucesso. */
+export async function buscarProva(id: string): Promise<CorrecaoProva | null> {
+  const res = await fetch(`/api/provas/${encodeURIComponent(id)}`, { cache: "no-store" });
+  if (!res.ok) return null;
+  return (await res.json()) as CorrecaoProva;
 }
 
 export const urlResultado = (arquivo: string) => "/resultados/" + encodeURIComponent(arquivo);

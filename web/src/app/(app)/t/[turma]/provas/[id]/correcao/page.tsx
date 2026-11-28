@@ -41,12 +41,16 @@ function Correcao() {
   const alunoSelecionado = selecionado?.aluno ?? STUDENT[alunoSelecionadoId] ?? TURMA_ROSTER.find((a) => a.id === alunoSelecionadoId) ?? TURMA_ROSTER[0];
   const statusEnvio = (id: string, alunoId: string) => status[id] ?? status[alunoId] ?? "recebida";
   const faseAtual = selecionado ? statusEnvio(selecionado.id, selecionado.aluno.id) : undefined;
+  // a prova ainda está sendo corrigida no servidor: mostra a foto e o agente trabalhando, sem botão de correção
+  const processandoSel = !!selecionado?.correcao.processando;
+  const inicioProva = selecionado?.correcao.criadaEm ? Date.parse(selecionado.correcao.criadaEm) : NaN;
+  const inicioDaProva = Number.isFinite(inicioProva) ? inicioProva : undefined;
 
   const selecionar = useCallback((id: string) => router.replace(`${rotaProvaDemo("correcao")}?aluno=${encodeURIComponent(id)}`, { scroll: false }), [router]);
   const total = envios.length + simulados.length;
   const progresso = envios.filter((e) => statusEnvio(e.id, e.aluno.id) === "pronta").length
     + simulados.filter((d) => status[d.id] === "pronta").length;
-  const pendentes = envios.filter((e) => !e.correcao.pendente && statusEnvio(e.id, e.aluno.id) !== "pronta").length;
+  const pendentes = envios.filter((e) => !e.correcao.pendente && !e.correcao.processando && statusEnvio(e.id, e.aluno.id) !== "pronta").length;
 
   // Durante o lote, acompanhe a prova em andamento e deixe a última pronta selecionada.
   useEffect(() => {
@@ -112,15 +116,22 @@ function Correcao() {
                   <h2 className="font-display text-2xl font-medium tracking-tight">{selecionado.aluno.nome}</h2>
                 </div>
               </div>
-              <CorrecaoFotoAnimada
-                foto={selecionado.foto}
-                nome={selecionado.aluno.nome}
-                fase={faseAtual === "pronta" ? "pronta" : faseAtual === "lendo" || faseAtual === "corrigindo" ? faseAtual : "recebida"}
-                correcao={faseAtual === "pronta" || faseAtual === "lendo" || faseAtual === "corrigindo" ? selecionado.correcao : undefined}
-                inicioEm={corrigindoId === selecionado.id || corrigindoId === selecionado.aluno.id ? inicioEm : undefined}
-                highlightQ={hoverQ}
-                onHoverQ={setHoverQ}
-              />
+              {processandoSel ? (
+                <figure className="mx-auto w-full max-w-[900px] overflow-hidden rounded-2xl border border-line bg-surface shadow-paper">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={selecionado.foto} alt={`Foto da prova de ${selecionado.aluno.nome}`} className="block w-full" />
+                </figure>
+              ) : (
+                <CorrecaoFotoAnimada
+                  foto={selecionado.foto}
+                  nome={selecionado.aluno.nome}
+                  fase={faseAtual === "pronta" ? "pronta" : faseAtual === "lendo" || faseAtual === "corrigindo" ? faseAtual : "recebida"}
+                  correcao={faseAtual === "pronta" || faseAtual === "lendo" || faseAtual === "corrigindo" ? selecionado.correcao : undefined}
+                  inicioEm={corrigindoId === selecionado.id || corrigindoId === selecionado.aluno.id ? inicioEm : undefined}
+                  highlightQ={hoverQ}
+                  onHoverQ={setHoverQ}
+                />
+              )}
             </>
           ) : simuladoAtivo ? (
             <>
@@ -152,17 +163,20 @@ function Correcao() {
               <Link className="self-start" href={`${rotaProvaDemo("captura")}?aluno=${encodeURIComponent(selecionado.aluno.id)}`}><Button><Camera size={16} /> Tentar de novo</Button></Link>
             </div>
           )}
-          {selecionado && faseAtual === "recebida" && !selecionado.correcao.pendente && (
+          {selecionado && faseAtual === "recebida" && !selecionado.correcao.pendente && !processandoSel && (
             <div className="card mb-4 flex flex-col gap-3 p-5">
               <p className="text-sm font-semibold text-ink">Correção do modelo</p>
               <p className="text-sm text-ink-soft">A foto foi recebida. Você pode começar a correção quando quiser.</p>
               <Button onClick={() => void corrigirProva(selecionado.id)} disabled={!!corrigindoId}>Corrigir</Button>
             </div>
           )}
-          {selecionado && (faseAtual === "lendo" || faseAtual === "corrigindo") && (
+          {selecionado && (processandoSel || faseAtual === "lendo" || faseAtual === "corrigindo") && (
             <div className="card mb-4 flex flex-col gap-3 p-5">
               <p className="text-sm font-semibold text-ink">Correção do modelo</p>
-              <AgenteTrabalhando key={selecionado.id} inicioEm={corrigindoId === selecionado.id || corrigindoId === selecionado.aluno.id ? inicioEm : undefined} />
+              <AgenteTrabalhando
+                key={selecionado.id}
+                inicioEm={processandoSel ? inicioDaProva : corrigindoId === selecionado.id || corrigindoId === selecionado.aluno.id ? inicioEm : undefined}
+              />
             </div>
           )}
           <AnimatePresence mode="wait">

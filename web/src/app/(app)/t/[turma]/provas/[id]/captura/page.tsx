@@ -134,6 +134,10 @@ function Captura() {
   }, [envios.length]);
 
   const falhou = !!conferindo && !conferindo.aluno && previas.some((p) => p.id === conferindo.chave && p.estado === "erro");
+  // a prova do cartão pode já ter nome e ainda estar sendo corrigida no servidor (envio com 202)
+  const envioDoCartao = conferindo ? envios.find((e) => e.id === conferindo.chave) : undefined;
+  const cartaoCorrigindo = !!conferindo && (!conferindo.aluno || !!envioDoCartao?.correcao.processando);
+  const cartaoPendente = envioDoCartao ? !!envioDoCartao.correcao.pendente : !!conferindo?.pendente;
   const responder = (outraFolha: boolean) => {
     setUltimoOk({ nome: conferindo?.aluno?.nome.split(" ")[0], outraFolha });
     setConferindo(null);
@@ -290,9 +294,9 @@ function Captura() {
                 {modo === "conferir" && conferindo && (
                   <Momento key={conferindo.chave} titulo={conferindo.aluno ? conferindo.aluno.nome : "Foto enviada"}>
                     <p className="mt-1 flex items-center gap-2 text-sm text-ink-soft">
-                      <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", falhou ? "bg-pen" : !conferindo.aluno ? "bg-brand" : conferindo.pendente ? "bg-amber" : "bg-sage")} />
-                      <span className={!conferindo.aluno && !falhou ? "shimmer" : undefined}>
-                        {falhou ? "O envio falhou" : !conferindo.aluno ? "A IA está corrigindo. Pode levar até 5 minutos; pode seguir com as outras provas." : conferindo.pendente ? "Foto salva, mas não consegui corrigir. Veja em Correção" : "Prova corrigida"}
+                      <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", falhou ? "bg-pen" : cartaoCorrigindo ? "bg-brand" : cartaoPendente ? "bg-amber" : "bg-sage")} />
+                      <span className={cartaoCorrigindo && !falhou ? "shimmer" : undefined}>
+                        {falhou ? "O envio falhou" : cartaoCorrigindo ? "A IA está corrigindo. Pode levar até 5 minutos; pode seguir com as outras provas." : cartaoPendente ? "Foto salva, mas não consegui corrigir. Veja em Correção" : "Prova corrigida"}
                       </span>
                     </p>
                     {/* a pergunta que leva ao próximo passo */}
@@ -498,6 +502,19 @@ function FolhaMini({ aluno, foto, corrigida = false }: { aluno: Student; foto?: 
   return foto ? <img src={foto} alt={`Foto da prova de ${aluno.nome}`} className="aspect-[3/4] w-full rounded-[4px] border border-line object-cover shadow-card" /> : <ExamThumb st={aluno} corrigida={corrigida} />;
 }
 
+/** faixa de leitura que varre a folha enquanto a IA corrige (mesmo efeito das prévias) */
+function FaixaLeitura() {
+  return (
+    <span aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-[4px]">
+      <motion.span
+        className="absolute inset-x-0 h-10 bg-gradient-to-b from-transparent via-brand/25 to-transparent"
+        animate={{ top: ["0%", "88%", "0%"] }}
+        transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+      />
+    </span>
+  );
+}
+
 /** mini folha pautada com a turma escrita a lápis (como na tela inicial), reta */
 function FolhaDaTurma({ turma }: { turma: string }) {
   return (
@@ -538,16 +555,27 @@ function Pilha({
   naoRealizadas: boolean;
 }) {
   // uma pilha por aluno: várias fotos do mesmo aluno viram um leque, com o nome uma vez só
-  const porAluno = new Map<string, { id: string; aluno: Student; fotos: (string | undefined)[]; s: string; pendente: boolean }>();
+  const porAluno = new Map<string, { id: string; aluno: Student; fotos: (string | undefined)[]; s: string; pendente: boolean; processando: boolean }>();
   for (const e of [...envios].reverse()) {
     const g = porAluno.get(e.aluno.id);
-    if (g) g.fotos.push(e.foto);
-    else porAluno.set(e.aluno.id, { id: e.id, aluno: e.aluno, fotos: [e.foto], s: status[e.id] ?? status[e.aluno.id] ?? "recebida", pendente: !!e.correcao.pendente });
+    if (g) {
+      g.fotos.push(e.foto);
+      if (e.correcao.processando) g.processando = true;
+    } else {
+      porAluno.set(e.aluno.id, {
+        id: e.id,
+        aluno: e.aluno,
+        fotos: [e.foto],
+        s: status[e.id] ?? status[e.aluno.id] ?? "recebida",
+        pendente: !!e.correcao.pendente,
+        processando: !!e.correcao.processando,
+      });
+    }
   }
   const folhas = [
     // as mais recentes primeiro
     ...porAluno.values(),
-    ...simulados.map((a) => ({ id: a.id, aluno: a, fotos: [undefined], s: status[a.id] ?? "pronta", pendente: false })),
+    ...simulados.map((a) => ({ id: a.id, aluno: a, fotos: [undefined], s: status[a.id] ?? "pronta", pendente: false, processando: false })),
   ];
 
   const corrigindo = previas.filter((p) => p.estado !== "erro");
@@ -559,12 +587,12 @@ function Pilha({
         {faltam > 0 && <span className="font-hand text-[22px] leading-none text-pencil">{naoRealizadas ? `${faltam} não realizadas` : `faltam ${faltam}`}</span>}
       </div>
 
-      {corrigindo.length > 0 && (
+      {(corrigindo.length > 0 || envios.some((e) => !!e.correcao.processando)) && (
         <p className="mb-4 flex items-start gap-2 rounded-2xl bg-amber-soft px-4 py-3 text-sm text-ink">
           <Clock size={16} className="mt-0.5 shrink-0 text-amber" aria-hidden />
           <span>
             <b className="font-semibold">A correção de cada prova pode levar até 5 minutos.</b> A IA lê o raciocínio linha a linha. Pode
-            seguir fotografando as outras; só não feche esta aba enquanto houver prova corrigindo.
+            seguir fotografando as outras; pode recarregar ou sair desta tela: a correção continua no servidor.
           </span>
         </p>
       )}
@@ -597,11 +625,15 @@ function Pilha({
           {folhas.map((f) => (
             <Link key={f.id} href={`${rotaProvaDemo("correcao")}?aluno=${encodeURIComponent(f.id)}`} className="group block" aria-label={`${f.aluno.nome}${f.fotos.length > 1 ? `, ${f.fotos.length} folhas` : ""}: ${f.pendente ? "aguardando correção" : etapa(f.s)}`}>
               <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 200, damping: 22 }}>
-                <Leque aluno={f.aluno} fotos={f.fotos} corrigida={f.s === "pronta"} />
+                <div className="relative">
+                  <Leque aluno={f.aluno} fotos={f.fotos} corrigida={f.s === "pronta"} />
+                  {f.processando && <FaixaLeitura />}
+                </div>
               </motion.div>
               <p className="mt-2 flex items-center gap-1.5 font-hand text-[19px] leading-none text-pencil">
                 <span className={cx("h-2 w-2 shrink-0 rounded-full", f.pendente ? "bg-amber" : COR_ETAPA[f.s] ?? "bg-line-strong")} />
                 <span className="truncate">{f.aluno.nome.split(" ")[0]}</span>
+                {f.processando && <span className="shrink-0 text-brand">corrigindo</span>}
               </p>
             </Link>
           ))}

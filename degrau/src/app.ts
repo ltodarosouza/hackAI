@@ -24,11 +24,26 @@ import { ErroRespostaIA } from "./featherless.ts";
 import { montarDiagnostico } from "./etapas/diagnosticoTurma.ts";
 import { montarPlano } from "./etapas/plano.ts";
 import { montarTurma } from "./etapas/turma.ts";
-import { corrigirProva, provaPendente } from "./pipeline.ts";
-import { ContaProfessor, PedidoDiagnostico, PedidoPlano, QuestaoAvaliacao, type RespostaDiagnostico, type RespostaPlano } from "./schemas.ts";
+import { preparar } from "./etapas/preparar.ts";
+import { corrigirImagem, provaPendente, provaProcessando, type Progresso } from "./pipeline.ts";
+import { ContaProfessor, CorrecaoProva, Imagem, PedidoDiagnostico, PedidoPlano, QuestaoAvaliacao, type RespostaDiagnostico, type RespostaPlano } from "./schemas.ts";
 
 const TAMANHO_MAX_FOTO = 4 * 1024 * 1024;
+/** Correção que passa disso é tratada como falha (ex.: a função da Vercel morreu no meio). */
+const TEMPO_MAX_CORRECAO_MS = 6 * 60 * 1000;
 const app = new Hono();
+
+/**
+ * Onde a correção roda em segundo plano. No Node local, basta a promessa solta;
+ * na Vercel, o route.ts troca por `after` (do Next) para a função não morrer ao responder.
+ */
+type Agendador = (tarefa: Promise<unknown>) => void;
+let agendar: Agendador = (t) => {
+  void t.catch((e) => console.error(e));
+};
+export function definirAgendador(fn: Agendador) {
+  agendar = fn;
+}
 
 app.onError((e, c) => {
   if (e instanceof ErroCadastro) return c.json({ erro: e.message }, e.status);
@@ -133,7 +148,7 @@ app.get("/api/turmas/:id/desempenho", async (c) => {
   const turma = await lerTurma(c.req.param("id"));
   if (!turma) return naoAchou(c, "Turma");
   const [alunos, avaliacoes, provas] = await Promise.all([listarAlunos(turma.id), listarAvaliacoes(turma.id), listarProvas()]);
-  return c.json(desempenhoTurma(turma, alunos, avaliacoes, provas.filter((p) => p.turmaId === turma.id && !p.pendente)));
+  return c.json(desempenhoTurma(turma, alunos, avaliacoes, provas.filter((p) => p.turmaId === turma.id && contaNoDesempenho(p))));
 });
 
 // ===========================================================================
@@ -142,8 +157,8 @@ app.get("/api/turmas/:id/desempenho", async (c) => {
 app.get("/api/avaliacoes/:id", async (c) => {
   const av = await lerAvaliacao(c.req.param("id"));
   if (!av) return naoAchou(c, "Avaliação");
-  const provas = (await listarProvas()).filter((p) => p.avaliacaoId === av.id);
-  return c.json({ ...av, provas: provas.map((p) => ({ id: p.id, alunoId: p.alunoId ?? null, aluno: p.aluno, degrau: p.degrau, criadaEm: p.criadaEm ?? null, pendente: p.pendente ?? null })) });
+  const provas = (await listarProvas()).map(normalizarProva).filter((p) => p.avaliacaoId === av.id);
+  return c.json({ ...av, provas: provas.map((p) => ({ id: p.id, alunoId: p.alunoId ?? null, aluno: p.aluno, degrau: p.degrau, criadaEm: p.criadaEm ?? null, pendente: p.pendente ?? null, processando: p.processando ?? false })) });
 });
 
 /** O que o mapa da turma consome: desempenho por aluno, por questão e por degrau. */
@@ -152,7 +167,7 @@ app.get("/api/avaliacoes/:id/mapa", async (c) => {
   if (!av) return naoAchou(c, "Avaliação");
   const [turma, alunos, provas] = await Promise.all([lerTurma(av.turmaId), listarAlunos(av.turmaId), listarProvas()]);
   if (!turma) return naoAchou(c, "Turma");
-  return c.json(mapaAvaliacao(turma, av, alunos, provas.filter((p) => p.avaliacaoId === av.id && !p.pendente)));
+  return c.json(mapaAvaliacao(turma, av, alunos, provas.filter((p) => p.avaliacaoId === av.id && contaNoDesempenho(p))));
 });
 
 // ===========================================================================
@@ -162,7 +177,7 @@ app.get("/api/alunos/:id", async (c) => {
   const aluno = await lerAluno(c.req.param("id"));
   if (!aluno) return c.json({ erro: "Aluno não encontrado." }, 404);
   const [provas, avaliacoes] = await Promise.all([listarProvas(), listarAvaliacoes(aluno.turmaId)]);
-  return c.json(historicoAluno(aluno, provas.filter((p) => p.alunoId === aluno.id && !p.pendente), avaliacoes));
+  return c.json(historicoAluno(aluno, provas.filter((p) => p.alunoId === aluno.id && contaNoDesempenho(p)), avaliacoes));
 });
 
 // ===========================================================================
@@ -171,6 +186,46 @@ app.get("/api/alunos/:id", async (c) => {
 /** O pipeline grava a imagem tratada no disco da instância; na nuvem ela também vai para o armazem. */
 async function subirImagem(id: string) {
   if (usaNuvem()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
+}
+
+/** Prova com `processando` que passou do tempo vira falha, para a tela não ficar girando para sempre. */
+function normalizarProva(p: CorrecaoProva): CorrecaoProva {
+  if (!p.processando || !p.criadaEm) return p;
+  if (Date.now() - Date.parse(p.criadaEm) <= TEMPO_MAX_CORRECAO_MS) return p;
+  return { ...p, processando: false, pendente: "A correção passou do tempo limite. Tente de novo." };
+}
+
+/** Só entra no desempenho/mapa/histórico a prova já corrigida. */
+const contaNoDesempenho = (p: CorrecaoProva) => !p.pendente && !p.processando;
+
+/** A imagem preparada some se a instância reinicia: nesse caso, baixa do armazém de novo. */
+async function garantirArquivoLocal(caminho: string, id: string) {
+  if (await fs.access(caminho).then(() => true, () => false)) return;
+  const dados = await lerArquivo(`resultados/${id}.jpg`);
+  if (!dados) throw new Error("Imagem da prova não encontrada no armazenamento.");
+  await fs.mkdir(path.dirname(caminho), { recursive: true });
+  await fs.writeFile(caminho, dados);
+}
+
+/**
+ * Roda a IA sobre a foto já preparada e troca a prova provisória pela final:
+ * mesmo id, mesma criadaEm, mesmo vínculo (turma, avaliação, aluno), para não criar aluno duplicado.
+ */
+async function corrigirEmSegundoPlano(caminho: string, imagem: Imagem, id: string, nome: string | undefined, provisoria: CorrecaoProva) {
+  const progresso: Progresso = (e, d) => console.log(`[${id}] ${e} ${d ?? ""}`);
+  const alvoFinal = { turmaId: provisoria.turmaId, avaliacaoId: provisoria.avaliacaoId, alunoId: provisoria.alunoId, nome };
+  let final: CorrecaoProva;
+  try {
+    await garantirArquivoLocal(caminho, id);
+    final = await corrigirImagem(caminho, imagem, id, nome, progresso);
+  } catch (e) {
+    if (e instanceof ErroRespostaIA) console.error(`[${id}] ${e.name}: ${e.motivo}`);
+    else console.error(e);
+    // A foto continua na plataforma, como prova pendente.
+    final = provaPendente(imagem, id, nome, (e as Error).message);
+  }
+  await vincularProva({ ...final, criadaEm: provisoria.criadaEm }, alvoFinal);
+  console.log(`[${id}] ${final.pendente ? "pendente" : "pronto"}`);
 }
 
 app.post("/api/provas", async (c) => {
@@ -189,44 +244,40 @@ app.post("/api/provas", async (c) => {
 
   const id = `prova-${Date.now()}`;
   const buffer = Buffer.from(await foto.arrayBuffer());
+
+  // Etapa 0 (sem IA) e a imagem na nuvem: rápidas. Se a foto não abre, nem cria a prova.
+  let caminho: string;
+  let imagem: Imagem;
   try {
-    const correcao = await corrigirProva(buffer, id, alvo.nome, (e, d) => console.log(`[${id}] ${e} ${d ?? ""}`));
+    ({ caminho, imagem } = await preparar(buffer, PASTA_RESULTADOS, id));
     await subirImagem(id);
-    return c.json(await vincularProva(correcao, alvo));
   } catch (e) {
-    if (e instanceof ErroCadastro) throw e;
-    if (e instanceof ErroRespostaIA) console.error(`[${id}] ${e.name}: ${e.motivo}`);
-    else console.error(e);
-    const mensagem = (e as Error).message;
-    // A foto entra na plataforma mesmo assim, como prova pendente.
-    try {
-      const pendente = await provaPendente(buffer, id, alvo.nome, mensagem);
-      await subirImagem(id);
-      return c.json(await vincularProva(pendente, alvo), 202);
-    } catch (e2) {
-      if (e2 instanceof ErroCadastro) throw e2;
-      console.error(e2);
-      return c.json({ erro: "Não consegui abrir esta imagem: " + (e2 as Error).message }, 400);
-    }
+    console.error(e);
+    return c.json({ erro: "Não consegui abrir esta imagem: " + (e as Error).message }, 400);
   }
+
+  // A prova entra já, marcada como "processando"; a IA corrige depois, em segundo plano.
+  const provisoria = await vincularProva(provaProcessando(imagem, id, alvo.nome), alvo);
+  agendar(corrigirEmSegundoPlano(caminho, imagem, id, alvo.nome, provisoria));
+  return c.json(provisoria, 202);
 });
 
 /** Filtros opcionais: ?turmaId=&avaliacaoId=&alunoId=&semAluno=1 */
 app.get("/api/provas", async (c) => {
   const q = c.req.query();
-  const provas = (await listarProvas()).filter(
+  const provas = (await listarProvas()).map(normalizarProva).filter(
     (p) =>
       (!q.turmaId || p.turmaId === q.turmaId) &&
       (!q.avaliacaoId || p.avaliacaoId === q.avaliacaoId) &&
       (!q.alunoId || p.alunoId === q.alunoId) &&
       (!q.semAluno || !p.alunoId),
   );
-  return c.json(provas.map((p) => ({ id: p.id, aluno: p.aluno, degrau: p.degrau, turmaId: p.turmaId ?? null, avaliacaoId: p.avaliacaoId ?? null, alunoId: p.alunoId ?? null, criadaEm: p.criadaEm ?? null, pendente: p.pendente ?? null })));
+  return c.json(provas.map((p) => ({ id: p.id, aluno: p.aluno, degrau: p.degrau, turmaId: p.turmaId ?? null, avaliacaoId: p.avaliacaoId ?? null, alunoId: p.alunoId ?? null, criadaEm: p.criadaEm ?? null, pendente: p.pendente ?? null, processando: p.processando ?? false })));
 });
 
 app.get("/api/provas/:id", async (c) => {
   const p = await lerProva(c.req.param("id"));
-  return p ? c.json(p) : naoAchou(c, "Prova");
+  return p ? c.json(normalizarProva(p)) : naoAchou(c, "Prova");
 });
 
 app.get("/api/provas/:id/desempenho", async (c) => {
@@ -250,7 +301,7 @@ app.delete("/api/provas/:id", async (c) => {
 });
 
 /** Legado: junta todas as provas salvas numa turma só. Prefira /api/avaliacoes/:id/mapa. */
-app.get("/api/turma", async (c) => c.json(montarTurma(c.req.query("nome") ?? "1º ano B", await listarProvas())));
+app.get("/api/turma", async (c) => c.json(montarTurma(c.req.query("nome") ?? "1º ano B", (await listarProvas()).filter((p) => !p.processando))));
 
 // ===========================================================================
 // Agentes de texto (só para o professor): diagnóstico da turma e plano de aulas.

@@ -8,7 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { LIVE_STUDENT_ID, PROVA, STUDENTS, TURMA_ROSTER } from "./data";
 import { STUDENT, type RosterEntry, type Student } from "./data";
-import { aoGuardarFotos, enviarProva, garantirVinculo, retirarFotosPendentes, urlResultado, type AvaliacaoDemo, type CorrecaoProva } from "./api";
+import { aoGuardarFotos, buscarProva, enviarProva, garantirVinculo, retirarFotosPendentes, urlResultado, type AvaliacaoDemo, type CorrecaoProva } from "./api";
 import { paraAluno } from "./adaptar";
 import { duracaoCorrecao } from "@/components/correcao-foto-animada";
 
@@ -94,6 +94,28 @@ export function novoEnvioId() {
     : `${Date.now()}-${Math.random()}`;
 }
 
+/* Provas enviadas nesta aba: os ids ficam no sessionStorage para sobreviver ao recarregamento da página. */
+const CHAVE_PROVAS_ENVIADAS = "raiz:provas-enviadas";
+/** intervalo entre as consultas de uma prova cuja correção ainda roda no servidor */
+const INTERVALO_CONSULTA_PROVA_MS = 4000;
+
+function provasEnviadasNaAba(): Set<string> {
+  try {
+    const salvo: unknown = JSON.parse(sessionStorage.getItem(CHAVE_PROVAS_ENVIADAS) ?? "[]");
+    return new Set(Array.isArray(salvo) ? salvo.filter((id): id is string => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function lembrarProvaEnviada(id: string) {
+  try {
+    const ids = provasEnviadasNaAba();
+    ids.add(id);
+    sessionStorage.setItem(CHAVE_PROVAS_ENVIADAS, JSON.stringify([...ids]));
+  } catch {}
+}
+
 /** Provas simuladas: 4 alunos já aparecem corrigidos (dados de exemplo). Os demais esperam foto. */
 const DEMOS: Student[] = STUDENTS.filter((s) => s.id !== LIVE_STUDENT_ID).slice(0, 4);
 const DEMO_IDS = new Set(DEMOS.map((s) => s.id));
@@ -150,6 +172,18 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const antesDoEnvio = useRef<Record<string, ExamStatus>>({});
   /** provas do backend que já estão na fila (enviadas daqui ou importadas) */
   const provasVistas = useRef(new Set<string>());
+  /** envios cuja correção ainda roda no servidor: envio.id → próxima consulta */
+  const acompanhando = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+  const montado = useRef(false);
+  useEffect(() => {
+    montado.current = true;
+    const emCurso = acompanhando.current;
+    return () => {
+      montado.current = false;
+      emCurso.forEach((t) => clearTimeout(t));
+      emCurso.clear();
+    };
+  }, []);
 
   const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
 
@@ -179,6 +213,66 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setErroEnvio(null);
     setPodeReenviar(false);
   }, []);
+
+  /** Só para o envio `envioIdAlvo`: troca a prova provisória pela correção completa e fecha o status. */
+  const concluirEnvio = useCallback((envioIdAlvo: string, c: CorrecaoProva) => {
+    const atual = enviosRef.current.find((e) => e.id === envioIdAlvo);
+    if (!atual) return;
+    const roster = TURMA_ROSTER.find((a) => a.id === atual.aluno.id);
+    const correcaoAluno = roster ? { ...c, leitura: { ...c.leitura, aluno: roster.nome } } : c;
+    const aluno = paraAluno(correcaoAluno, atual.aluno);
+    const envio: EnvioReal = { ...atual, aluno, foto: urlResultado(c.imagem.arquivo), correcao: c };
+    enviosRef.current = enviosRef.current.map((e) => (e.id === envioIdAlvo ? envio : e));
+    setEnvios(enviosRef.current);
+    const definir = (st: ExamStatus) => {
+      const proximo = { ...statusRef.current, [envio.id]: st, [aluno.id]: st };
+      statusRef.current = proximo;
+      setStatus(proximo);
+    };
+    // pendente: a foto fica na Correção com o motivo, como no caminho da resposta imediata
+    if (c.pendente) {
+      definir("recebida");
+      return;
+    }
+    const novasReais = { ...reaisRef.current, [aluno.id]: aluno };
+    reaisRef.current = novasReais;
+    setReais(novasReais);
+    setFotos((f) => ({ ...f, [aluno.id]: envio.foto }));
+    definir("pronta");
+    setProntos((p) => (p.includes(aluno.id) ? p : [...p, aluno.id]));
+    setUltimo(aluno.id);
+  }, []);
+
+  /** Consulta GET /api/provas/:id até a correção terminar (ela roda no servidor, em segundo plano). */
+  const acompanhar = useCallback((envioIdAlvo: string) => {
+    if (acompanhando.current.has(envioIdAlvo)) return;
+    const agendar = () => {
+      acompanhando.current.set(envioIdAlvo, setTimeout(consultar, INTERVALO_CONSULTA_PROVA_MS));
+    };
+    const consultar = async () => {
+      if (!acompanhando.current.has(envioIdAlvo) || !montado.current) return;
+      const envio = enviosRef.current.find((e) => e.id === envioIdAlvo);
+      if (!envio) {
+        acompanhando.current.delete(envioIdAlvo);
+        return;
+      }
+      let atual: CorrecaoProva | null = null;
+      try {
+        atual = await buscarProva(envio.correcao.id);
+      } catch {
+        // backend fora do ar: tenta de novo na próxima volta
+      }
+      // o acompanhamento pode ter sido cancelado (reinício da demo ou desmonte) durante a consulta
+      if (!acompanhando.current.has(envioIdAlvo) || !montado.current) return;
+      if (atual && !atual.processando) {
+        acompanhando.current.delete(envioIdAlvo);
+        concluirEnvio(envioIdAlvo, atual);
+        return;
+      }
+      agendar();
+    };
+    agendar();
+  }, [concluirEnvio]);
 
   /** `obrigatorio`: resposta do próprio envio da Captura (200 ou 202); nunca é descartada em silêncio */
   const registrar = useCallback((slot: string, c: CorrecaoProva, envioId: string, alunoExplicito?: string, obrigatorio = false) => {
@@ -224,13 +318,16 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       ultimoEnvio.current[id] = envioId;
       setChegou(id);
     }
-    statusRef.current = { ...statusRef.current, [id]: "recebida" };
-    setStatus((s) => ({ ...s, [id]: "recebida" }));
-    statusRef.current[envioId] = "recebida";
-    setStatus((s) => ({ ...s, [envioId]: "recebida" }));
+    // 202: a prova entra como "corrigindo" e a correção completa chega pela consulta
+    const processando = !!c.processando;
+    const estado: ExamStatus = processando ? "corrigindo" : "recebida";
+    statusRef.current = { ...statusRef.current, [id]: estado, [envioId]: estado };
+    setStatus((s) => ({ ...s, [id]: estado, [envioId]: estado }));
     setErroEnvio(null);
     setPodeReenviar(false);
-  }, []);
+    if (obrigatorio) lembrarProvaEnviada(c.id);
+    if (processando) acompanhar(envioId);
+  }, [acompanhar]);
 
   const falhar = useCallback((id: string, msg: string, envioId: string, permitirReenvio = false) => {
     if (ultimoEnvio.current[id] !== envioId) return;
@@ -314,7 +411,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     let espera: ReturnType<typeof setTimeout> | undefined;
     const importar = (c: CorrecaoProva) => {
       // com envio em andamento, a prova pode ser a que estamos mandando: fica para a próxima consulta
-      if (provasVistas.current.has(c.id) || emEnvio.current.size > 0) return;
+      // Com envio em andamento, a prova pode ser a que estamos mandando (o id ainda não chegou): fica para a próxima
+      // consulta. Provas que esta aba já enviou têm id conhecido e não são o envio em curso: entram mesmo assim.
+      if (provasVistas.current.has(c.id) || (emEnvio.current.size > 0 && !provasEnviadasNaAba().has(c.id))) return;
       const slot = c.id;
       ultimoEnvio.current[slot] = slot;
       // o celular manda o nome do aluno escolhido no QR; vale só se esse aluno ainda está livre e não é
@@ -332,7 +431,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const av = (await res.json()) as { provas?: { id: string; criadaEm: string | null }[] };
         // Só provas desta sessão: a avaliação da demo é compartilhada e acumula fotos de testes antigos,
         // que ocupariam os alunos livres antes da foto nova (margem de 2 min para relógio do servidor).
-        const novas = (av.provas ?? []).filter((p) => !provasVistas.current.has(p.id) && !!p.criadaEm && Date.parse(p.criadaEm) >= abertaEm - 120_000);
+        // provas que esta aba enviou entram mesmo com criadaEm anterior à abertura (recarregamento da página)
+        const enviadas = provasEnviadasNaAba();
+        const novas = (av.provas ?? []).filter(
+          (p) => !provasVistas.current.has(p.id) && (enviadas.has(p.id) || (!!p.criadaEm && Date.parse(p.criadaEm) >= abertaEm - 120_000)),
+        );
         novas.sort((a, b) => (a.criadaEm ?? "").localeCompare(b.criadaEm ?? ""));
         for (const p of novas) {
           const r = await fetch(`/api/provas/${encodeURIComponent(p.id)}`, { cache: "no-store" });
@@ -379,7 +482,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const corrigirProva = useCallback(async (id: string) => {
     if (corrigindoRef.current) return;
     const envio = enviosRef.current.find((e) => e.id === id);
-    if (!envio || envio.correcao.pendente || statusRef.current[envio.aluno.id] === "pronta") return;
+    if (!envio || envio.correcao.pendente || envio.correcao.processando || statusRef.current[envio.aluno.id] === "pronta") return;
     corrigindoRef.current = true;
     setCorrigindoId(id);
     setInicioEm(Date.now());
@@ -415,7 +518,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const corrigirTurma = useCallback(() => {
-    if (corrigindoRef.current || loteRef.current || !enviosRef.current.some((e) => !e.correcao.pendente && statusRef.current[e.aluno.id] !== "pronta")) return;
+    if (corrigindoRef.current || loteRef.current || !enviosRef.current.some((e) => !e.correcao.pendente && !e.correcao.processando && statusRef.current[e.aluno.id] !== "pronta")) return;
     loteRef.current = true;
     turmaIniciadaRef.current = true;
     setTurmaIniciada(true);
@@ -423,7 +526,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     void (async () => {
       try {
         for (const envio of enviosRef.current) {
-          if (!envio.correcao.pendente && statusRef.current[envio.aluno.id] !== "pronta") await corrigirProva(envio.id);
+          if (!envio.correcao.pendente && !envio.correcao.processando && statusRef.current[envio.aluno.id] !== "pronta") await corrigirProva(envio.id);
         }
       } finally { loteRef.current = false; setLoteAtivo(false); }
     })();
@@ -432,6 +535,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const reset = useCallback(() => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
+    acompanhando.current.forEach((t) => clearTimeout(t));
+    acompanhando.current.clear();
+    try {
+      sessionStorage.removeItem(CHAVE_PROVAS_ENVIADAS);
+    } catch {}
     turmaIniciadaRef.current = false;
     statusRef.current = initialStatus();
     setStatus(statusRef.current);

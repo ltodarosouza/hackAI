@@ -8,7 +8,7 @@ import { diagnosticar } from "./etapas/diagnosticar.ts";
 import { ler } from "./etapas/ler.ts";
 import { preparar } from "./etapas/preparar.ts";
 import { montarRoteiro } from "./etapas/roteiro.ts";
-import { CorrecaoProva, type Diagnostico, type Leitura } from "./schemas.ts";
+import { CorrecaoProva, type Diagnostico, type Imagem, type Leitura } from "./schemas.ts";
 
 export type Progresso = (etapa: string, detalhe?: string) => void;
 
@@ -63,11 +63,11 @@ export async function analisarLeitura(id: string, leitura: Leitura, imagem: Corr
   });
 }
 
-/** Pipeline completo: foto → etapas 0 a 4 → JSON salvo. */
-export async function corrigirProva(foto: string | Buffer, id: string, aluno?: string, progresso: Progresso = () => {}) {
-  progresso("preparar");
-  const { caminho, imagem } = await preparar(foto, PASTA_RESULTADOS, id);
-
+/**
+ * Etapas 1 a 4 a partir da imagem já preparada (etapa 0) em `caminho`.
+ * Se falhar, apaga o arquivo local (a imagem continua no armazém, se houver).
+ */
+export async function corrigirImagem(caminho: string, imagem: Imagem, id: string, aluno?: string, progresso: Progresso = () => {}) {
   return comLimpeza(caminho, async () => {
     progresso("ler");
     const leitura = await ler(caminho, imagem.largura, imagem.altura);
@@ -79,22 +79,33 @@ export async function corrigirProva(foto: string | Buffer, id: string, aluno?: s
   });
 }
 
+/** Pipeline completo: foto → etapas 0 a 4 → JSON salvo. */
+export async function corrigirProva(foto: string | Buffer, id: string, aluno?: string, progresso: Progresso = () => {}) {
+  progresso("preparar");
+  const { caminho, imagem } = await preparar(foto, PASTA_RESULTADOS, id);
+  return corrigirImagem(caminho, imagem, id, aluno, progresso);
+}
+
+const base = (imagem: Imagem, id: string, aluno: string | undefined) => ({
+  id,
+  aluno: aluno ?? id,
+  imagem,
+  leitura: { aluno: null, questoes: [], modelo: "" },
+  conferencias: [],
+  diagnosticos: [],
+  degrau: null,
+  roteiro: [],
+});
+
+/** Prova recém-recebida, enquanto a IA ainda corrige. Sem `pendente`: não é erro. */
+export function provaProcessando(imagem: Imagem, id: string, aluno: string | undefined) {
+  return CorrecaoProva.parse({ ...base(imagem, id, aluno), resumo: "A IA está corrigindo esta prova.", processando: true });
+}
+
 /**
  * Quando a correção falha (ex.: sem FEATHERLESS_API_KEY), a foto ainda entra na plataforma:
- * salva a imagem preparada e uma prova vazia marcada como pendente, para corrigir depois.
+ * uma prova vazia marcada como pendente, para corrigir depois.
  */
-export async function provaPendente(foto: string | Buffer, id: string, aluno: string | undefined, motivo: string) {
-  const { imagem } = await preparar(foto, PASTA_RESULTADOS, id);
-  return CorrecaoProva.parse({
-    id,
-    aluno: aluno ?? id,
-    imagem,
-    leitura: { aluno: null, questoes: [], modelo: "" },
-    conferencias: [],
-    diagnosticos: [],
-    degrau: null,
-    resumo: "Foto recebida. A correção ainda não rodou.",
-    roteiro: [],
-    pendente: motivo,
-  });
+export function provaPendente(imagem: Imagem, id: string, aluno: string | undefined, motivo: string) {
+  return CorrecaoProva.parse({ ...base(imagem, id, aluno), resumo: "Foto recebida. A correção ainda não rodou.", pendente: motivo });
 }
