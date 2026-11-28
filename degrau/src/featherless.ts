@@ -20,6 +20,7 @@ export async function imagemDataUrl(caminho: string): Promise<string> {
 }
 
 type ParteUsuario = OpenAI.Chat.Completions.ChatCompletionContentPart;
+export type Raciocinio = "low" | "medium" | "high";
 
 export class ErroRespostaIA extends Error {
   readonly motivo: string;
@@ -50,7 +51,7 @@ export async function conversar(
   sistema: string,
   usuario: string | ParteUsuario[],
   maxTokens = 8000,
-  opcoes: { json?: boolean } = {},
+  opcoes: { json?: boolean; raciocinio?: Raciocinio } = {},
 ): Promise<string> {
   const resp = await cliente().chat.completions.create({
     model: modelo,
@@ -60,6 +61,8 @@ export async function conversar(
       { role: "user", content: usuario },
     ],
     ...(opcoes.json ? { response_format: { type: "json_object" as const } } : {}),
+    // O raciocínio conta dentro de max_tokens: sem limite, ele pode comer a resposta toda.
+    ...(opcoes.raciocinio ? { reasoning_effort: opcoes.raciocinio } : {}),
   });
   return lerEscolha(resp);
 }

@@ -300,6 +300,8 @@ export type PedidoPlano = {
     desbloqueia: string[];
     dificuldadeAtual: { alunos: number; erros: string[] } | null;
   }[];
+  /** o que o diagnóstico da turma já descobriu (sem nomes) */
+  diagnostico?: { resumo: string; padroes: { skill: string; oQueErram: string; deOndeVem: string }[] } | null;
 };
 
 export type RespostaPlano = {
@@ -308,10 +310,10 @@ export type RespostaPlano = {
   modelo: string;
 };
 
-export async function pedirPlano(pedido: PedidoPlano, signal?: AbortSignal): Promise<RespostaPlano> {
+async function postAgente<R>(url: string, pedido: unknown, oQue: string, signal?: AbortSignal): Promise<R> {
   let res: Response;
   try {
-    res = await fetch("/api/plano", {
+    res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(pedido),
@@ -329,7 +331,63 @@ export async function pedirPlano(pedido: PedidoPlano, signal?: AbortSignal): Pro
     // Respostas sem JSON usam a mensagem padrão abaixo.
   }
   if (!res.ok) {
-    throw new Error((typeof json.erro === "string" && json.erro) || `O plano de aulas falhou (erro ${res.status}).`);
+    throw new Error((typeof json.erro === "string" && json.erro) || `${oQue} falhou (erro ${res.status}).`);
   }
-  return json as RespostaPlano;
+  return json as R;
 }
+
+export const pedirPlano = (pedido: PedidoPlano, signal?: AbortSignal) =>
+  postAgente<RespostaPlano>("/api/plano", pedido, "O plano de aulas", signal);
+
+/* --------------------------- Diagnóstico da turma --------------------------- */
+/* Mesmo contrato de degrau/src/schemas.ts (PedidoDiagnostico / RespostaDiagnostico). */
+
+export type PedidoDiagnostico = {
+  turma: string;
+  prova: string;
+  totalAlunos: number;
+  corrigidos: number;
+  perfis: { lacuna: number; lapso: number; domina: number };
+  questoes: { n: number; enunciado: string; conteudo: string; acertos: number; erros: number; brancos: number }[];
+  lacunas: {
+    skill: string;
+    nome: string;
+    bncc: string;
+    serie: string;
+    atual: boolean;
+    alunos: number;
+    tocaram: number;
+    questoes: number[];
+    caminho: string[];
+    erros: string[];
+    concepcoes: string[];
+  }[];
+};
+
+export type PadraoTurma = {
+  skill: string;
+  nome: string;
+  bncc: string;
+  serie: string;
+  atual: boolean;
+  alunos: number;
+  tocaram: number;
+  questoes: number[];
+  titulo: string;
+  oQueErram: string;
+  deOndeVem: string;
+  impacto: string;
+  evidencias: string[];
+};
+
+export type DiagnosticoTurma = {
+  manchete: string;
+  resumo: string;
+  prioridade: string;
+  padroes: PadraoTurma[];
+};
+
+export type RespostaDiagnostico = { diagnostico: DiagnosticoTurma; fonte: "agente"; modelo: string };
+
+export const pedirDiagnostico = (pedido: PedidoDiagnostico, signal?: AbortSignal) =>
+  postAgente<RespostaDiagnostico>("/api/diagnostico", pedido, "O diagnóstico da turma", signal);

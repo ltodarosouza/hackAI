@@ -4,7 +4,9 @@
    Navegação centrada na turma.
    Tudo mora dentro de uma turma: /t/<turma>/...
      /t/2b                          provas da turma
+     /t/2b/diagnostico              onde a turma travou (relatório da prova)
      /t/2b/grupos                   grupos atuais da turma
+     /t/2b/plano                    plano de aulas (mapa de aulas)
      /t/2b/alunos                   alunos da turma
      /t/2b/provas/prova-3/<etapa>   uma prova (fotos → correção → resultado)
    ================================================================== */
@@ -20,17 +22,19 @@ export type EtapaProva = "captura" | "correcao" | "mapa" | "grupos" | "relatorio
 export const PASSOS: { id: "fotos" | "correcao" | "resultado"; label: string; etapas: EtapaProva[] }[] = [
   { id: "fotos", label: "Fotos", etapas: ["captura"] },
   { id: "correcao", label: "Correção", etapas: ["correcao"] },
-  { id: "resultado", label: "Resultado", etapas: ["mapa", "grupos", "relatorio"] },
+  { id: "resultado", label: "Resultado", etapas: ["relatorio", "grupos", "mapa"] },
 ];
 export const ABAS_RESULTADO: { etapa: EtapaProva; label: string }[] = [
-  { etapa: "mapa", label: "Mapa da turma" },
+  { etapa: "relatorio", label: "Diagnóstico" },
   { etapa: "grupos", label: "Grupos" },
-  { etapa: "relatorio", label: "Relatório" },
+  { etapa: "mapa", label: "Plano de aulas" },
 ];
 
 export const rotaTurma = (turma: string) => `/t/${turma}`;
 export const rotaGrupos = (turma: string) => `/t/${turma}/grupos`;
 export const rotaAlunos = (turma: string) => `/t/${turma}/alunos`;
+export const rotaDiagnostico = (turma: string) => `/t/${turma}/diagnostico`;
+export const rotaPlano = (turma: string) => `/t/${turma}/plano`;
 export const rotaProva = (turma: string, prova: string, etapa: EtapaProva = "captura") => `/t/${turma}/provas/${prova}/${etapa}`;
 
 /** a única prova com dados na demo mora nesta turma */

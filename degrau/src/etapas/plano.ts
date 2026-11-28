@@ -1,6 +1,6 @@
 /** Plano de aulas – escreve o roteiro de cada aula da cascata (modelo de raciocínio). */
 import { lerPrompt } from "../prompts.ts";
-import { MODELO_PLANO } from "../config.ts";
+import { MODELO_PLANO, RACIOCINIO_TEXTO } from "../config.ts";
 import { conversar, ErroRespostaIA, pedirJson } from "../featherless.ts";
 import { ConteudoAula, type PedidoPlano } from "../schemas.ts";
 
@@ -11,12 +11,13 @@ type Chamar = (sistema: string, usuario: string) => Promise<string>;
 /*
  * Medido com o pedido da demo (4 aulas) no Qwen da Featherless:
  * - response_format (json: true) é recusado com 400, então o JSON sai do texto (pedirJson);
- * - o raciocínio do modelo conta no max_tokens: com 12 mil a resposta vinha cortada,
- *   a resposta inteira usa de 14 a 21 mil tokens; 32 mil dá folga;
- * - "/no_think" no fim do pedido reduz o raciocínio: ~64 s em vez de ~115 s.
+ * - o raciocínio do modelo conta no max_tokens e não pode ser desligado: no esforço padrão
+ *   a resposta usa de 14 a 21 mil tokens e com 12 mil vinha cortada;
+ * - com reasoning_effort "low" (RACIOCINIO_TEXTO) usa ~6 mil e sai em ~27 s; 32 mil fica de folga.
  */
 const MAX_TOKENS_PLANO = 32000;
-const chamarModelo: Chamar = (sistema, usuario) => conversar(MODELO_PLANO, sistema, usuario + "\n\n/no_think", MAX_TOKENS_PLANO);
+const chamarModelo: Chamar = (sistema, usuario) =>
+  conversar(MODELO_PLANO, sistema, usuario, MAX_TOKENS_PLANO, { raciocinio: RACIOCINIO_TEXTO });
 
 const textos = (v: unknown) =>
   (Array.isArray(v) ? v : [])
@@ -71,6 +72,18 @@ export function normalizarPlano(bruto: any, pedido: PedidoPlano): Record<string,
   return saida;
 }
 
+/** De onde vem cada erro, segundo o diagnóstico da turma: uma linha por lacuna, só as que o plano retoma. */
+function origens(pedido: PedidoPlano) {
+  const d = pedido.diagnostico;
+  if (!d) return "";
+  const noPlano = new Set(pedido.aulas.flatMap((a) => [...a.retomadas.map((r) => r.skill), a.aula]));
+  const linhas = d.padroes
+    .filter((p) => noPlano.has(p.skill) && (p.deOndeVem || p.oQueErram))
+    .map((p) => `- ${p.skill}: ${[p.oQueErram, p.deOndeVem].filter(Boolean).join(" ")}`);
+  const resumo = d.resumo ? `${d.resumo}\n` : "";
+  return resumo || linhas.length ? "\n\nDiagnóstico da turma (de onde vem cada erro):\n" + resumo + linhas.join("\n") : "";
+}
+
 /**
  * Pede o roteiro das aulas ao modelo; repete uma vez se a resposta vier fora do formato.
  * No máximo `tentativas` chamadas ao todo (cada uma leva cerca de um minuto).
@@ -80,7 +93,8 @@ export async function montarPlano(pedido: PedidoPlano, chamar: Chamar = chamarMo
     `Turma ${pedido.turma} · ${pedido.prova} · ${pedido.corrigidos} de ${pedido.totalAlunos} provas corrigidas.\n` +
     `Cada aula tem ${pedido.minutosPorAula} minutos.\n\n` +
     "Aulas, já na ordem:\n" +
-    JSON.stringify(pedido.aulas, null, 2);
+    JSON.stringify(pedido.aulas, null, 2) +
+    origens(pedido);
 
   for (let i = 1; i <= tentativas; i++) {
     try {

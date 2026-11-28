@@ -5,7 +5,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
-import { Camera, Check } from "lucide-react";
+import { Camera, Check, Clock } from "lucide-react";
 import { Fita, POSTIT, etapa } from "@/components/mesa";
 import { useDemo, type EnvioReal, type PreviaEnvio } from "@/lib/demo-store";
 import { PENDENTES, PROVA, STUDENTS, TURMA_ROSTER, type Pendente, type Student } from "@/lib/data";
@@ -567,6 +567,16 @@ function Pilha({
         <h2 className="font-display text-2xl font-medium tracking-tight">Na pilha</h2>
         {faltam > 0 && <span className="font-hand text-[22px] leading-none text-pencil">{naoRealizadas ? `${faltam} não realizadas` : `faltam ${faltam}`}</span>}
       </div>
+
+      {corrigindo.length > 0 && (
+        <p className="mb-4 flex items-start gap-2 rounded-2xl bg-amber-soft px-4 py-3 text-sm text-ink">
+          <Clock size={16} className="mt-0.5 shrink-0 text-amber" aria-hidden />
+          <span>
+            <b className="font-semibold">A correção de cada prova pode levar até 5 minutos.</b> A IA lê o raciocínio linha a linha. Pode
+            seguir fotografando as outras; só não feche esta aba enquanto houver prova corrigindo.
+          </span>
+        </p>
+      )}
 
       {folhas.length === 0 && corrigindo.length === 0 ? (
         <div className="card grid place-items-center px-6 py-10 text-center text-sm text-ink-soft">Vazia por enquanto.</div>

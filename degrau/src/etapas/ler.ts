@@ -30,7 +30,7 @@ export async function ler(imagem: string, largura: number, altura: number, model
   const bruto = await pedirJson("ler", () => conversar(modelo, PROMPT, [
     { type: "text", text: "Transcreva esta prova seguindo as regras. Responda só com o JSON." },
     { type: "image_url", image_url: { url } },
-  ], 16000, { json: true }));
+  ], 32000, { json: true })); // o modelo de visão também pode pensar antes de responder: limite folgado
   return Leitura.parse({
     aluno: bruto.aluno ?? null,
     modelo,

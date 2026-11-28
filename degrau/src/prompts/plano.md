@@ -18,7 +18,8 @@ Regras:
 9. "preparo": de 1 a 3 coisas que o PROFESSOR prepara antes (o que desenhar no quadro, qual resolução copiar). Nada é entregue ao aluno: não crie folhas, listas, tarefas ou provas para o aluno.
 10. Recursos de escola pública: quadro, giz e caderno. Nada de projetor, celular ou internet.
 11. Se a aula tiver "dificuldadeAtual", trate essa dificuldade no desenvolvimento.
-12. Linguagem de professor para professor, em português do Brasil: frases curtas e concretas, sem jargão ("diagnóstico", "lacuna cognitiva", "pipeline", "metodologia ativa").
+12. Se vier o "Diagnóstico da turma", use-o só para dizer ao professor, em uma frase dentro da retomada, de onde aquele erro vem. Não copie o diagnóstico.
+13. Linguagem de professor para professor, em português do Brasil: frases curtas e concretas, sem jargão ("diagnóstico", "lacuna cognitiva", "pipeline", "metodologia ativa").
 
 Responda SOMENTE com JSON, neste formato:
 

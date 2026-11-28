@@ -22,6 +22,12 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, ".."),
   outputFileTracingIncludes: { "/api/[...rota]": ["../degrau/src/prompts/**"] },
   serverExternalPackages: ["sharp"],
+  // o sharp é importado pelo código do degrau (fora de web/), e aí o serverExternalPackages não pega:
+  // sem isto o webpack embute o sharp no bundle e o binário nativo não carrega no Linux da Vercel
+  webpack(config, { isServer }) {
+    if (isServer) config.externals = [...(Array.isArray(config.externals) ? config.externals : [config.externals]), { sharp: "commonjs sharp" }];
+    return config;
+  },
   async redirects() {
     // rotas antigas da prova de demonstração: vão para a turma 2b
     return [
@@ -37,8 +43,8 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
-    // A correção pode levar cerca de 30 segundos.
-    proxyTimeout: 120_000,
+    // A correção leva ~30 s; o plano de aulas pode passar de 2 min. Mesmo limite da Vercel (degrau/vercel.json).
+    proxyTimeout: 300_000,
     // O backend aceita fotos de até 15 MB; 16 MB cobre o envelope multipart.
     middlewareClientMaxBodySize: "16mb",
   },

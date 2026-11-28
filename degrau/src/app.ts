@@ -1,8 +1,9 @@
 /** API do Degrau, exportada para a Vercel e para o servidor local. Contrato em docs/api.md. */
+import fs from "node:fs/promises";
 import path from "node:path";
 import { waitUntil } from "@vercel/functions";
 import { Hono, type Context } from "hono";
-import { lerArquivo } from "./armazem.ts";
+import { lerArquivo, lerJson, salvar, salvarJson, usaNuvem, usuarioDoToken } from "./armazem.ts";
 import {
   apagarProva,
   criarAvaliacao,
@@ -19,13 +20,14 @@ import {
   salvarProva,
   vincularProva,
 } from "./cadastro.ts";
-import { MODELO_PLANO, PASTA_RESULTADOS } from "./config.ts";
+import { MODELO_DIAGNOSTICO, MODELO_PLANO, PASTA_RESULTADOS } from "./config.ts";
 import { desempenhoProva, desempenhoTurma, historicoAluno, mapaAvaliacao } from "./desempenho.ts";
 import { ErroRespostaIA } from "./featherless.ts";
+import { montarDiagnostico } from "./etapas/diagnosticoTurma.ts";
 import { montarPlano } from "./etapas/plano.ts";
 import { montarTurma } from "./etapas/turma.ts";
 import { corrigirAoVivo, prepararPaginas, provaEmCorrecao, type AvancoCorrecao, type Pagina } from "./pipeline.ts";
-import { PedidoPlano, QuestaoAvaliacao, type CorrecaoProva, type RespostaPlano } from "./schemas.ts";
+import { ContaProfessor, PedidoDiagnostico, PedidoPlano, QuestaoAvaliacao, type CorrecaoProva, type RespostaDiagnostico, type RespostaPlano } from "./schemas.ts";
 
 const TAMANHO_MAX_FOTO = 4 * 1024 * 1024;
 const app = new Hono();
@@ -46,6 +48,32 @@ const corpo = async (c: Context): Promise<Record<string, unknown>> => {
   }
 };
 const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : undefined);
+
+// ===========================================================================
+// Conta do professor (login pelo Supabase Auth): nome e turmas em contas/<id do usuário>.json
+// ===========================================================================
+async function usuario(c: Context) {
+  const token = c.req.header("authorization")?.replace(/^Bearer\s+/i, "") ?? "";
+  return usuarioDoToken(token);
+}
+
+app.get("/api/conta", async (c) => {
+  if (!usaNuvem()) return c.json({ erro: "Login indisponível: o Supabase não está configurado." }, 501);
+  const u = await usuario(c);
+  if (!u) return c.json({ erro: "Faça login de novo." }, 401);
+  const conta = await lerJson(`contas/${u.id}.json`, ContaProfessor);
+  return conta ? c.json(conta) : c.json({ erro: "Conta ainda sem dados." }, 404);
+});
+
+app.put("/api/conta", async (c) => {
+  if (!usaNuvem()) return c.json({ erro: "Login indisponível: o Supabase não está configurado." }, 501);
+  const u = await usuario(c);
+  if (!u) return c.json({ erro: "Faça login de novo." }, 401);
+  const r = ContaProfessor.safeParse({ ...(await corpo(c)), email: u.email });
+  if (!r.success) return c.json({ erro: "Conta inválida: " + r.error.issues[0]?.message }, 400);
+  await salvarJson(`contas/${u.id}.json`, r.data);
+  return c.json(r.data);
+});
 
 // ===========================================================================
 // Turmas
@@ -158,11 +186,22 @@ function emSegundoPlano(tarefa: Promise<unknown>) {
 
 const vinculoDe = (p: CorrecaoProva) => ({ turmaId: p.turmaId, avaliacaoId: p.avaliacaoId, alunoId: p.alunoId, aluno: p.aluno, criadaEm: p.criadaEm });
 
-/** Caminho local da imagem tratada (as fotos ficam em resultados/, pelo armazem). */
+/** O pipeline grava as páginas tratadas no disco da instância; na nuvem elas também vão para o armazem. */
+async function subirPaginas(paginas: Pagina[]) {
+  if (!usaNuvem()) return;
+  await Promise.all(paginas.map(async (p) => salvar(`resultados/${p.imagem.arquivo}`, await fs.readFile(p.caminho), "image/jpeg")));
+}
+
+/** Caminho local da imagem tratada; na nuvem baixa do armazem se esta instância não tiver a cópia. */
 async function imagemLocal(arquivo: string) {
   if (path.basename(arquivo) !== arquivo) throw new Error("arquivo inválido");
   const caminho = path.join(PASTA_RESULTADOS, arquivo);
-  if (!(await lerArquivo(`resultados/${arquivo}`))) throw new Error(arquivo);
+  const conteudo = await lerArquivo(`resultados/${arquivo}`);
+  if (!conteudo) throw new Error(arquivo);
+  if (usaNuvem()) {
+    await fs.mkdir(PASTA_RESULTADOS, { recursive: true });
+    await fs.writeFile(caminho, conteudo);
+  }
   return caminho;
 }
 
@@ -230,6 +269,7 @@ app.post("/api/provas", async (c) => {
   let paginas: Pagina[];
   try {
     paginas = await prepararPaginas(await Promise.all(fotos.map(async (f) => Buffer.from(await f.arrayBuffer()))), id);
+    await subirPaginas(paginas);
   } catch (e) {
     console.error(e);
     return c.json({ erro: "Não consegui abrir esta imagem: " + (e as Error).message }, 400);
@@ -300,40 +340,71 @@ app.delete("/api/provas/:id", async (c) => {
 app.get("/api/turma", async (c) => c.json(montarTurma(c.req.query("nome") ?? "1º ano B", await listarProvas())));
 
 // ===========================================================================
-// Plano de aulas: a ordem vem pronta do front; o modelo escreve o roteiro.
-// O mesmo pedido devolve o mesmo plano sem chamar o modelo de novo (enquanto a instância viver).
-const planosProntos = new Map<string, RespostaPlano>();
-const MAX_PLANOS_GUARDADOS = 50;
+// Agentes de texto (só para o professor): diagnóstico da turma e plano de aulas.
+// O front manda os dados prontos (contagens e trechos, sem nomes); o modelo escreve.
+// O mesmo pedido devolve a mesma resposta sem chamar o modelo de novo (enquanto a instância viver).
+// ===========================================================================
+const MAX_GUARDADOS = 50;
 
-app.post("/api/plano", async (c) => {
-  let corpo: unknown;
-  try {
-    corpo = await c.req.json();
-  } catch {
-    return c.json({ erro: "Envie o pedido do plano em JSON." }, 400);
-  }
-  const pedido = PedidoPlano.safeParse(corpo);
-  if (!pedido.success) {
-    const problema = pedido.error.issues[0];
-    return c.json({ erro: `Pedido do plano inválido: ${problema?.path.join(".") ?? ""} ${problema?.message ?? ""}`.trim() }, 400);
-  }
+function rotaDeAgente<P, R>(opcoes: {
+  nome: string;
+  oQue: string;
+  validar: (corpo: unknown) => { success: true; data: P } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } };
+  montar: (pedido: P) => Promise<R>;
+}) {
+  const prontos = new Map<string, R>();
+  return async (c: Context) => {
+    let corpo: unknown;
+    try {
+      corpo = await c.req.json();
+    } catch {
+      return c.json({ erro: `Envie o pedido do ${opcoes.oQue} em JSON.` }, 400);
+    }
+    const pedido = opcoes.validar(corpo);
+    if (!pedido.success) {
+      const problema = pedido.error.issues[0];
+      return c.json({ erro: `Pedido do ${opcoes.oQue} inválido: ${problema?.path.join(".") ?? ""} ${problema?.message ?? ""}`.trim() }, 400);
+    }
 
-  const chave = JSON.stringify(pedido.data);
-  const pronto = planosProntos.get(chave);
-  if (pronto) return c.json(pronto);
+    const chave = JSON.stringify(pedido.data);
+    const pronto = prontos.get(chave);
+    if (pronto) return c.json(pronto);
 
-  try {
-    const plano: RespostaPlano = { aulas: await montarPlano(pedido.data), fonte: "agente", modelo: MODELO_PLANO };
-    if (planosProntos.size >= MAX_PLANOS_GUARDADOS) planosProntos.delete(planosProntos.keys().next().value!);
-    planosProntos.set(chave, plano);
-    return c.json(plano);
-  } catch (e) {
-    if (e instanceof ErroRespostaIA) console.error(`[plano] ${e.name}: ${e.motivo}`);
-    else console.error(e);
-    const mensagem = (e as Error).message;
-    return c.json({ erro: mensagem.includes("FEATHERLESS_API_KEY") ? mensagem : "Não consegui montar o plano de aulas: " + mensagem }, 500);
-  }
-});
+    try {
+      const resposta = await opcoes.montar(pedido.data);
+      if (prontos.size >= MAX_GUARDADOS) prontos.delete(prontos.keys().next().value!);
+      prontos.set(chave, resposta);
+      return c.json(resposta);
+    } catch (e) {
+      if (e instanceof ErroRespostaIA) console.error(`[${opcoes.nome}] ${e.name}: ${e.motivo}`);
+      else console.error(e);
+      const mensagem = (e as Error).message;
+      return c.json({ erro: mensagem.includes("FEATHERLESS_API_KEY") ? mensagem : `Não consegui montar o ${opcoes.oQue}: ` + mensagem }, 500);
+    }
+  };
+}
+
+/** Diagnóstico da turma: padrões de erro e de onde vem cada um. */
+app.post(
+  "/api/diagnostico",
+  rotaDeAgente({
+    nome: "diagnostico-turma",
+    oQue: "diagnóstico",
+    validar: (b) => PedidoDiagnostico.safeParse(b),
+    montar: async (p): Promise<RespostaDiagnostico> => ({ diagnostico: await montarDiagnostico(p), fonte: "agente", modelo: MODELO_DIAGNOSTICO }),
+  }),
+);
+
+/** Plano de aulas: a ordem vem pronta do front; o modelo escreve o roteiro. */
+app.post(
+  "/api/plano",
+  rotaDeAgente({
+    nome: "plano",
+    oQue: "plano de aulas",
+    validar: (b) => PedidoPlano.safeParse(b),
+    montar: async (p): Promise<RespostaPlano> => ({ aulas: await montarPlano(p), fonte: "agente", modelo: MODELO_PLANO }),
+  }),
+);
 
 // ===========================================================================
 // Imagens tratadas
