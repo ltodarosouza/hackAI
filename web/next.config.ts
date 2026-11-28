@@ -1,9 +1,10 @@
-// Encaminha as rotas da API e das imagens tratadas para o backend Degrau.
-// Configure DEGRAU_API_URL para apontar a outro endereço; o padrão é localhost:8787.
+// A API do Degrau (../degrau) roda dentro do Next: src/app/api/[...rota] e src/app/resultados.
+// Só em dev local, com DEGRAU_API_URL definido, /api é encaminhado para um backend separado.
 import os from "node:os";
+import path from "node:path";
 import type { NextConfig } from "next";
 
-const API = process.env.DEGRAU_API_URL ?? "http://localhost:8787";
+const API = process.env.VERCEL ? undefined : process.env.DEGRAU_API_URL;
 
 // IPs desta máquina na rede local: o QR da captura aponta para cá quando o desktop está em localhost.
 const IPS_LAN = Object.values(os.networkInterfaces())
@@ -17,7 +18,19 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_LAN_IP: process.env.NEXT_PUBLIC_LAN_IP ?? IPS_LAN[0] ?? "" },
   // o celular abre o `next dev` pelo IP da rede; sem isso o Next recusa os recursos de dev
   allowedDevOrigins: IPS_LAN,
+  // o código do degrau fica fora de web/: rastreia a partir da raiz do repo e leva os prompts
+  outputFileTracingRoot: path.join(__dirname, ".."),
+  outputFileTracingIncludes: { "/api/[...rota]": ["../degrau/src/prompts/**"] },
+  serverExternalPackages: ["sharp"],
+  async redirects() {
+    // rotas antigas da prova de demonstração: vão para a turma 2b
+    return [
+      { source: "/avaliacao/:id", destination: "/t/2b/provas/:id/captura", permanent: false },
+      { source: "/avaliacao/:id/:etapa", destination: "/t/2b/provas/:id/:etapa", permanent: false },
+    ];
+  },
   async rewrites() {
+    if (!API) return [];
     return [
       { source: "/api/:path*", destination: `${API}/api/:path*` },
       { source: "/resultados/:path*", destination: `${API}/resultados/:path*` },

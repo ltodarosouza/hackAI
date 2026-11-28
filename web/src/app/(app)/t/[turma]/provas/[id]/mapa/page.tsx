@@ -11,6 +11,7 @@ import { planoExemplo } from "@/lib/plano-exemplo";
 import { pedidoDoPlano, type PlanoAulas } from "@/lib/plano";
 import { diagnosticoExemplo, diagnosticoParaPlano, pedidoDoDiagnostico } from "@/lib/diagnostico";
 import { useDiagnosticoAgente, usePlanoAgente } from "@/lib/use-agente";
+import { rotaProva } from "@/lib/rotas";
 import { PainelDiagnostico } from "@/components/diagnostico";
 import { CascataPlano, RoteiroAula, lista } from "@/components/cascata";
 import { Button, Counter, cx, spring } from "@/components/ui";
@@ -24,7 +25,7 @@ type Modo = "diagnostico" | "plano";
 export default function Mapa() {
   const { envios, demos, status: statusDemo, corrigirTurma, loteAtivo } = useDemo();
   // diagnóstico e plano são da turma inteira, para UMA prova: a do endereço
-  const { id } = useParams<{ id: string }>();
+  const { id, turma: turmaUrl } = useParams<{ id: string; turma: string }>();
   const concluida = PROVAS_CONCLUIDAS[id];
   const prova = concluida?.prova ?? PROVA;
   // a captura e a correção ao vivo são só da prova em andamento
@@ -120,7 +121,7 @@ export default function Mapa() {
 
   return (
     <div className="mx-auto max-w-[1180px] px-4 py-7 pb-32 md:px-10">
-      <SeletorDeProva atual={prova.id} turma={prova.turma} modo={modo} />
+      <SeletorDeProva atual={prova.id} turma={prova.turma} turmaUrl={turmaUrl} modo={modo} />
 
       {/* manchete + seletor */}
       <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-8">
@@ -283,7 +284,7 @@ export default function Mapa() {
 }
 
 /** provas da mesma turma, da mais recente para a mais antiga: cada uma tem o seu diagnóstico e o seu plano */
-function SeletorDeProva({ atual, turma, modo }: { atual: string; turma: string; modo: Modo }) {
+function SeletorDeProva({ atual, turma, turmaUrl, modo }: { atual: string; turma: string; turmaUrl: string; modo: Modo }) {
   const provas = [PROVA, ...Object.values(PROVAS_CONCLUIDAS).map((c) => c.prova)].filter((p) => p.turma === turma);
   if (provas.length < 2) return null;
   const curto = (titulo: string) => titulo.split(" — ")[0];
@@ -295,7 +296,7 @@ function SeletorDeProva({ atual, turma, modo }: { atual: string; turma: string; 
         return (
           <Link
             key={p.id}
-            href={`/avaliacao/${p.id}/mapa${modo === "plano" ? "?modo=plano" : ""}`}
+            href={`${rotaProva(turmaUrl, p.id, "mapa")}${modo === "plano" ? "?modo=plano" : ""}`}
             aria-current={ativa ? "page" : undefined}
             title={`${p.titulo} · ${p.data}`}
             className={cx(

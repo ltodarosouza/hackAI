@@ -2,7 +2,6 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 import { list } from "@vercel/blob";
-import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
 import { salvar, usaBlob } from "./armazem.ts";
 import {
@@ -162,7 +161,7 @@ app.post("/api/provas", async (c) => {
   const buffer = Buffer.from(await foto.arrayBuffer());
   try {
     const correcao = await corrigirProva(buffer, id, alvo.nome, (e, d) => console.log(`[${id}] ${e} ${d ?? ""}`));
-    if (usaBlob()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
+    if (usaBlob()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg").catch((e) => console.error("[blob]", e));
     return c.json(await vincularProva(correcao, alvo));
   } catch (e) {
     if (e instanceof ErroCadastro) throw e;
@@ -172,7 +171,7 @@ app.post("/api/provas", async (c) => {
     // A foto entra na plataforma mesmo assim, como prova pendente.
     try {
       const pendente = await provaPendente(buffer, id, alvo.nome, mensagem);
-      if (usaBlob()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
+      if (usaBlob()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg").catch((e) => console.error("[blob]", e));
       return c.json(await vincularProva(pendente, alvo), 202);
     } catch (e2) {
       if (e2 instanceof ErroCadastro) throw e2;
@@ -310,7 +309,19 @@ if (usaBlob()) {
     return url ? c.redirect(url, 302) : c.notFound();
   });
 } else {
-  app.use("/resultados/*", serveStatic({ root: path.relative(process.cwd(), PASTA_RESULTADOS), rewriteRequestPath: (p) => p.replace(/^\/resultados/, "") }));
+  // sem Blob: a imagem tratada fica em PASTA_RESULTADOS (na Vercel, /tmp da instância)
+  const servirLocal = async (c: Context) => {
+    const arquivo = c.req.param("arquivo") ?? "";
+    if (path.basename(arquivo) !== arquivo) return c.notFound();
+    try {
+      const dados = await fs.readFile(path.join(PASTA_RESULTADOS, arquivo));
+      return c.body(new Uint8Array(dados), 200, { "content-type": arquivo.endsWith(".png") ? "image/png" : arquivo.endsWith(".json") ? "application/json" : "image/jpeg" });
+    } catch {
+      return c.notFound();
+    }
+  };
+  app.get("/resultados/:arquivo", servirLocal);
+  app.get("/api/resultados/:arquivo", servirLocal);
 }
 
 export default app;
