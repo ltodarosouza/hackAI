@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowRight, Camera, ChevronRight, Plus } from "lucide-react";
 import { ANTERIORES, PROGRESSO, PROVA, TURMAS } from "@/lib/data";
-import { ProgressRing, cx, softSpring } from "@/components/ui";
+import { SegmentedRing, cx, softSpring } from "@/components/ui";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 14 },
@@ -69,27 +69,40 @@ export default function Inicio() {
         <div className="card flex items-center justify-between gap-6 p-6">
           <div className="min-w-0">
             <p className="font-display text-3xl font-medium tracking-tight">Turma {PROVA.turma}</p>
-            <p className="mt-0.5 text-base text-ink-soft">
-              {PROVA.titulo} · {PROVA.data}
-            </p>
-            <p className="mt-3 text-base">
-              <span className="font-semibold tabular-nums">
-                {PROGRESSO.revisadas} de {PROGRESSO.capturadas}
-              </span>{" "}
-              provas revisadas
-              <span className="text-ink-faint"> · {PROGRESSO.capturadas} fotos tiradas</span>
-            </p>
+            <p className="mt-0.5 text-base text-ink-soft">{PROVA.titulo}</p>
+            <p className="text-base text-ink-faint">{PROVA.data}</p>
             <Link
               href={`${base}/correcao`}
-              className="mt-4 inline-flex min-h-12 items-center gap-2 rounded-full bg-brand-soft px-6 text-base font-semibold text-brand hover:bg-[#dde2f5]"
+              className="mt-5 inline-flex min-h-12 items-center gap-2 rounded-full bg-brand-soft px-6 text-base font-semibold text-brand hover:bg-[#dde2f5]"
             >
               Continuar revisão <ArrowRight size={18} />
             </Link>
           </div>
 
-          <ProgressRing value={PROGRESSO.revisadas} total={PROGRESSO.capturadas} size={104}>
-            <span className="font-display text-3xl font-medium tabular-nums">{PROGRESSO.revisadas}</span>
-          </ProgressRing>
+          <div className="flex items-center gap-6">
+            <ul className="flex flex-col gap-2 text-base">
+              {[
+                { cor: "#ddd5c4", nome: "Total de alunos", n: PROGRESSO.alunos },
+                { cor: "#d99a2b", nome: "Fotos batidas", n: PROGRESSO.capturadas },
+                { cor: "#4f9474", nome: "Corrigidas", n: PROGRESSO.revisadas },
+              ].map((l) => (
+                <li key={l.nome} className="flex items-center gap-2.5">
+                  <span className="h-3 w-3 rounded-full" style={{ background: l.cor }} />
+                  <span className="whitespace-nowrap text-ink-soft">{l.nome}</span>
+                  <span className="ml-auto pl-4 font-semibold tabular-nums">{l.n}</span>
+                </li>
+              ))}
+            </ul>
+            <SegmentedRing
+              total={PROGRESSO.alunos}
+              size={104}
+              label={`${PROGRESSO.revisadas} corrigidas, ${PROGRESSO.capturadas} fotos batidas, de ${PROGRESSO.alunos} alunos`}
+              segments={[
+                { value: PROGRESSO.revisadas, color: "#4f9474" },
+                { value: PROGRESSO.capturadas - PROGRESSO.revisadas, color: "#d99a2b" },
+              ]}
+            />
+          </div>
         </div>
       </motion.section>
 

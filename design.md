@@ -149,7 +149,7 @@ Fonte: [`ui.tsx`](web/src/components/ui.tsx), [`sidebar.tsx`](web/src/components
 | `StatusRing` | Anel de progresso por estado; pulso apenas em estados "ocupados". |
 | `SkillChip` | `pen` para habilidade-raiz, `ink` para neutra. Ponto + nome + série. |
 | `Bncc` | Código da habilidade em mono sobre `paper-deep`. |
-| `ProgressRing` | Anel grande de progresso (estilo "janela de contexto"): preenche `value/total`, `amber` enquanto incompleto e `sage` ao completar; número no centro via `children`; `role=progressbar`. Use quando o progresso é o assunto do cartão. |
+| `SegmentedRing` | Anel segmentado (estilo "janela de contexto"), **sem número dentro**: segmentos em ordem (`sage` corrigidas/revisadas, `amber` fotos batidas ainda sem correção) e trilho cinza `line-strong` para o que falta. Sempre acompanhado de legenda com cor + nome + número (cor nunca é o único sinal); `role=img` com `aria-label`. |
 | `Counter` | Número animado com `tabular-nums`. |
 | `SectionTitle` | Eyebrow + título display + ações à direita. |
 | `Logo` | Quadrado `ink` com nó e raízes; ponto vermelho = a raiz do erro. |
@@ -222,14 +222,14 @@ Oito perguntas para revisar qualquer tela nova:
 Esta é a régua mais forte do produto. Quando ela conflitar com qualquer outra seção, vale esta.
 
 - **Pouca informação, muita clareza.** Cada tela/cartão responde a uma pergunta. Se um dado não ajuda a decidir o próximo passo, não aparece.
-- **Só mostre o que a plataforma realmente sabe.** Ela não sabe quantos alunos a turma tem; sabe quantas fotos foram tiradas e quantas provas foram revisadas. Nunca exiba totais, "faltam N" ou percentuais inventados (ex.: "15/16"). O único denominador permitido é o que o sistema conta (revisadas **de** fotos tiradas).
+- **Só mostre o que a plataforma realmente sabe.** Ela sabe o total de alunos da turma, quantas fotos foram batidas e quantas provas foram corrigidas e revisadas. Nunca exiba percentuais ou números inventados.
 - **Linguagem do dia a dia**: "fotos tiradas", "provas revisadas", "Continuar revisão". Sem jargão (captura, diagnóstico, pipeline, status) e sem siglas.
 - **Texto grande**: nada abaixo de 16px (`text-base`) em cartões de ação; números em `font-display` bem grandes. `text-xs` fica só para metadados secundários, nunca para o essencial.
 - **Um botão por cartão, com verbo claro** e alvo ≥ 48px de altura.
 - **Sem steppers, badges de estado ou barras de pipeline na tela inicial.** O botão já leva ao passo certo; o professor não precisa entender as etapas.
 
 #### Cartão "Continuar de onde parou"
-Contém **apenas**: turma, nome da prova, data da prova, um `ProgressRing` das provas revisadas (“N de M provas revisadas”, M = fotos tiradas) e “N fotos tiradas” em texto, e o botão "Continuar revisão". Layout: textos e botão à esquerda, anel (~104px) à direita, centrado na vertical; padding 24px. Nada além disso (sem total de alunos, sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
+Contém **apenas**: turma, nome da prova, data da prova, a legenda (Total de alunos, Fotos batidas, Corrigidas — cor + nome + número), o `SegmentedRing` (verde = corrigidas e revisadas, amarelo = fotos batidas sem correção, cinza = alunos sem foto; **sem número dentro**) e o botão "Continuar revisão". Layout: turma, prova e botão à esquerda; legenda e anel (~104px) à direita; padding 24px. Nada além disso (sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
 
 ---
 

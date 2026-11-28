@@ -129,50 +129,47 @@ export function StatusRing({ status, size = 40, children }: { status: ExamStatus
   );
 }
 
-/** anel de progresso grande (estilo "janela de contexto"): preenche conforme value/total; sage quando completo */
-export function ProgressRing({
-  value,
+/** anel segmentado (estilo "janela de contexto"). Os segmentos preenchem em ordem; o que sobra fica no trilho cinza. */
+export function SegmentedRing({
   total,
-  size = 128,
-  children,
+  segments,
+  size = 104,
+  label,
 }: {
-  value: number;
   total: number;
+  /** em ordem de preenchimento; cada value é a quantidade daquele segmento */
+  segments: { value: number; color: string }[];
   size?: number;
-  children?: React.ReactNode;
+  label: string;
 }) {
-  const stroke = Math.max(6, Math.round(size / 13));
+  const stroke = Math.max(6, Math.round(size / 11));
   const r = (size - stroke) / 2;
   const c = 2 * Math.PI * r;
-  const p = total > 0 ? Math.min(value / total, 1) : 0;
-  const color = p >= 1 ? "#4f9474" : "#d99a2b";
+  let start = 0;
   return (
-    <span
-      role="progressbar"
-      aria-valuemin={0}
-      aria-valuemax={total}
-      aria-valuenow={value}
-      className="relative inline-grid shrink-0 place-items-center"
-      style={{ width: size, height: size }}
-    >
-      <svg width={size} height={size} className="absolute inset-0 -rotate-90">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#ece7dc" strokeWidth={stroke} />
-        <motion.circle
-          cx={size / 2}
-          cy={size / 2}
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={c}
-          initial={{ strokeDashoffset: c }}
-          animate={{ strokeDashoffset: c * (1 - p) }}
-          transition={{ ...softSpring, delay: 0.3 }}
-        />
-      </svg>
-      {children}
-    </span>
+    <svg role="img" aria-label={label} width={size} height={size} className="shrink-0 -rotate-90">
+      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#ddd5c4" strokeWidth={stroke} />
+      {segments.map((sg, i) => {
+        const len = total > 0 ? (Math.min(sg.value, total) / total) * c : 0;
+        const offset = -start;
+        start += len;
+        return (
+          <motion.circle
+            key={i}
+            cx={size / 2}
+            cy={size / 2}
+            r={r}
+            fill="none"
+            stroke={sg.color}
+            strokeWidth={stroke}
+            strokeDashoffset={offset}
+            initial={{ strokeDasharray: `0 ${c}` }}
+            animate={{ strokeDasharray: `${len} ${c}` }}
+            transition={{ ...softSpring, delay: 0.3 + i * 0.1 }}
+          />
+        );
+      })}
+    </svg>
   );
 }
 
