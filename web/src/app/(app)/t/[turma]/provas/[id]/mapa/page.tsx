@@ -16,15 +16,18 @@ import { Avatar, Bncc, Button, Counter, cx, spring } from "@/components/ui";
 type Modo = "diagnostico" | "plano";
 
 export default function Mapa() {
-  const { envios, status, ultimo, corrigirTurma, loteAtivo } = useDemo();
+  const { envios, demos, status, ultimo, corrigirTurma, loteAtivo } = useDemo();
   const [node, setNode] = useState<string | null>(null);
   const [aluno, setAluno] = useState<Student | null>(null);
   const [filtro, setFiltro] = useState<"tudo" | "antigos" | "atual">("tudo");
 
-  const done = useMemo(
-    () => envios.filter((envio) => status[envio.id] === "pronta").map((envio) => envio.aluno),
-    [envios, status],
-  );
+  // provas corrigidas = simuladas já prontas + fotos enviadas e corrigidas (sem contar ninguém duas vezes),
+  // a mesma conta do "corrigidas" do cabeçalho
+  const done = useMemo(() => {
+    const enviados = envios.filter((envio) => status[envio.id] === "pronta").map((envio) => envio.aluno);
+    const simulados = demos.filter((d) => status[d.id] === "pronta" && !envios.some((e) => e.aluno.id === d.id));
+    return [...simulados, ...enviados];
+  }, [envios, demos, status]);
   const { raiz } = useMemo(() => heatOf(done), [done]);
   const total = Math.max(STUDENTS.length, TURMA_ROSTER.length, envios.length);
   const completo = done.length >= total;
