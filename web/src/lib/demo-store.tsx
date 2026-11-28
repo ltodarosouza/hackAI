@@ -35,6 +35,7 @@ export function faseDaCorrecao(c: CorrecaoProva): ExamStatus {
 
 type DemoState = {
   status: Record<string, ExamStatus>;
+  sincronizado: boolean;
   envios: EnvioReal[];
   /** fotos já escolhidas que ainda estão na fila ou sendo corrigidas */
   previas: PreviaEnvio[];
@@ -119,6 +120,25 @@ const initialProntos = () => DEMOS.map((s) => s.id);
 
 /** ids das provas enviadas nesta aba: sobrevivem ao recarregar a página (a correção continua no servidor) */
 const CHAVE_ENVIADAS = "raiz:provas-enviadas";
+type VinculoEnvio = { provaId: string; alunoId: string; criadaEm: string };
+const chaveEnvios = `raiz:envios:${AVALIACAO_DEMO.chave}`;
+function lerVinculos(): VinculoEnvio[] {
+  try {
+    const dados = JSON.parse(localStorage.getItem(chaveEnvios) ?? "[]") as VinculoEnvio[];
+    return Array.isArray(dados) ? dados.filter((v) => v && typeof v.provaId === "string" && typeof v.alunoId === "string") : [];
+  } catch { return []; }
+}
+function guardarVinculo(vinculo: VinculoEnvio) {
+  try {
+    const atuais = lerVinculos().filter((v) => v.provaId !== vinculo.provaId);
+    localStorage.setItem(chaveEnvios, JSON.stringify([...atuais, vinculo].slice(-200)));
+  } catch {}
+}
+function alunoDoIdBackend(id: string | null | undefined): string | undefined {
+  if (!id) return;
+  const localId = id.includes("--") ? id.slice(id.indexOf("--") + 2) : id;
+  return TURMA_ROSTER.find((a) => a.id === localId)?.id;
+}
 function provasDestaAba(): Set<string> {
   try {
     return new Set(JSON.parse(sessionStorage.getItem(CHAVE_ENVIADAS) ?? "[]") as string[]);
@@ -135,6 +155,7 @@ function lembrarProva(id: string) {
 }
 
 export function DemoProvider({ children }: { children: React.ReactNode }) {
+  const [sincronizado, setSincronizado] = useState(false);
   const [status, setStatus] = useState<Record<string, ExamStatus>>(initialStatus);
   const [envios, setEnvios] = useState<EnvioReal[]>([]);
   const enviosRef = useRef<EnvioReal[]>([]);
@@ -246,7 +267,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     }
     provasVistas.current.add(c.id);
     lembrarProva(c.id);
-    const alunoFixado = alunoExplicito ?? (TURMA_ROSTER.some((aluno) => aluno.id === c.alunoId) ? c.alunoId : undefined);
+    const alunoFixado = alunoExplicito ?? alunoDoIdBackend(c.alunoId);
+    if (alunoFixado) guardarVinculo({ provaId: c.id, alunoId: alunoFixado, criadaEm: new Date().toISOString() });
     const identificado = alunoPeloNome(c.leitura.aluno);
     // Livre = sem prova real ainda e não reservado por um envio em andamento de outro slot.
     const livre = (id: string) =>
@@ -365,20 +387,29 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let parar = false;
     const abertaEm = Date.now();
+    const vinculosSalvos = lerVinculos();
+    const porProva = new Map(vinculosSalvos.map((v) => [v.provaId, v]));
     let espera: ReturnType<typeof setTimeout> | undefined;
-    const importar = (c: CorrecaoProva) => {
+    const importar = (c: CorrecaoProva, alunoSalvo?: string) => {
       // com envio em andamento, a prova pode ser a que estamos mandando: fica para a próxima consulta
       if (provasVistas.current.has(c.id) || (emEnvio.current.size > 0 && !provasDestaAba().has(c.id))) return;
       const slot = c.id;
       ultimoEnvio.current[slot] = slot;
       // o celular manda o nome do aluno escolhido no QR; vale só se esse aluno ainda está livre e não é
       // simulado. Senão (provas antigas da avaliação, nome repetido) a regra geral escolhe o próximo sem prova.
-      const pedido = alunoPeloNome(c.aluno);
-      const livre = pedido && !DEMO_IDS.has(pedido) && !enviosRef.current.some((e) => e.aluno.id === pedido);
-      registrar(slot, c, slot, livre ? pedido : undefined);
+      const pedido = alunoSalvo ?? alunoDoIdBackend(c.alunoId) ?? alunoPeloNome(c.aluno ?? undefined) ?? undefined;
+      registrar(slot, c, slot, pedido);
     };
     const consultar = async () => {
       try {
+        // Recupera primeiro os envios deste navegador, mesmo que sejam antigos.
+        for (const salvo of vinculosSalvos) {
+          if (parar || provasVistas.current.has(salvo.provaId)) continue;
+          try {
+            const r = await fetch(`/api/provas/${encodeURIComponent(salvo.provaId)}`, { cache: "no-store" });
+            if (r.ok && !parar) importar((await r.json()) as CorrecaoProva, salvo.alunoId);
+          } catch { /* a consulta da avaliação ainda pode recuperar a prova */ }
+        }
         const vinculo = await garantirVinculo(AVALIACAO_DEMO);
         if (!vinculo || parar) return;
         const res = await fetch(`/api/avaliacoes/${encodeURIComponent(vinculo.avaliacaoId)}`, { cache: "no-store" });
@@ -389,17 +420,18 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         // As enviadas desta aba (antes de recarregar a página) também voltam, mesmo que mais antigas.
         const destaAba = provasDestaAba();
         const novas = (av.provas ?? []).filter(
-          (p) => !provasVistas.current.has(p.id) && (destaAba.has(p.id) || (!!p.criadaEm && Date.parse(p.criadaEm) >= abertaEm - 120_000)),
+          (p) => !provasVistas.current.has(p.id) && (porProva.has(p.id) || destaAba.has(p.id) || (!!p.criadaEm && Date.parse(p.criadaEm) >= abertaEm - 120_000)),
         );
         novas.sort((a, b) => (a.criadaEm ?? "").localeCompare(b.criadaEm ?? ""));
         for (const p of novas) {
           const r = await fetch(`/api/provas/${encodeURIComponent(p.id)}`, { cache: "no-store" });
           if (!r.ok || parar) continue;
-          importar((await r.json()) as CorrecaoProva);
+          importar((await r.json()) as CorrecaoProva, porProva.get(p.id)?.alunoId);
         }
       } catch {
         // backend fora do ar: tenta na próxima
       } finally {
+        if (!parar) setSincronizado(true);
         if (!parar) espera = setTimeout(consultar, 3000);
       }
     };
@@ -553,8 +585,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const value = useMemo(
-    () => ({ status, envios, previas, corrigindoId, loteAtivo, idParaReenviar, corrigirProva, prontos, ultimo, chegou, turmaIniciada, reais, demos: DEMOS, fotos, erroEnvio, podeReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset }),
-    [status, envios, previas, corrigindoId, loteAtivo, idParaReenviar, corrigirProva, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset],
+    () => ({ status, sincronizado, envios, previas, corrigindoId, loteAtivo, idParaReenviar, corrigirProva, prontos, ultimo, chegou, turmaIniciada, reais, demos: DEMOS, fotos, erroEnvio, podeReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset }),
+    [status, sincronizado, envios, previas, corrigindoId, loteAtivo, idParaReenviar, corrigirProva, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
