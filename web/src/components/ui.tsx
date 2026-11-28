@@ -129,6 +129,53 @@ export function StatusRing({ status, size = 40, children }: { status: ExamStatus
   );
 }
 
+/** anel de progresso grande (estilo "janela de contexto"): preenche conforme value/total; sage quando completo */
+export function ProgressRing({
+  value,
+  total,
+  size = 128,
+  children,
+}: {
+  value: number;
+  total: number;
+  size?: number;
+  children?: React.ReactNode;
+}) {
+  const stroke = 10;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const p = total > 0 ? Math.min(value / total, 1) : 0;
+  const color = p >= 1 ? "#4f9474" : "#d99a2b";
+  return (
+    <span
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={value}
+      className="relative inline-grid shrink-0 place-items-center"
+      style={{ width: size, height: size }}
+    >
+      <svg width={size} height={size} className="absolute inset-0 -rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#ece7dc" strokeWidth={stroke} />
+        <motion.circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          initial={{ strokeDashoffset: c }}
+          animate={{ strokeDashoffset: c * (1 - p) }}
+          transition={{ ...softSpring, delay: 0.3 }}
+        />
+      </svg>
+      {children}
+    </span>
+  );
+}
+
 /** número que conta até o valor */
 export function Counter({ value, className }: { value: number; className?: string }) {
   return (

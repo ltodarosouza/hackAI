@@ -5,7 +5,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowRight, Camera, ChevronRight, Plus } from "lucide-react";
 import { ANTERIORES, PROGRESSO, PROVA, TURMAS } from "@/lib/data";
-import { cx, softSpring } from "@/components/ui";
+import { ProgressRing, cx, softSpring } from "@/components/ui";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 14 },
@@ -72,17 +72,15 @@ export default function Inicio() {
             {PROVA.titulo} · {PROVA.data}
           </p>
 
-          <div className="mt-7 grid grid-cols-2 gap-4">
-            <div className="rounded-2xl bg-paper-deep p-5">
-              <p className="font-display text-4xl font-medium tabular-nums">{PROGRESSO.capturadas}</p>
-              <p className="mt-1 text-base text-ink-soft">fotos tiradas</p>
-            </div>
-            <div className="rounded-2xl bg-paper-deep p-5">
-              <p className="font-display text-4xl font-medium tabular-nums">
-                {PROGRESSO.revisadas}
-                <span className="text-ink-faint"> de {PROGRESSO.capturadas}</span>
+          <div className="mt-7 flex items-center gap-7">
+            <ProgressRing value={PROGRESSO.revisadas} total={PROGRESSO.capturadas}>
+              <span className="font-display text-4xl font-medium tabular-nums">{PROGRESSO.revisadas}</span>
+            </ProgressRing>
+            <div>
+              <p className="font-display text-3xl font-medium">provas revisadas</p>
+              <p className="mt-1 text-base text-ink-soft">
+                {PROGRESSO.revisadas} de {PROGRESSO.capturadas} fotos tiradas
               </p>
-              <p className="mt-1 text-base text-ink-soft">provas revisadas</p>
             </div>
           </div>
 

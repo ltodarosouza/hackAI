@@ -149,6 +149,7 @@ Fonte: [`ui.tsx`](web/src/components/ui.tsx), [`sidebar.tsx`](web/src/components
 | `StatusRing` | Anel de progresso por estado; pulso apenas em estados "ocupados". |
 | `SkillChip` | `pen` para habilidade-raiz, `ink` para neutra. Ponto + nome + série. |
 | `Bncc` | Código da habilidade em mono sobre `paper-deep`. |
+| `ProgressRing` | Anel grande de progresso (estilo "janela de contexto"): preenche `value/total`, `amber` enquanto incompleto e `sage` ao completar; número no centro via `children`; `role=progressbar`. Use quando o progresso é o assunto do cartão. |
 | `Counter` | Número animado com `tabular-nums`. |
 | `SectionTitle` | Eyebrow + título display + ações à direita. |
 | `Logo` | Quadrado `ink` com nó e raízes; ponto vermelho = a raiz do erro. |
@@ -228,7 +229,7 @@ Esta é a régua mais forte do produto. Quando ela conflitar com qualquer outra 
 - **Sem steppers, badges de estado ou barras de pipeline na tela inicial.** O botão já leva ao passo certo; o professor não precisa entender as etapas.
 
 #### Cartão "Continuar de onde parou"
-Contém **apenas**: turma, nome da prova, data da prova, quantidade de fotos tiradas, quantidade de provas revisadas (“N de M”) e um botão "Continuar revisão". Nada além disso (sem total de alunos, sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
+Contém **apenas**: turma, nome da prova, data da prova, um `ProgressRing` das provas revisadas (“N de M provas revisadas”, M = fotos tiradas) e “N de M fotos tiradas” ao lado, e um botão "Continuar revisão". Nada além disso (sem total de alunos, sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
 
 ---
 
