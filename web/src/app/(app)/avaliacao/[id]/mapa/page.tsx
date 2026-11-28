@@ -51,11 +51,11 @@ export default function Mapa() {
   const pedido = useMemo(
     () =>
       modo === "plano" && exemplo.cascata.passos.length > 0 && !esperandoDiagnostico
-        ? {
-            ...pedidoDoPlano(exemplo.cascata, done, PROVA, STUDENTS.length),
-            diagnostico:
-              agenteDiagnostico.estado === "pronto" ? diagnosticoParaPlano(agenteDiagnostico.resposta.diagnostico) : null,
-          }
+        ? (() => {
+            const base = pedidoDoPlano(exemplo.cascata, done, PROVA, STUDENTS.length);
+            const d = agenteDiagnostico.estado === "pronto" ? diagnosticoParaPlano(agenteDiagnostico.resposta.diagnostico, base) : null;
+            return { ...base, diagnostico: d?.padroes.length ? d : null };
+          })()
         : null,
     [modo, exemplo, done, esperandoDiagnostico, agenteDiagnostico],
   );

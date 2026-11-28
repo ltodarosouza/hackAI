@@ -126,10 +126,17 @@ export function diagnosticoExemplo(pedido: PedidoDiagnostico): DiagnosticoTurma 
   };
 }
 
-/** O que o plano de aulas recebe do diagnóstico: só o essencial, sem nomes. */
-export function diagnosticoParaPlano(d: DiagnosticoTurma): NonNullable<PedidoPlano["diagnostico"]> {
+/**
+ * O que o plano de aulas recebe do diagnóstico: só a origem de cada erro que
+ * o plano retoma. O que erram e os trechos da prova já vão nas retomadas,
+ * e um pedido menor deixa o modelo do plano mais rápido.
+ */
+export function diagnosticoParaPlano(d: DiagnosticoTurma, plano: PedidoPlano): NonNullable<PedidoPlano["diagnostico"]> {
+  const noPlano = new Set(plano.aulas.flatMap((a) => [...a.retomadas.map((r) => r.skill), ...(a.dificuldadeAtual ? [a.aula] : [])]));
   return {
-    resumo: d.resumo,
-    padroes: d.padroes.map((p) => ({ skill: p.skill, oQueErram: p.oQueErram, deOndeVem: p.deOndeVem })),
+    resumo: "",
+    padroes: d.padroes
+      .filter((p) => noPlano.has(p.skill))
+      .map((p) => ({ skill: p.skill, oQueErram: "", deOndeVem: p.deOndeVem })),
   };
 }

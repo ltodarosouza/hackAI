@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MODELO_DIAGNOSTICO } from "../config.ts";
+import { MODELO_DIAGNOSTICO, RACIOCINIO_TEXTO } from "../config.ts";
 import { conversar, ErroRespostaIA, pedirJson } from "../featherless.ts";
 import { DiagnosticoTurma, type PadraoTurma, type PedidoDiagnostico } from "../schemas.ts";
 
@@ -11,7 +11,8 @@ const PROMPT = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.
 type Chamar = (sistema: string, usuario: string) => Promise<string>;
 
 // Sem { json: true }: o Qwen da Featherless recusa response_format com 400. O JSON sai do texto (pedirJson).
-const chamarModelo: Chamar = (sistema, usuario) => conversar(MODELO_DIAGNOSTICO, sistema, usuario, 6000);
+// O limite inclui o raciocínio do modelo (veja RACIOCINIO_TEXTO em config.ts).
+const chamarModelo: Chamar = (sistema, usuario) => conversar(MODELO_DIAGNOSTICO, sistema, usuario, 10000, { raciocinio: RACIOCINIO_TEXTO });
 
 const txt = (v: unknown) => String(v ?? "").trim();
 /** compara trechos ignorando espaços e o tipo de sinal de menos */

@@ -2,7 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { MODELO_PLANO } from "../config.ts";
+import { MODELO_PLANO, RACIOCINIO_TEXTO } from "../config.ts";
 import { conversar, ErroRespostaIA, pedirJson } from "../featherless.ts";
 import { ConteudoAula, type PedidoPlano } from "../schemas.ts";
 
@@ -11,7 +11,8 @@ const PROMPT = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.
 type Chamar = (sistema: string, usuario: string) => Promise<string>;
 
 // Sem { json: true }: o Qwen da Featherless recusa response_format com 400. O JSON sai do texto (pedirJson).
-const chamarModelo: Chamar = (sistema, usuario) => conversar(MODELO_PLANO, sistema, usuario, 12000);
+// O limite inclui o raciocínio do modelo; 16 mil dá folga ao plano de 4 a 8 aulas (~6 mil tokens).
+const chamarModelo: Chamar = (sistema, usuario) => conversar(MODELO_PLANO, sistema, usuario, 16000, { raciocinio: RACIOCINIO_TEXTO });
 
 const textos = (v: unknown) =>
   (Array.isArray(v) ? v : [])
@@ -66,6 +67,18 @@ export function normalizarPlano(bruto: any, pedido: PedidoPlano): Record<string,
   return saida;
 }
 
+/** De onde vem cada erro, segundo o diagnóstico da turma: uma linha por lacuna, só as que o plano retoma. */
+function origens(pedido: PedidoPlano) {
+  const d = pedido.diagnostico;
+  if (!d) return "";
+  const noPlano = new Set(pedido.aulas.flatMap((a) => [...a.retomadas.map((r) => r.skill), a.aula]));
+  const linhas = d.padroes
+    .filter((p) => noPlano.has(p.skill) && (p.deOndeVem || p.oQueErram))
+    .map((p) => `- ${p.skill}: ${[p.oQueErram, p.deOndeVem].filter(Boolean).join(" ")}`);
+  const resumo = d.resumo ? `${d.resumo}\n` : "";
+  return resumo || linhas.length ? "\n\nDiagnóstico da turma (de onde vem cada erro):\n" + resumo + linhas.join("\n") : "";
+}
+
 /** Pede o roteiro das aulas ao modelo; repete uma vez se a resposta vier fora do formato. */
 export async function montarPlano(pedido: PedidoPlano, chamar: Chamar = chamarModelo, tentativas = 2) {
   const usuario =
@@ -73,9 +86,7 @@ export async function montarPlano(pedido: PedidoPlano, chamar: Chamar = chamarMo
     `Cada aula tem ${pedido.minutosPorAula} minutos.\n\n` +
     "Aulas, já na ordem:\n" +
     JSON.stringify(pedido.aulas, null, 2) +
-    (pedido.diagnostico?.padroes.length || pedido.diagnostico?.resumo
-      ? "\n\nDiagnóstico da turma (o que erram e de onde vem cada erro):\n" + JSON.stringify(pedido.diagnostico, null, 2)
-      : "");
+    origens(pedido);
 
   for (let i = 1; i <= tentativas; i++) {
     try {

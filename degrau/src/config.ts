@@ -29,6 +29,13 @@ export const MODELO_RACIOCINIO = process.env.DEGRAU_MODELO_RACIOCINIO ?? "Qwen/Q
 /** Plano de aulas – escreve o roteiro de cada aula da cascata. Mesmo modelo de raciocínio por padrão. */
 export const MODELO_PLANO = process.env.DEGRAU_MODELO_PLANO ?? MODELO_RACIOCINIO;
 
+/**
+ * Esforço de raciocínio dos agentes de texto (plano e diagnóstico). O Qwen não deixa desligar o
+ * raciocínio, e ele conta no limite de tokens: no padrão, chegou a gastar os 12 mil tokens só
+ * pensando e o JSON do plano saiu cortado. Com "low" o plano sai inteiro em ~30 s.
+ */
+export const RACIOCINIO_TEXTO = (["low", "medium", "high"] as const).find((v) => v === process.env.DEGRAU_RACIOCINIO_TEXTO) ?? "low";
+
 /** Diagnóstico da turma – lê os padrões de erro da turma inteira. Mesmo modelo de raciocínio por padrão. */
 export const MODELO_DIAGNOSTICO = process.env.DEGRAU_MODELO_DIAGNOSTICO ?? MODELO_RACIOCINIO;
 
