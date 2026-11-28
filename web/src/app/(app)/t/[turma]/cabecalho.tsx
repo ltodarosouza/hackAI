@@ -53,8 +53,8 @@ export function CabecalhoTurma({ turma, aba }: { turma: Turma; aba: AbaTurma }) 
   const abas: { id: AbaTurma; label: string; href: string }[] = [
     { id: "provas", label: "Provas", href: rotaTurma(turma.id) },
     { id: "alunos", label: "Alunos", href: rotaAlunos(turma.id) },
-    { id: "diagnostico", label: "Diagnóstico", href: rotaDiagnostico(turma.id) },
     { id: "grupos", label: "Grupos", href: rotaGrupos(turma.id) },
+    { id: "diagnostico", label: "Diagnóstico", href: rotaDiagnostico(turma.id) },
     { id: "plano", label: "Plano de aulas", href: rotaPlano(turma.id) },
   ];
 
@@ -82,7 +82,7 @@ export function CabecalhoTurma({ turma, aba }: { turma: Turma; aba: AbaTurma }) 
         </div>
       </div>
 
-      {/* abas: Provas · Alunos · Diagnóstico · Grupos · Plano de aulas */}
+      {/* abas: Provas · Alunos · Grupos · Diagnóstico · Plano de aulas */}
       <nav aria-label="Seções da turma" className="mt-6 flex gap-1 overflow-x-auto whitespace-nowrap border-b border-line [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {abas.map((a) => {
           const atual = a.id === aba;

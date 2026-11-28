@@ -143,6 +143,53 @@ Escreve o roteiro de cada aula do plano de aulas (só para o professor). **A ord
 
 400 se o pedido estiver fora do formato; 500 se o modelo falhar duas vezes (o front cai no roteiro de exemplo). O mesmo pedido devolve o mesmo plano sem chamar o modelo de novo enquanto a instância estiver viva.
 
+O campo opcional `diagnostico` leva ao plano o que o diagnóstico da turma descobriu (abaixo), para cada retomada partir do erro real e explicar de onde ele vem:
+
+```jsonc
+"diagnostico": { "resumo": "...", "padroes": [{ "skill": "int_mult", "oQueErram": "...", "deOndeVem": "..." }] }  // ou null
+```
+
+## `POST /api/diagnostico`
+
+Diagnóstico geral da turma (só para o professor): os principais padrões de erro, o que a turma faz de errado, **de onde vem** cada problema (conteúdo e ano da BNCC) e o que ele trava no conteúdo atual. Olha a turma inteira, não aluno por aluno. O front agrupa a correção por habilidade (`web/src/lib/diagnostico.ts`) e manda só contagens e trechos escritos na prova, sem nomes; o modelo (`MODELO_DIAGNOSTICO`, padrão: o modelo de raciocínio) escreve os textos. Leva ~25–45 s.
+
+```jsonc
+// pedido (PedidoDiagnostico)
+{
+  "turma": "2º B", "prova": "Prova 3 — Equações e funções", "totalAlunos": 16, "corrigidos": 15,
+  "perfis": { "lacuna": 13, "lapso": 1, "domina": 1 },  // travaram numa habilidade / erraram sem padrão / acertaram tudo
+  "questoes": [{ "n": 2, "enunciado": "...", "conteudo": "Propriedade distributiva", "acertos": 7, "erros": 8, "brancos": 0 }],
+  "lacunas": [{                                         // da que mais trava para a que menos trava (1 a 10)
+    "skill": "int_mult", "nome": "Multiplicação de inteiros", "bncc": "EF07MA04", "serie": "7º",
+    "atual": false,          // true = conteúdo da própria prova
+    "alunos": 9,             // raiz do erro é esta
+    "tocaram": 9,            // erraram alguma questão por causa dela
+    "questoes": [2, 3, 4],
+    "caminho": ["Propriedade distributiva", "Multiplicação de inteiros"],
+    "erros": ["−2·(−3) = −6"], "concepcoes": ["Acha que (−)·(−) = (−)"]
+  }]
+}
+
+// resposta (RespostaDiagnostico)
+{
+  "diagnostico": {
+    "manchete": "9 de 15 alunos erram a regra de sinais e isso derruba a distributiva, o Δ e o vértice",
+    "resumo": "2 ou 3 frases sobre o quadro geral",
+    "prioridade": "Por onde começar e por quê",
+    "padroes": [{                                       // 1 a 4, do mais importante para o menos
+      "skill": "int_mult", "nome": "...", "bncc": "...", "serie": "7º", "atual": false,
+      "alunos": 9, "tocaram": 9, "questoes": [2, 3, 4],   // copiados do pedido, nunca do modelo
+      "titulo": "Regra de sinais na multiplicação",
+      "oQueErram": "...", "deOndeVem": "...", "impacto": "...",
+      "evidencias": ["−2·(−3) = −6"]                     // só trechos que vieram no pedido
+    }]
+  },
+  "fonte": "agente", "modelo": "..."
+}
+```
+
+400 se o pedido estiver fora do formato; 500 se o modelo falhar duas vezes (o front mostra o diagnóstico só com as contagens). Mesmo cache por pedido do plano. No Mapa da turma, o plano espera o diagnóstico ficar pronto e o leva junto no pedido.
+
 ## Fluxo no front
 
 1. `POST /api/turmas` quando o professor cria a turma.

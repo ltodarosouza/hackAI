@@ -43,8 +43,8 @@ const nextConfig: NextConfig = {
     ];
   },
   experimental: {
-    // A correção pode levar cerca de 30 segundos.
-    proxyTimeout: 120_000,
+    // A correção leva ~30 s; o plano de aulas pode passar de 2 min. Mesmo limite da Vercel (degrau/vercel.json).
+    proxyTimeout: 300_000,
     // O backend aceita fotos de até 15 MB; 16 MB cobre o envelope multipart.
     middlewareClientMaxBodySize: "16mb",
   },

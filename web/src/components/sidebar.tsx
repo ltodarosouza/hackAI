@@ -361,7 +361,6 @@ function SidebarContent({ pillId, collapsed = false, onToggle }: { pillId: strin
     .map((p) => p[0])
     .join("")
     .toUpperCase();
-  const cor = turma ? corDaTurma(turma.id) : undefined;
 
   // itens da turma escolhida; só ficam marcados quando a URL é de fato desta turma
   type ItemTurma = { href: string; label: string; icon: LucideIcon; ativo: boolean };
@@ -374,13 +373,13 @@ function SidebarContent({ pillId, collapsed = false, onToggle }: { pillId: strin
           ativo: daUrl && (path === rotaTurma(turma.id) || path.startsWith(`/t/${turma.id}/provas/`)),
         },
         { href: rotaAlunos(turma.id), label: "Alunos", icon: GraduationCap, ativo: daUrl && path === rotaAlunos(turma.id) },
+        { href: rotaGrupos(turma.id), label: "Grupos", icon: Users, ativo: daUrl && path === rotaGrupos(turma.id) },
         {
           href: rotaDiagnostico(turma.id),
           label: "Diagnóstico",
           icon: Stethoscope,
           ativo: daUrl && path === rotaDiagnostico(turma.id),
         },
-        { href: rotaGrupos(turma.id), label: "Grupos", icon: Users, ativo: daUrl && path === rotaGrupos(turma.id) },
         { href: rotaPlano(turma.id), label: "Plano de aulas", icon: BookOpenCheck, ativo: daUrl && path === rotaPlano(turma.id) },
       ]
     : [];
@@ -436,16 +435,43 @@ function SidebarContent({ pillId, collapsed = false, onToggle }: { pillId: strin
       <div className={cx("flex flex-col", collapsed ? "items-center gap-2" : "gap-3")}>
         <SeletorTurma turma={turma} turmas={turmas} daUrl={daUrl} collapsed={collapsed} />
 
-        {turma && (
-          <nav
-            aria-label={`Navegação da turma ${turma.nome}`}
-            className={cx(
-              "flex flex-col gap-0.5",
-              // fio colorido ligando os itens à turma escolhida
-              collapsed ? "items-center" : "ml-[18px] border-l-2 pl-3",
-            )}
-            style={!collapsed && cor ? { borderColor: cor } : undefined}
-          >
+        {turma && !collapsed && (
+          // cascata da turma: tronco vertical + cotovelo arredondado até cada item (mesmo formato da antiga cascata de Avaliações)
+          <nav aria-label={`Navegação da turma ${turma.nome}`}>
+            <ul>
+              {itensTurma.map((it, i) => {
+                const ultimo = i === itensTurma.length - 1;
+                return (
+                  <li key={it.label} className="relative">
+                    <span
+                      aria-hidden
+                      className={cx(
+                        "absolute left-[21px] top-0 h-1/2 w-3 rounded-bl-xl border-b border-l transition-colors",
+                        it.ativo ? "border-ink" : "border-line-strong",
+                      )}
+                    />
+                    {!ultimo && <span aria-hidden className="absolute bottom-0 left-[21px] top-1/2 w-px bg-line-strong" />}
+                    <Link
+                      href={it.href}
+                      aria-current={it.ativo ? "page" : undefined}
+                      className={cx(
+                        "relative ml-9 flex min-h-11 items-center rounded-xl px-3 text-sm transition-colors",
+                        it.ativo ? "font-semibold text-ink" : "text-ink-soft hover:bg-paper-deep hover:text-ink",
+                        FOCUS,
+                      )}
+                    >
+                      {it.ativo && marca("left-0")}
+                      {it.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        )}
+
+        {turma && collapsed && (
+          <nav aria-label={`Navegação da turma ${turma.nome}`} className="flex flex-col items-center gap-0.5">
             {itensTurma.map((it) => {
               const Icone = it.icon;
               return (
@@ -456,9 +482,9 @@ function SidebarContent({ pillId, collapsed = false, onToggle }: { pillId: strin
                   title={collapsed ? it.label : undefined}
                   className={linha(it.ativo)}
                 >
-                  {it.ativo && marca(collapsed ? "left-0" : "-left-[14px]")}
+                  {it.ativo && marca("left-0")}
                   <Icone size={18} className="relative shrink-0" aria-hidden />
-                  {collapsed ? <span className="sr-only">{it.label}</span> : <span className="relative">{it.label}</span>}
+                  <span className="sr-only">{it.label}</span>
                 </Link>
               );
             })}

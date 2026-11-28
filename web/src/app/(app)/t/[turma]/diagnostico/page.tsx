@@ -2,16 +2,18 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
+import { DemoProvider } from "@/lib/demo-store";
 import { PROVA } from "@/lib/data";
 import { softSpring } from "@/components/ui";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 import { rotaProvaDemo, temProvaDemo } from "@/lib/rotas";
-import DiagnosticoDaProva from "../provas/[id]/relatorio/page";
+import { TelaMapa } from "@/components/tela-mapa";
 import { CONTAINER, CabecalhoTurma, TurmaNaoEncontrada, useTurmaDaUrl } from "../cabecalho";
 
-/* Diagnóstico da turma: onde a turma travou. Vem da última prova corrigida
-   desta turma. Na demo, a única prova com dados é a da turma, então
-   renderizamos o diagnóstico dela logo abaixo do cabeçalho. */
+/* Diagnóstico da turma: onde a turma travou, no mapa de habilidades (o grafo).
+   Vem da última prova corrigida desta turma. Na demo, a única prova com dados
+   é a da turma, então renderizamos o mapa dela logo abaixo do cabeçalho. O mapa
+   usa o estado da demo, por isso fica dentro do DemoProvider. */
 
 export default function DiagnosticoDaTurma() {
   const { id, turma, pronto } = useTurmaDaUrl();
@@ -50,13 +52,15 @@ export default function DiagnosticoDaTurma() {
           <span>
             Baseado na {PROVA.titulo}, de {PROVA.data}
           </span>
-          <Link href={rotaProvaDemo("relatorio")} className="flex min-h-11 items-center font-semibold text-ink hover:underline">
+          <Link href={rotaProvaDemo("mapa")} className="flex min-h-11 items-center font-semibold text-ink hover:underline">
             Abrir a prova →
           </Link>
         </motion.div>
       </div>
 
-      <DiagnosticoDaProva />
+      <DemoProvider>
+        <TelaMapa modoInicial="diagnostico" />
+      </DemoProvider>
     </>
   );
 }
