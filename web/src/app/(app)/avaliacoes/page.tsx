@@ -1,7 +1,7 @@
 "use client";
 
-import { Suspense, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ANTERIORES, PROGRESSO, PROVA } from "@/lib/data";
@@ -19,11 +19,18 @@ export default function Page() {
 
 /** recomeça o estado quando a sidebar troca de turma na URL */
 function Lista() {
-  const turmaId = useSearchParams().get("turma");
-  return <Avaliacoes key={turmaId ?? "todas"} turmaId={turmaId} />;
+  const params = useSearchParams();
+  const router = useRouter();
+  const turmaId = params.get("turma");
+  const criar = params.get("nova") === "1";
+  // o modal já abriu: tira o "?nova=1" para recarregar a página não abrir de novo
+  useEffect(() => {
+    if (criar) router.replace("/avaliacoes", { scroll: false });
+  }, [criar, router]);
+  return <Avaliacoes key={turmaId ?? "todas"} turmaId={turmaId} criar={criar} />;
 }
 
-function Avaliacoes({ turmaId }: { turmaId: string | null }) {
+function Avaliacoes({ turmaId, criar }: { turmaId: string | null; criar: boolean }) {
   const turmas = useConta().conta?.turmas ?? [];
   const [turma, setTurma] = useState(turmas.find((t) => t.id === turmaId)?.nome ?? "todas");
   const anteriores = ANTERIORES.filter((a) => turma === "todas" || a.turma === turma);
@@ -37,7 +44,10 @@ function Avaliacoes({ turmaId }: { turmaId: string | null }) {
         animate={{ opacity: 1, y: 0, transition: softSpring }}
         className="mb-8 flex flex-wrap items-end justify-between gap-4"
       >
-        <h1 className="font-display text-3xl font-medium tracking-tight">Avaliações</h1>
+        <div className="flex flex-wrap items-center gap-4">
+          <h1 className="font-display text-3xl font-medium tracking-tight">Avaliações</h1>
+          <NovaAvaliacaoButton variant="primary" className="min-h-11 px-5" abrirAoCarregar={criar} />
+        </div>
         <div className="flex gap-1">
           {[{ id: "todas", nome: "Todas" }, ...turmas].map((t) => {
             const val = t.id === "todas" ? "todas" : t.nome;

@@ -18,12 +18,15 @@ export function NovaAvaliacaoButton({
   variant = "soft",
   className,
   label = "Nova avaliação",
+  abrirAoCarregar = false,
 }: {
   variant?: "primary" | "soft" | "ghost";
   className?: string;
   label?: string;
+  /** abre o modal assim que a tela carrega (vindo do "Nova avaliação" do Início) */
+  abrirAoCarregar?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(abrirAoCarregar);
   return (
     <>
       <Button variant={variant} onClick={() => setOpen(true)} className={className}>

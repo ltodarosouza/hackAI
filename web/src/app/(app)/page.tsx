@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Camera } from "lucide-react";
+import { Plus } from "lucide-react";
 import { ANTERIORES, PENDENTES, PROVA, STUDENTS } from "@/lib/data";
 import { ExamThumb } from "@/components/exam-paper";
 import { Counter, SegmentedBar, cx, softSpring } from "@/components/ui";
@@ -209,7 +209,7 @@ export default function Inicio() {
           variants={fadeUp}
           className="mt-12"
         >
-          <Link href={`${base}/captura`} className="group block">
+          <Link href="/avaliacoes?nova=1" className="group block">
             <motion.div
               initial="rest"
               animate="rest"
@@ -222,11 +222,11 @@ export default function Inicio() {
                   Nova correção
                 </p>
                 <p className="mt-1 max-w-[340px] text-sm text-ink-soft">
-                  Escolha a turma e fotografe as provas pelo celular. A gente lê
-                  o raciocínio de cada aluno.
+                  Crie a avaliação da turma e fotografe as provas pelo celular. A
+                  gente lê o raciocínio de cada aluno.
                 </p>
                 <span className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white shadow-lift transition-colors group-hover:bg-[#2a2a2a]">
-                  <Camera size={17} /> Começar
+                  <Plus size={17} /> Nova avaliação
                 </span>
               </div>
             </motion.div>
