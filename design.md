@@ -149,7 +149,7 @@ Fonte: [`ui.tsx`](web/src/components/ui.tsx), [`sidebar.tsx`](web/src/components
 | `StatusRing` | Anel de progresso por estado; pulso apenas em estados "ocupados". |
 | `SkillChip` | `pen` para habilidade-raiz, `ink` para neutra. Ponto + nome + série. |
 | `Bncc` | Código da habilidade em mono sobre `paper-deep`. |
-| `SegmentedRing` | Anel segmentado (estilo "janela de contexto"), **sem número dentro**: segmentos em ordem (`sage` corrigidas/revisadas, `amber` fotos batidas ainda sem correção) e trilho cinza `line-strong` para o que falta. Sempre acompanhado de legenda com cor + nome + número (cor nunca é o único sinal); `role=img` com `aria-label`. |
+| `SegmentedBar` | Barra horizontal segmentada (estilo "janela de contexto"), **sem texto dentro**: segmentos em ordem (`sage` corrigidas/revisadas, `amber` fotos batidas ainda sem correção) e trilho cinza `line-strong` para o que falta. Sempre acompanhada de legenda com cor + nome + número (cor nunca é o único sinal); `role=img` com `aria-label`. |
 | `Counter` | Número animado com `tabular-nums`. |
 | `SectionTitle` | Eyebrow + título display + ações à direita. |
 | `Logo` | Quadrado `ink` com nó e raízes; ponto vermelho = a raiz do erro. |
@@ -229,7 +229,7 @@ Esta é a régua mais forte do produto. Quando ela conflitar com qualquer outra 
 - **Sem steppers, badges de estado ou barras de pipeline na tela inicial.** O botão já leva ao passo certo; o professor não precisa entender as etapas.
 
 #### Cartão "Continuar de onde parou"
-Contém **apenas**: turma, nome da prova, data da prova, a legenda (Total de alunos, Fotos batidas, Corrigidas — cor + nome + número), o `SegmentedRing` (verde = corrigidas e revisadas, amarelo = fotos batidas sem correção, cinza = alunos sem foto; **sem número dentro**) e o botão "Continuar revisão". Layout: turma, prova e botão à esquerda; legenda e anel (~104px) à direita; padding 24px. Nada além disso (sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
+Contém **apenas**: turma, nome da prova, data da prova, o botão "Continuar revisão", a `SegmentedBar` (verde = corrigidas e revisadas, amarelo = fotos batidas sem correção, cinza = alunos sem foto) e a legenda abaixo dela (Total de alunos, Fotos batidas, Corrigidas — cor + nome + número). Layout: turma/prova à esquerda e botão à direita na primeira linha; barra em toda a largura do cartão e legenda em linha embaixo; padding 24px. Nada além disso (sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
 
 ---
 

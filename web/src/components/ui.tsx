@@ -129,47 +129,30 @@ export function StatusRing({ status, size = 40, children }: { status: ExamStatus
   );
 }
 
-/** anel segmentado (estilo "janela de contexto"). Os segmentos preenchem em ordem; o que sobra fica no trilho cinza. */
-export function SegmentedRing({
+/** barra segmentada horizontal (estilo "janela de contexto"). Os segmentos preenchem em ordem; o que sobra fica no trilho cinza. */
+export function SegmentedBar({
   total,
   segments,
-  size = 104,
   label,
 }: {
   total: number;
   /** em ordem de preenchimento; cada value é a quantidade daquele segmento */
   segments: { value: number; color: string }[];
-  size?: number;
   label: string;
 }) {
-  const stroke = Math.max(6, Math.round(size / 11));
-  const r = (size - stroke) / 2;
-  const c = 2 * Math.PI * r;
-  let start = 0;
   return (
-    <svg role="img" aria-label={label} width={size} height={size} className="shrink-0 -rotate-90">
-      <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#ddd5c4" strokeWidth={stroke} />
-      {segments.map((sg, i) => {
-        const len = total > 0 ? (Math.min(sg.value, total) / total) * c : 0;
-        const offset = -start;
-        start += len;
-        return (
-          <motion.circle
-            key={i}
-            cx={size / 2}
-            cy={size / 2}
-            r={r}
-            fill="none"
-            stroke={sg.color}
-            strokeWidth={stroke}
-            strokeDashoffset={offset}
-            initial={{ strokeDasharray: `0 ${c}` }}
-            animate={{ strokeDasharray: `${len} ${c}` }}
-            transition={{ ...softSpring, delay: 0.3 + i * 0.1 }}
-          />
-        );
-      })}
-    </svg>
+    <div role="img" aria-label={label} className="flex h-3.5 w-full gap-0.5 overflow-hidden rounded-full bg-line-strong">
+      {segments.map((sg, i) => (
+        <motion.div
+          key={i}
+          className="h-full origin-left"
+          style={{ background: sg.color }}
+          initial={{ width: 0 }}
+          animate={{ width: `${total > 0 ? (Math.min(sg.value, total) / total) * 100 : 0}%` }}
+          transition={{ ...softSpring, delay: 0.3 + i * 0.1 }}
+        />
+      ))}
+    </div>
   );
 }
 
