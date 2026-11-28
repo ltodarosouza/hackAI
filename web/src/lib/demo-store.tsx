@@ -316,8 +316,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       if (provasVistas.current.has(c.id) || emEnvio.current.size > 0) return;
       const slot = c.id;
       ultimoEnvio.current[slot] = slot;
-      // o celular manda o nome do aluno escolhido no QR; sem ele, vale o nome lido no cabeçalho
-      registrar(slot, c, slot, alunoPeloNome(c.aluno) ?? undefined);
+      // o celular manda o nome do aluno escolhido no QR; vale só se esse aluno ainda está livre e não é
+      // simulado. Senão (provas antigas da avaliação, nome repetido) a regra geral escolhe o próximo sem prova.
+      const pedido = alunoPeloNome(c.aluno);
+      const livre = pedido && !DEMO_IDS.has(pedido) && !enviosRef.current.some((e) => e.aluno.id === pedido);
+      registrar(slot, c, slot, livre ? pedido : undefined);
     };
     const consultar = async () => {
       try {
