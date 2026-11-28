@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import { ANTERIORES, PROGRESSO, PROVA } from "@/lib/data";
 import { useConta } from "@/lib/conta";
 import { cx, softSpring } from "@/components/ui";
+import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 
 export default function Page() {
   return (
@@ -59,7 +60,7 @@ function Avaliacoes({ turmaId }: { turmaId: string | null }) {
       <motion.div
         initial={{ opacity: 0, y: 14 }}
         animate={{ opacity: 1, y: 0, transition: { ...softSpring, delay: 0.07 } }}
-        className="card divide-y divide-line overflow-hidden"
+        className={cx("card divide-y divide-line overflow-hidden", !mostrarAtual && anteriores.length === 0 && "hidden")}
       >
         {mostrarAtual && (
           <Link href={`${base}/correcao`} className="flex items-center gap-4 px-5 py-3.5 hover:bg-paper-deep/50">
@@ -89,10 +90,42 @@ function Avaliacoes({ turmaId }: { turmaId: string | null }) {
             </span>
           </div>
         ))}
-        {!mostrarAtual && anteriores.length === 0 && (
-          <p className="p-5 text-sm text-ink-faint">Nenhuma avaliação para esta turma.</p>
-        )}
       </motion.div>
+      {!mostrarAtual && anteriores.length === 0 && <TurmaSemAvaliacao turma={turma} />}
     </div>
+  );
+}
+
+/** turma sem nenhuma prova ainda: uma folha em branco na mesa e o primeiro passo */
+function TurmaSemAvaliacao({ turma }: { turma: string }) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0, transition: { ...softSpring, delay: 0.07 } }}
+      className="flex flex-col items-center px-6 py-14 text-center"
+    >
+      {/* folha pautada em branco que cai na mesa, com outra por baixo */}
+      <div className="relative h-[120px] w-[92px]">
+        <motion.span
+          initial={{ opacity: 0, rotate: -10 }}
+          animate={{ opacity: 1, rotate: -6 }}
+          transition={{ ...softSpring, delay: 0.25 }}
+          className="ruled absolute inset-0 rounded-[4px]"
+          style={{ boxShadow: "0 1px 2px rgb(10 10 10 / .12)" }}
+        />
+        <motion.span
+          initial={{ opacity: 0, y: -30, rotate: 12 }}
+          animate={{ opacity: 1, y: 0, rotate: 2 }}
+          transition={{ type: "spring", stiffness: 240, damping: 17, delay: 0.15 }}
+          className="ruled absolute inset-0 grid place-items-center rounded-[4px] font-hand text-[22px] leading-none text-pencil"
+          style={{ boxShadow: "0 1px 2px rgb(10 10 10 / .12), 0 6px 12px -8px rgb(10 10 10 / .35)" }}
+        >
+          {turma}
+        </motion.span>
+      </div>
+      <h2 className="mt-6 font-display text-xl font-medium tracking-tight">Nenhuma prova da turma {turma} ainda</h2>
+      <p className="mt-1 max-w-[340px] text-sm text-ink-soft">Crie a primeira avaliação e fotografe as provas dos alunos.</p>
+      <NovaAvaliacaoButton variant="primary" className="mt-5" />
+    </motion.div>
   );
 }

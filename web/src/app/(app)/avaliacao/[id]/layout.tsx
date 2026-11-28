@@ -6,7 +6,6 @@ import { motion } from "motion/react";
 import { ChevronLeft } from "lucide-react";
 import { DemoProvider, useDemo } from "@/lib/demo-store";
 import { PROVA, TURMA_ROSTER } from "@/lib/data";
-import { ProcessingRail } from "@/components/processing-rail";
 import { spring } from "@/components/ui";
 
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
@@ -19,9 +18,10 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
 
 function Workspace({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { envios, status } = useDemo();
-  const recebidas = envios.length;
-  const corrigidas = envios.filter((e) => status[e.id] === "pronta").length;
+  const { envios, status, demos } = useDemo();
+  const simulados = demos.filter((d) => !envios.some((e) => e.aluno.id === d.id));
+  const recebidas = envios.length + simulados.length;
+  const corrigidas = envios.filter((e) => status[e.id] === "pronta").length + simulados.filter((d) => status[d.id] === "pronta").length;
   const total = Math.max(TURMA_ROSTER.length, recebidas);
 
   return (
@@ -53,15 +53,15 @@ function Workspace({ children }: { children: React.ReactNode }) {
 
       <motion.div
         key={path}
-        initial={{ opacity: 0, y: 10 }}
+        // troca de aba: fade curto com deslocamento mínimo (sem quique)
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ type: "spring", stiffness: 220, damping: 28 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
         className="flex-1"
       >
         {children}
       </motion.div>
 
-      <ProcessingRail />
     </div>
   );
 }

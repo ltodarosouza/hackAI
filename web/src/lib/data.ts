@@ -348,7 +348,7 @@ export const GROUPS: Group[] = [
       passos: [
         "Uma bola é lançada: h(t) = −5t² + 20t. Qual a altura máxima?",
         "Em que instante ela toca o chão?",
-        "Monitore um colega do grupo de regra de sinais na Q3.",
+        "Crie uma trajetória parecida e calcule a altura máxima dela.",
       ],
     },
     checagem: ["Vértice de f(x) = −x² + 6x", "Raízes de 2x² − 8 = 0"],
@@ -406,6 +406,15 @@ export const ANTERIORES: Avaliacao[] = [
 /* --------------------------- Helpers --------------------------- */
 
 export const serieLabel = (sr: Serie) => (sr === "EM" ? "Ensino Médio" : `${sr} ano`);
+
+/** a turma está no 2º ano do EM: há quantos anos cada série foi estudada */
+const ANO_ATUAL_EM = 2;
+const ANOS_ANTES_DO_EM: Record<Serie, number> = { EM: 0, "9º": 1, "8º": 2, "7º": 3, "6º": 4 };
+export const anosAtras = (sr: Serie) => (sr === "EM" ? 0 : ANOS_ANTES_DO_EM[sr] + ANO_ATUAL_EM - 1);
+export const haQuanto = (sr: Serie) => {
+  const n = anosAtras(sr);
+  return n === 0 ? "conteúdo atual" : `há ${n} ${n === 1 ? "ano" : "anos"}`;
+};
 export const isAntigo = (skillId: string) => SKILL[skillId].serie !== "EM";
 
 export function heatOf(students: Student[]) {

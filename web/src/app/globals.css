@@ -36,6 +36,17 @@
   --color-heat-3: #ec8466;
   --color-heat-4: #d9412f;
 
+  /* mesa do professor (design.md §11): post-its = fitas; tinta = dados sobre card branco */
+  --color-postit-rosa: #f5b49c;
+  --color-postit-amarelo: #f3d46e;
+  --color-postit-azul: #a9c1f4;
+  --color-postit-verde: #a5d9ba;
+  --color-tinta-rosa: #f0967a;
+  --color-tinta-amarelo: #ebbf3c;
+  --color-tinta-azul: #86a6ef;
+  --color-pencil: #2f3554; /* escrita a lápis (font-hand) */
+  --color-pencil-line: #d0d0d0; /* risco de lápis depois das datas */
+
   --font-sans: var(--font-inter);
   --font-display: var(--font-fraunces);
   --font-mono: var(--font-jetbrains);
@@ -96,6 +107,31 @@ body::before {
 .dotgrid {
   background-image: radial-gradient(rgb(10 10 10 / 0.09) 1px, transparent 1px);
   background-size: 22px 22px;
+}
+
+/* "pensando": brilho que corre pelo texto enquanto o agente trabalha (para com reduced-motion) */
+.shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--color-ink) 0%,
+    var(--color-ink) 38%,
+    var(--color-ink-faint) 50%,
+    var(--color-ink) 62%,
+    var(--color-ink) 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shimmer 1.8s linear infinite;
+}
+@keyframes shimmer {
+  from {
+    background-position: 110% 0;
+  }
+  to {
+    background-position: -110% 0;
+  }
 }
 
 .scroll-thin {
