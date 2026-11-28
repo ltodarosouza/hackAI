@@ -307,9 +307,10 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   }, [enviarFotos]);
 
   // Provas enviadas por outro aparelho (celular pelo QR) não passam por aqui: o backend é a fonte,
-  // então a avaliação é consultada a cada 3 s. Também recupera as fotos ao recarregar a página.
+  // então a avaliação é consultada a cada 3 s.
   useEffect(() => {
     let parar = false;
+    const abertaEm = Date.now();
     let espera: ReturnType<typeof setTimeout> | undefined;
     const importar = (c: CorrecaoProva) => {
       // com envio em andamento, a prova pode ser a que estamos mandando: fica para a próxima consulta
@@ -329,7 +330,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const res = await fetch(`/api/avaliacoes/${encodeURIComponent(vinculo.avaliacaoId)}`, { cache: "no-store" });
         if (!res.ok) return;
         const av = (await res.json()) as { provas?: { id: string; criadaEm: string | null }[] };
-        const novas = (av.provas ?? []).filter((p) => !provasVistas.current.has(p.id));
+        // Só provas desta sessão: a avaliação da demo é compartilhada e acumula fotos de testes antigos,
+        // que ocupariam os alunos livres antes da foto nova (margem de 2 min para relógio do servidor).
+        const novas = (av.provas ?? []).filter((p) => !provasVistas.current.has(p.id) && !!p.criadaEm && Date.parse(p.criadaEm) >= abertaEm - 120_000);
         novas.sort((a, b) => (a.criadaEm ?? "").localeCompare(b.criadaEm ?? ""));
         for (const p of novas) {
           const r = await fetch(`/api/provas/${encodeURIComponent(p.id)}`, { cache: "no-store" });
