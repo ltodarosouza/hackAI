@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import { ArrowRight, Camera, CircleSlash } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
-import { PROVA, STUDENT, TURMA_ROSTER } from "@/lib/data";
+import { PROVA, TURMA_ROSTER } from "@/lib/data";
 import { useCaptureUrl } from "@/lib/use-mobile";
 import { ExamThumb } from "@/components/exam-paper";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
@@ -17,14 +17,14 @@ export default function Captura() {
   const { status, chegou, envios, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
   const searchParams = useSearchParams();
   const alunoAtalho = searchParams.get("aluno");
-  const alunoSelecionadoId = alunoAtalho && STUDENT[alunoAtalho] ? alunoAtalho : null;
+  const alunoSelecionadoId = alunoAtalho && TURMA_ROSTER.some((aluno) => aluno.id === alunoAtalho) ? alunoAtalho : null;
   const url = useCaptureUrl(PROVA.id);
   const inputFotoRef = useRef<HTMLInputElement>(null);
   const inputCameraRef = useRef<HTMLInputElement>(null);
 
   const selecionarFoto = (e: React.ChangeEvent<HTMLInputElement>, destinoId?: string | null) => {
     const arquivos = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
-    if (arquivos.length === 1 && destinoId && STUDENT[destinoId]) void enviarFoto(arquivos[0], destinoId);
+    if (arquivos.length === 1 && destinoId && TURMA_ROSTER.some((aluno) => aluno.id === destinoId)) void enviarFoto(arquivos[0], destinoId);
     else if (arquivos.length) void enviarFotos(arquivos);
     e.target.value = "";
   };
@@ -42,7 +42,7 @@ export default function Captura() {
     : url;
   const erroDoSelecionado = erroEnvio && (!alunoSelecionadoId || !idParaReenviar || idParaReenviar === alunoSelecionadoId) ? erroEnvio : null;
   const idParaMostrarErro = alunoSelecionadoId ?? idParaReenviar ?? undefined;
-  const nomeDoErro = idParaMostrarErro ? STUDENT[idParaMostrarErro]?.nome : undefined;
+  const nomeDoErro = idParaMostrarErro ? TURMA_ROSTER.find((aluno) => aluno.id === idParaMostrarErro)?.nome : undefined;
   const enviadosPorAluno = new Map(envios.map((envio) => [envio.aluno.id, envio]));
   const rosterSemEnvio = TURMA_ROSTER.filter((a) => !enviadosPorAluno.has(a.id));
   const cards = [
@@ -53,7 +53,8 @@ export default function Captura() {
   return (
     <div className="mx-auto grid max-w-[1320px] grid-cols-1 gap-8 px-4 py-6 pb-28 md:px-10 md:py-8 lg:grid-cols-[360px_1fr]">
       {/* passo a passo */}
-      <div className="card h-fit p-6 md:p-7 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-y-auto">
+      <div className="card flex h-fit flex-col p-6 md:p-7 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-hidden">
+        <div className="min-h-0 lg:overflow-y-auto lg:pr-1">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Como funciona</p>
         <h2 className="mt-1 font-display text-[24px] font-medium leading-tight tracking-tight">Da foto à correção em 4 passos</h2>
 
@@ -114,12 +115,14 @@ export default function Captura() {
 
           <Passo n={3} titulo="Confirme o aluno" texto="Lemos o nome no cabeçalho. Aluno novo entra na turma na hora; você só confirma se houver dúvida." />
 
-          <Passo n={4} titulo="Inicie a correção" texto="Na próxima tela, você escolhe quando começar a correção." last>
-            <Link href={correcaoHref} className="mt-2 inline-flex min-h-11 items-center justify-center rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white shadow-lift hover:bg-ink-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
-              Ir para correção
-            </Link>
-          </Passo>
         </ol>
+        </div>
+        <div className="mt-4 shrink-0 border-t border-line pt-4">
+          <p className="mb-2 text-sm leading-relaxed text-ink-soft">Na próxima tela, você escolhe quando começar a correção.</p>
+          <Link href={correcaoHref} className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white shadow-lift hover:bg-ink-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+            Ir para correção
+          </Link>
+        </div>
       </div>
 
       {/* grade de provas */}
@@ -144,7 +147,6 @@ export default function Captura() {
             const semProva = !enviado;
             const naoRealizada = semProva && turmaIniciada;
             const isLive = chegou === envioId || chegou === a.id;
-            const alunoNoRoster = TURMA_ROSTER.some((aluno) => aluno.id === a.id);
             return (
               <motion.div
                 key={envioId ?? a.id}
@@ -153,7 +155,7 @@ export default function Captura() {
                 transition={{ ...softSpring, delay: 0.05 + i * 0.03 }}
                 className={cx("card relative p-3", naoRealizada && "opacity-70")}
               >
-                <Link href={enviado && !alunoNoRoster ? correcaoHref : `/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(a.id)}`} className="relative block">
+                <Link href={enviado ? `/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(enviado.id)}` : `/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(a.id)}`} className="relative block">
                   <AnimatePresence mode="popLayout">
                     {semProva ? (
                       <motion.div
