@@ -189,7 +189,7 @@ function Correcao() {
   );
 }
 
-/** o que o agente faz com a prova, em português do dia a dia (cerca de 1 minuto no total) */
+/** o que o agente faz com a prova, em português do dia a dia (pode levar até 5 minutos no total) */
 const PASSOS_AGENTE = [
   "Endireitando a foto da folha",
   "Lendo o nome no cabeçalho",
@@ -200,7 +200,7 @@ const PASSOS_AGENTE = [
   "Ligando o erro à habilidade da BNCC",
   "Escrevendo o diagnóstico",
 ];
-const MS_POR_PASSO = 6500;
+const MS_POR_PASSO = 30000;
 
 /** O agente trabalhando: o passo de agora brilha, os anteriores ganham um ✓. */
 function AgenteTrabalhando({ inicioEm }: { inicioEm?: number }) {
@@ -213,7 +213,12 @@ function AgenteTrabalhando({ inicioEm }: { inicioEm?: number }) {
   // o último passo fica brilhando até a correção voltar
   const atual = Math.min(Math.floor(Math.max(agora - inicio, 0) / MS_POR_PASSO), PASSOS_AGENTE.length - 1);
   const visiveis = PASSOS_AGENTE.slice(Math.max(0, atual - 3), atual + 1);
+  const seg = Math.floor(Math.max(agora - inicio, 0) / 1000);
   return (
+    <div>
+    <p className="mb-3 text-xs text-ink-faint">
+      Pode levar até 5 minutos · <span className="tabular-nums">{Math.floor(seg / 60)}:{String(seg % 60).padStart(2, "0")}</span>
+    </p>
     <ul className="flex flex-col gap-1.5" aria-live="polite">
       <AnimatePresence initial={false}>
         {visiveis.map((texto) => {
@@ -239,6 +244,7 @@ function AgenteTrabalhando({ inicioEm }: { inicioEm?: number }) {
         })}
       </AnimatePresence>
     </ul>
+    </div>
   );
 }
 
