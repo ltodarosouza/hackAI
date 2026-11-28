@@ -292,7 +292,7 @@ function Captura() {
                     <p className="mt-1 flex items-center gap-2 text-sm text-ink-soft">
                       <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", falhou ? "bg-pen" : !conferindo.aluno ? "bg-brand" : conferindo.pendente ? "bg-amber" : "bg-sage")} />
                       <span className={!conferindo.aluno && !falhou ? "shimmer" : undefined}>
-                        {falhou ? "O envio falhou" : !conferindo.aluno ? "A IA está corrigindo. Pode seguir." : conferindo.pendente ? "Foto salva; a correção fica na fila" : "Prova corrigida"}
+                        {falhou ? "O envio falhou" : !conferindo.aluno ? "A IA está corrigindo. Pode seguir." : conferindo.pendente ? "Foto salva, mas não consegui corrigir. Veja em Correção" : "Prova corrigida"}
                       </span>
                     </p>
                     {/* a pergunta que leva ao próximo passo */}
