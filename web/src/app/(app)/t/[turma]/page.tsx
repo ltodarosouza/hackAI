@@ -75,6 +75,8 @@ const situacaoDe = (s: ExamStatus | undefined): Situacao =>
 
 /** a prova em andamento: cada aluno da turma e a situação da prova dele */
 function ProvaAtual() {
+  // TODO: remover o cast quando DemoProvider expuser sincronizado tipado.
+  const { sincronizado = true } = useDemo() as ReturnType<typeof useDemo> & { sincronizado?: boolean };
   const { envios, status } = useDemo();
   const alunos = TURMA_ROSTER.map((a) => {
     const envio = [...envios].reverse().find((e) => e.aluno.id === a.id);
@@ -141,7 +143,7 @@ function ProvaAtual() {
                 >
                   <Avatar st={a} size={30} />
                   <span className="min-w-0 flex-1 truncate text-sm font-medium">{a.nome}</span>
-                  <Etiqueta situacao={a.situacao} />
+                  <Etiqueta situacao={a.situacao} carregando={!sincronizado} />
                   <ChevronRight size={15} className="shrink-0 text-ink-faint opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
                 </Link>
               </li>
@@ -158,7 +160,13 @@ function ProvaAtual() {
 }
 
 
-function Etiqueta({ situacao }: { situacao: Situacao }) {
+function Etiqueta({ situacao, carregando = false }: { situacao: Situacao; carregando?: boolean }) {
+  if (carregando)
+    return (
+      <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-paper-deep px-2 py-0.5 text-xs font-medium text-ink-faint" role="status">
+        <Loader2 size={12} className="animate-spin" /> Carregando provas enviadas…
+      </span>
+    );
   if (situacao === "corrigida")
     return (
       <span className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-sage-soft px-2 py-0.5 text-xs font-medium text-sage">
