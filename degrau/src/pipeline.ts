@@ -78,3 +78,23 @@ export async function corrigirProva(foto: string | Buffer, id: string, aluno?: s
     return correcao;
   });
 }
+
+/**
+ * Quando a correção falha (ex.: sem FEATHERLESS_API_KEY), a foto ainda entra na plataforma:
+ * salva a imagem preparada e uma prova vazia marcada como pendente, para corrigir depois.
+ */
+export async function provaPendente(foto: string | Buffer, id: string, aluno: string | undefined, motivo: string) {
+  const { imagem } = await preparar(foto, PASTA_RESULTADOS, id);
+  return CorrecaoProva.parse({
+    id,
+    aluno: aluno ?? id,
+    imagem,
+    leitura: { aluno: null, questoes: [], modelo: "" },
+    conferencias: [],
+    diagnosticos: [],
+    degrau: null,
+    resumo: "Foto recebida. A correção ainda não rodou.",
+    roteiro: [],
+    pendente: motivo,
+  });
+}

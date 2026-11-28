@@ -1,43 +1,60 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
-import { ArrowRight, Camera, CircleSlash, Sparkles } from "lucide-react";
+import { ArrowRight, Camera, CircleSlash } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
-import { PROVA, STUDENT, TURMA_ROSTER } from "@/lib/data";
+import { PROVA, TURMA_ROSTER } from "@/lib/data";
 import { useCaptureUrl } from "@/lib/use-mobile";
 import { ExamThumb } from "@/components/exam-paper";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
-import { Avatar, Button, StatusRing, cx, softSpring, spring, statusMeta } from "@/components/ui";
+import { Avatar, StatusRing, cx, softSpring, spring, statusMeta } from "@/components/ui";
 
 export default function Captura() {
-  const { status, chegou, corrigirTurma, turmaIniciada, enviarFotos, naFila, erroEnvio, podeReenviar, tentarDeNovo } = useDemo();
-  const router = useRouter();
-  const url = useCaptureUrl(PROVA.id);
+  const { status, chegou, envios, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
+  const searchParams = useSearchParams();
+  const alunoAtalho = searchParams.get("aluno");
+  const alunoSelecionadoId = alunoAtalho && TURMA_ROSTER.some((aluno) => aluno.id === alunoAtalho) ? alunoAtalho : null;
+  const url = useCaptureUrl(PROVA.id, alunoSelecionadoId ?? undefined);
   const inputFotoRef = useRef<HTMLInputElement>(null);
+  const inputCameraRef = useRef<HTMLInputElement>(null);
 
-  const selecionarFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const selecionarFoto = (e: React.ChangeEvent<HTMLInputElement>, destinoId?: string | null) => {
     const arquivos = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
-    if (arquivos.length) void enviarFotos(arquivos);
+    if (arquivos.length === 1 && destinoId && TURMA_ROSTER.some((aluno) => aluno.id === destinoId)) void enviarFoto(arquivos[0], destinoId);
+    else if (arquivos.length) void enviarFotos(arquivos);
     e.target.value = "";
   };
 
-  const recebidas = TURMA_ROSTER.filter((a) => status[a.id] && status[a.id] !== "aguardando").length;
-  const live = chegou ? STUDENT[chegou] : null;
-  const liveReady = live && status[live.id] === "pronta";
-
-  const corrigir = () => {
-    corrigirTurma();
-    router.push(`/avaliacao/${PROVA.id}/correcao`);
-  };
+  const recebidas = envios.length;
+  const liveEnvio = envios.find((envio) => envio.id === chegou || envio.aluno.id === chegou);
+  const correcaoHref = `/avaliacao/${PROVA.id}/correcao${alunoAtalho ? `?aluno=${encodeURIComponent(alunoAtalho)}` : ""}`;
+  const capturaUrl = url && alunoSelecionadoId
+    ? (() => {
+        const destino = new URL(url);
+        destino.pathname = `/avaliacao/${PROVA.id}/captura`;
+        destino.searchParams.set("aluno", alunoSelecionadoId);
+        return destino.toString();
+      })()
+    : url;
+  const erroDoSelecionado = erroEnvio && (!alunoSelecionadoId || !idParaReenviar || idParaReenviar === alunoSelecionadoId) ? erroEnvio : null;
+  const idParaMostrarErro = alunoSelecionadoId ?? idParaReenviar ?? undefined;
+  const nomeDoErro = idParaMostrarErro ? TURMA_ROSTER.find((aluno) => aluno.id === idParaMostrarErro)?.nome : undefined;
+  const enviadosPorAluno = new Map(envios.map((envio) => [envio.aluno.id, envio]));
+  const rosterSemEnvio = TURMA_ROSTER.filter((a) => !enviadosPorAluno.has(a.id));
+  const cards = [
+    ...envios.map((envio) => ({ kind: "envio" as const, envio })),
+    ...rosterSemEnvio.map((aluno) => ({ kind: "roster" as const, aluno })),
+  ];
 
   return (
     <div className="mx-auto grid max-w-[1320px] grid-cols-1 gap-8 px-4 py-6 pb-28 md:px-10 md:py-8 lg:grid-cols-[360px_1fr]">
       {/* passo a passo */}
-      <div className="card h-fit p-6 md:p-7 lg:sticky lg:top-[150px]">
+      <div className="card flex h-fit flex-col p-6 md:p-7 lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)] lg:overflow-hidden">
+        <div className="min-h-0 lg:overflow-y-auto lg:pr-1">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Como funciona</p>
         <h2 className="mt-1 font-display text-[24px] font-medium leading-tight tracking-tight">Da foto à correção em 4 passos</h2>
 
@@ -46,14 +63,24 @@ export default function Captura() {
             <NovaAvaliacaoButton variant="soft" className="mt-2" />
           </Passo>
 
-          <Passo n={2} titulo="Fotografe as provas" texto="Uma foto por prova. Ela é endireitada e lida na hora.">
+          <Passo n={2} titulo="Fotografe as provas" texto="Envie uma foto por prova. O envio prepara a prova; a correção fica disponível para iniciar na próxima tela.">
             {/* celular: abre a câmera direto */}
-            <Link
-              href={`/capturar/${PROVA.id}`}
-              className="mt-2 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lift md:hidden"
-            >
-              <Camera size={16} /> Abrir câmera
-            </Link>
+            {alunoSelecionadoId ? (
+              <button
+                type="button"
+                onClick={() => inputCameraRef.current?.click()}
+                className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lift md:hidden"
+              >
+                <Camera size={16} /> Abrir câmera
+              </button>
+            ) : (
+              <Link
+                href={`/capturar/${PROVA.id}`}
+                className="mt-2 inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lift md:hidden"
+              >
+                <Camera size={16} /> Abrir câmera
+              </Link>
+            )}
             <button
               onClick={() => inputFotoRef.current?.click()}
               className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-ink-faint hover:text-ink-soft md:hidden"
@@ -63,7 +90,7 @@ export default function Captura() {
             {/* computador: QR para continuar no celular */}
             <div className="mt-3 hidden items-center gap-4 rounded-2xl bg-paper-deep p-3 md:flex">
               <div className="shrink-0 rounded-2xl bg-white p-2 shadow-card">
-                {url ? <QRCodeSVG value={url} size={92} fgColor="#1b2340" level="M" /> : <div className="h-[92px] w-[92px]" />}
+                {capturaUrl ? <QRCodeSVG value={capturaUrl} size={92} fgColor="#1b2340" level="M" /> : <div className="h-[92px] w-[92px]" />}
               </div>
               <p className="text-xs leading-relaxed text-ink-soft">
                 Aponte a câmera do celular para o código. As fotos aparecem aqui ao lado.
@@ -75,20 +102,27 @@ export default function Captura() {
             >
               enviar fotos das provas
             </button>
-            <input type="file" accept="image/*" multiple className="hidden" ref={inputFotoRef} onChange={selecionarFoto} />
+            <input type="file" accept="image/*" capture="environment" className="hidden" ref={inputCameraRef} onChange={(e) => selecionarFoto(e, alunoSelecionadoId)} />
+            <input type="file" accept="image/*" multiple={!alunoSelecionadoId} className="hidden" ref={inputFotoRef} onChange={(e) => selecionarFoto(e, alunoSelecionadoId)} />
             {naFila > 0 && <p className="mt-2 text-xs text-ink-faint">+{naFila} {naFila === 1 ? "foto" : "fotos"} na fila</p>}
-            {erroEnvio && <p className="mt-2 text-xs text-pen">{erroEnvio}</p>}
-            {podeReenviar && <button onClick={tentarDeNovo} className="mt-1 text-xs font-semibold text-ink underline">Tentar de novo</button>}
+            {erroDoSelecionado && <p className="mt-2 text-xs text-pen">{nomeDoErro ? `Envio de ${nomeDoErro}: ` : "Envio: "}{erroDoSelecionado}</p>}
+            {podeReenviar && (!alunoSelecionadoId || !idParaReenviar || idParaReenviar === alunoSelecionadoId) && (
+              <button onClick={() => tentarDeNovo(idParaReenviar ?? alunoSelecionadoId ?? undefined)} className="mt-1 min-h-11 text-xs font-semibold text-ink underline">
+                Tentar de novo{nomeDoErro ? ` · ${nomeDoErro}` : ""}
+              </button>
+            )}
           </Passo>
 
           <Passo n={3} titulo="Confirme o aluno" texto="Lemos o nome no cabeçalho. Aluno novo entra na turma na hora; você só confirma se houver dúvida." />
 
-          <Passo n={4} titulo="Corrija a turma" texto="Quem já fez outras provas e não entregou esta fica como “prova não realizada”." last>
-            <Button variant="primary" disabled={turmaIniciada} onClick={corrigir} className="mt-2 disabled:opacity-50">
-              <Sparkles size={16} /> {turmaIniciada ? "Corrigindo turma…" : "Corrigir turma"}
-            </Button>
-          </Passo>
         </ol>
+        </div>
+        <div className="mt-4 shrink-0 border-t border-line pt-4">
+          <p className="mb-2 text-sm leading-relaxed text-ink-soft">Na próxima tela, você escolhe quando começar a correção.</p>
+          <Link href={correcaoHref} className="inline-flex min-h-11 w-full items-center justify-center rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white shadow-lift hover:bg-ink-soft focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink">
+            Ir para correção
+          </Link>
+        </div>
       </div>
 
       {/* grade de provas */}
@@ -99,28 +133,31 @@ export default function Captura() {
             <motion.span key={recebidas} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="inline-block tabular-nums">
               {recebidas}
             </motion.span>{" "}
-            de {TURMA_ROSTER.length} recebidas
+            provas anexadas
           </h2>
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 xl:grid-cols-4">
-          {TURMA_ROSTER.map((a, i) => {
-            const st = STUDENT[a.id];
-            const s = status[a.id] ?? "aguardando";
-            const semProva = s === "aguardando";
+          {cards.map((card, i) => {
+            const enviado = card.kind === "envio" ? card.envio : null;
+            const a = card.kind === "envio" ? card.envio.aluno : card.aluno;
+            const envioId = enviado?.id;
+            const statusId = envioId && status[envioId] ? envioId : a.id;
+            const s = envioId ? status[statusId] ?? "recebida" : "aguardando";
+            const semProva = !enviado;
             const naoRealizada = semProva && turmaIniciada;
-            const isLive = chegou === a.id;
+            const isLive = chegou === envioId || chegou === a.id;
             return (
               <motion.div
-                key={a.id}
+                key={envioId ?? a.id}
                 initial={{ opacity: 0, y: 20, scale: 0.96 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ ...softSpring, delay: 0.05 + i * 0.03 }}
                 className={cx("card relative p-3", naoRealizada && "opacity-70")}
               >
-                <Link href={`/avaliacao/${PROVA.id}/correcao?aluno=${a.id}`} className="relative block">
+                <Link href={enviado ? `/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(enviado.id)}` : `/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(a.id)}`} className="relative block">
                   <AnimatePresence mode="popLayout">
-                    {semProva || !st ? (
+                    {semProva ? (
                       <motion.div
                         key="vazio"
                         exit={{ opacity: 0, scale: 0.9 }}
@@ -149,7 +186,11 @@ export default function Captura() {
                         animate={{ x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 }}
                         transition={{ type: "spring", stiffness: 120, damping: 16 }}
                       >
-                        <ExamThumb st={st} corrigida={s === "pronta"} />
+                        {enviado?.foto ? (
+                          <img src={enviado.foto} alt={`Foto da prova de ${a.nome}`} className="aspect-[3/4] w-full rounded-[6px] border border-line object-cover shadow-card" />
+                        ) : enviado ? (
+                          <ExamThumb st={enviado.aluno} corrigida={s === "pronta"} />
+                        ) : null}
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -169,10 +210,15 @@ export default function Captura() {
                   <div className="min-w-0 leading-tight">
                     <p className="truncate text-sm font-semibold">{a.nome}</p>
                     <p className="text-[11px] text-ink-faint">
-                      {naoRealizada ? "Não realizada" : statusMeta(s).label}
+                      {naoRealizada ? "Não realizada" : enviado?.correcao.pendente ? "Aguardando correção" : statusMeta(s).label}
                     </p>
                   </div>
                 </div>
+                {enviado?.correcao.pendente && (
+                  <p role="status" className="mt-2 rounded-xl bg-amber-soft px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                    A correção automática não ficou disponível agora. A foto foi salva na fila.
+                  </p>
+                )}
               </motion.div>
             );
           })}
@@ -181,7 +227,7 @@ export default function Captura() {
 
       {/* toast: a prova ao vivo chegou */}
       <AnimatePresence>
-        {live && !turmaIniciada && (
+        {liveEnvio && !turmaIniciada && (
           <motion.div
             initial={{ y: 40, opacity: 0, scale: 0.96 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
@@ -189,18 +235,22 @@ export default function Captura() {
             transition={spring}
             className="fixed inset-x-4 bottom-24 z-50 flex items-center gap-4 rounded-[20px] border border-line bg-surface p-4 shadow-lift md:inset-x-auto md:right-8 md:w-[360px]"
           >
-            <StatusRing status={status[live.id]} size={46}>
-              <Avatar st={live} size={36} />
+            <StatusRing status={status[liveEnvio.id] ?? status[liveEnvio.aluno.id]} size={46}>
+              <Avatar st={liveEnvio.aluno} size={36} />
             </StatusRing>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">Prova de {live.nome} chegou</p>
-              <p className="text-xs text-ink-faint">{liveReady ? "Correção pronta" : `${statusMeta(status[live.id]).label}…`}</p>
+              <p className="text-sm font-semibold">Prova de {liveEnvio.aluno.nome} chegou</p>
+              <p className="text-xs text-ink-faint">
+                {liveEnvio.correcao.pendente
+                  ? "A correção automática está aguardando; a foto foi salva."
+                  : "Envio preparado para iniciar a correção na próxima tela"}
+              </p>
             </div>
             <Link
-              href={`/avaliacao/${PROVA.id}/correcao?aluno=${live.id}`}
-              className="flex items-center gap-1 rounded-full bg-ink px-3 py-2 text-xs font-semibold text-white"
+              href={`/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(liveEnvio.aluno.id)}`}
+              className="flex min-h-11 items-center gap-1 rounded-full bg-ink px-3 py-2 text-sm font-semibold text-white"
             >
-              Ver <ArrowRight size={13} />
+              Ir para correção <ArrowRight size={15} />
             </Link>
           </motion.div>
         )}

@@ -10,9 +10,16 @@ const PROMPT = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.
 
 type Chamar = (sistema: string, usuario: string) => Promise<string>;
 
-// Sem { json: true }: o Qwen da Featherless recusa response_format com 400. O JSON sai do texto (pedirJson).
-// O limite inclui o raciocínio do modelo; 16 mil dá folga ao plano de 4 a 8 aulas (~6 mil tokens).
-const chamarModelo: Chamar = (sistema, usuario) => conversar(MODELO_PLANO, sistema, usuario, 16000, { raciocinio: RACIOCINIO_TEXTO });
+/*
+ * Medido com o pedido da demo (4 aulas) no Qwen da Featherless:
+ * - response_format (json: true) é recusado com 400, então o JSON sai do texto (pedirJson);
+ * - o raciocínio do modelo conta no max_tokens e não pode ser desligado: no esforço padrão
+ *   a resposta usa de 14 a 21 mil tokens e com 12 mil vinha cortada;
+ * - com reasoning_effort "low" (RACIOCINIO_TEXTO) usa ~6 mil e sai em ~27 s; 32 mil fica de folga.
+ */
+const MAX_TOKENS_PLANO = 32000;
+const chamarModelo: Chamar = (sistema, usuario) =>
+  conversar(MODELO_PLANO, sistema, usuario, MAX_TOKENS_PLANO, { raciocinio: RACIOCINIO_TEXTO });
 
 const textos = (v: unknown) =>
   (Array.isArray(v) ? v : [])
@@ -79,7 +86,10 @@ function origens(pedido: PedidoPlano) {
   return resumo || linhas.length ? "\n\nDiagnóstico da turma (de onde vem cada erro):\n" + resumo + linhas.join("\n") : "";
 }
 
-/** Pede o roteiro das aulas ao modelo; repete uma vez se a resposta vier fora do formato. */
+/**
+ * Pede o roteiro das aulas ao modelo; repete uma vez se a resposta vier fora do formato.
+ * No máximo `tentativas` chamadas ao todo (cada uma leva cerca de um minuto).
+ */
 export async function montarPlano(pedido: PedidoPlano, chamar: Chamar = chamarModelo, tentativas = 2) {
   const usuario =
     `Turma ${pedido.turma} · ${pedido.prova} · ${pedido.corrigidos} de ${pedido.totalAlunos} provas corrigidas.\n` +
@@ -90,7 +100,8 @@ export async function montarPlano(pedido: PedidoPlano, chamar: Chamar = chamarMo
 
   for (let i = 1; i <= tentativas; i++) {
     try {
-      const bruto = await pedirJson("plano", () => chamar(PROMPT, usuario));
+      // 1 tentativa no pedirJson: quem repete é este laço (antes eram até 2 × 2 = 4 chamadas)
+      const bruto = await pedirJson("plano", () => chamar(PROMPT, usuario), 1);
       return normalizarPlano(bruto, pedido);
     } catch (erro) {
       if (!(erro instanceof ErroRespostaIA) || i === tentativas) throw erro;
