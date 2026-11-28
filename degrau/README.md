@@ -21,4 +21,4 @@ O `web/` conversa com o backend por meio de `DEGRAU_API_URL`.
 
 Crie um projeto Vercel com root directory `degrau/`, defina `FEATHERLESS_API_KEY` e conecte um Blob store ao projeto. No projeto Vercel do `web/`, defina `DEGRAU_API_URL` como a URL do backend.
 
-Na Vercel, cada caminho da API precisa de um arquivo em `api/` que reexporta o `app` (ex.: `api/turmas/[id]/alunos.ts` para `/api/turmas/:id/alunos`). Ao criar uma rota nova em `src/app.ts`, crie também o arquivo dela.
+Na Vercel, cada formato de caminho da API precisa de um arquivo em `api/` que reexporta o `app`; o Hono decide a rota dentro dele. `api/[recurso]/[id].ts` cobre `/api/<qualquer>/:id` e `api/[recurso]/[id]/[sub].ts` cobre `/api/<qualquer>/:id/<qualquer>`. O plano Hobby aceita no máximo 12 arquivos (funções), então prefira reaproveitar esses curingas a criar arquivos novos.
