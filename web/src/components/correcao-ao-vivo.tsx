@@ -23,7 +23,7 @@ export const NOME_DO_AGENTE = "Raiz";
 const VERMELHO = "#d9412f";
 const MARCA_TEXTO = "rgba(255, 208, 0, 0.34)";
 
-type Base = { k: string; q: number; pagina: number };
+type Base = { k: string; q: number; pagina: number; pos?: Posicao };
 type Marca =
   | (Base & { tipo: "leitura"; caixa: Caixa })
   | (Base & { tipo: "circulo"; caixa: Caixa })
@@ -108,6 +108,62 @@ function lugarDoBilhete(m: { linha: Caixa; alvo: Caixa }) {
   return { left, top, largura: naDireita ? 0.97 - left : 0.38 };
 }
 
+/** Posição de um texto do agente na folha (fração) e a largura máxima dele. */
+type Posicao = { left: number; top: number; largura: number };
+type Retangulo = { left: number; top: number; w: number; h: number };
+
+/** Margem do papelzinho branco em volta do texto do agente (cqw). */
+const MARGEM_DO_PAPEL = 0.8;
+/** Folga mínima entre dois textos empilhados (fração da folha). */
+const FOLGA = 0.006;
+/** O texto não desce além de 97% da altura da folha. */
+const LIMITE_INFERIOR = 0.97;
+
+/** Onde o texto ficaria sem ajuste de colisão. */
+function posicaoBase(m: Extract<Marca, { tipo: "bilhete" | "anotacao" | "final" }>): Posicao {
+  if (m.tipo === "bilhete") return lugarDoBilhete(m);
+  if (m.tipo === "final") return { left: m.em[0], top: m.em[1], largura: 0.82 };
+  return { left: m.em[0], top: m.em[1], largura: 0.97 - m.em[0] };
+}
+
+const sobrepoe = (a: Retangulo, b: Retangulo) =>
+  a.left < b.left + b.w + FOLGA && b.left < a.left + a.w + FOLGA && a.top < b.top + b.h + FOLGA && b.top < a.top + a.h + FOLGA;
+
+/**
+ * Caixa de cada texto do agente (bilhete, anotacao, final), na ordem de aparição.
+ * Se colide com um texto já posicionado na mesma página, desce até achar espaço;
+ * se não couber embaixo, sobe. Função pura: a mesma lista dá sempre as mesmas posições.
+ */
+function posicoesDosTextos(marcas: Marca[], proporcoes: number[]): Map<string, Posicao> {
+  const mapa = new Map<string, Posicao>();
+  const ocupadas = new Map<number, Retangulo[]>();
+  for (const m of marcas) {
+    if (m.tipo !== "bilhete" && m.tipo !== "anotacao" && m.tipo !== "final") continue;
+    const prop = proporcoes[m.pagina] ?? 1;
+    const base = posicaoBase(m);
+    const tam = LETRA[m.tipo];
+    const margem = MARGEM_DO_PAPEL * 0.01;
+    // largura do texto (com folga para a quebra de palavras) e nº de linhas que ele ocupa
+    const textoL = larguraDoTexto(m.texto, tam) * 1.08;
+    const w = Math.min(base.largura, textoL + 2 * margem);
+    const linhas = Math.max(1, Math.ceil(textoL / Math.max(0.02, w - 2 * margem)));
+    const h = linhas * tam * 0.0115 * prop + 2 * margem * prop;
+    const lista = ocupadas.get(m.pagina) ?? [];
+    ocupadas.set(m.pagina, lista);
+    const livre = (t: number) =>
+      t >= 0 && t + h <= LIMITE_INFERIOR && !lista.some((r) => sobrepoe({ left: base.left, top: t, w, h }, r));
+    let top = Math.max(0, Math.min(base.top, LIMITE_INFERIOR - h));
+    if (!livre(top)) {
+      const embaixo = [top, ...lista.map((r) => r.top + r.h + FOLGA)].filter((t) => t >= top && livre(t)).sort((a, b) => a - b);
+      const emcima = [top, ...lista.map((r) => r.top - h - FOLGA)].filter((t) => t <= top && livre(t)).sort((a, b) => b - a);
+      top = embaixo[0] ?? emcima[0] ?? top;
+    }
+    lista.push({ left: base.left, top, w, h });
+    mapa.set(m.k, { left: base.left, top, largura: base.largura });
+  }
+  return mapa;
+}
+
 /** Caminho da ponta da caneta enquanto faz a marcação (pontos de 0 a 1, na ordem). `proporcao` = largura/altura da folha. */
 function trajetoDa(m: Marca, proporcao: number): [number, number][] {
   if (m.tipo === "nota") {
@@ -116,25 +172,33 @@ function trajetoDa(m: Marca, proporcao: number): [number, number][] {
       return [0.89 + 0.065 * Math.cos(t), 0.06 + 0.032 * Math.sin(t)];
     });
   }
+  // textos do agente: a caneta começa dentro do papelzinho branco, depois da margem
+  const margem = MARGEM_DO_PAPEL * 0.01;
   if (m.tipo === "final") {
+    const [ex, ey]: [number, number] = m.pos ? [m.pos.left, m.pos.top] : m.em;
+    const ox = ex + margem;
+    const oy = ey + margem * proporcao;
     const w = Math.min(0.82, larguraDoTexto(m.texto, LETRA.final));
     const linhas = Math.ceil(larguraDoTexto(m.texto, LETRA.final) / 0.82);
     return Array.from({ length: linhas }, (_, i) => [
-      [m.em[0], m.em[1] + 0.018 + i * 0.024] as [number, number],
-      [m.em[0] + (i === linhas - 1 ? w * 0.6 : w), m.em[1] + 0.018 + i * 0.024] as [number, number],
+      [ox, oy + 0.018 + i * 0.024] as [number, number],
+      [ox + (i === linhas - 1 ? w * 0.6 : w), oy + 0.018 + i * 0.024] as [number, number],
     ]).flat();
   }
   if (m.tipo === "anotacao") {
-    const y = m.em[1] + 0.017;
-    const texto: [number, number][] = [[m.em[0], y], [m.em[0] + Math.min(0.55, larguraDoTexto(m.texto, LETRA.anotacao)), y]];
+    const [ex, ey]: [number, number] = m.pos ? [m.pos.left, m.pos.top] : m.em;
+    const ox = ex + margem;
+    const y = ey + margem * proporcao + 0.017;
+    const texto: [number, number][] = [[ox, y], [ox + Math.min(0.55, larguraDoTexto(m.texto, LETRA.anotacao)), y]];
     if (!m.sublinha) return texto;
-    const [x0, , x1, y1] = m.sublinha;
-    return [[x0, y1], [x1, y1], ...texto];
+    const [sx0, , sx1, sy1] = m.sublinha;
+    return [[sx0, sy1], [sx1, sy1], ...texto];
   }
   if (m.tipo === "bilhete") {
-    const b = lugarDoBilhete(m);
-    const y = b.top + 0.02;
-    return [[m.alvo[2], m.alvo[1]], [b.left, y], [b.left + Math.min(b.largura, larguraDoTexto(m.texto, LETRA.bilhete)), y]];
+    const b = m.pos ?? lugarDoBilhete(m);
+    const ox = b.left + margem;
+    const y = b.top + margem * proporcao + 0.02;
+    return [[m.alvo[2], m.alvo[1]], [ox, y], [ox + Math.min(b.largura, larguraDoTexto(m.texto, LETRA.bilhete)), y]];
   }
   const [x0, y0, x1, y1] = m.caixa;
   const meioY = (y0 + y1) / 2;
@@ -343,6 +407,10 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
   const estado = estadoDa(correcao);
   const paginas = paginasDa(correcao);
   const marcas = useMemo(() => marcasDa(correcao), [correcao]);
+  const posicoes = useMemo(
+    () => posicoesDosTextos(marcas, paginasDa(correcao).map((p) => p.largura / p.altura)),
+    [marcas, correcao],
+  );
 
   // Aberta já pronta: tudo aparece de uma vez, sem animação. Aberta durante a correção: fila.
   const [vistas, setVistas] = useState<string[]>(() => (estado === "corrigindo" ? [] : marcas.map((m) => m.k)));
@@ -375,7 +443,9 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
     ? Math.max(0, Number(/página (\d+)/.exec(correcao.andamento ?? "")?.[1] ?? 1) - 1)
     : null;
   const desenhando = estado === "corrigindo" || !!naFila;
-  const caneta = desenhando ? ultimaVista : undefined;
+  const canetaSemPosicao = desenhando ? ultimaVista : undefined;
+  // a caneta vai ao texto já empurrado para fora de quem colidiu
+  const caneta = canetaSemPosicao && { ...canetaSemPosicao, pos: posicoes.get(canetaSemPosicao.k) };
   const paginaDaCaneta = caneta?.pagina ?? lendo ?? 0;
 
   // Ao passar para a próxima página, rola até ela (só durante a correção).
@@ -466,7 +536,7 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
                       );
                     }
                     if (m.tipo === "bilhete" && m.alvo !== m.linha) {
-                      const b = lugarDoBilhete(m);
+                      const b = posicoes.get(m.k) ?? lugarDoBilhete(m);
                       return (
                         <motion.path
                           key={`seta-${m.k}`}
@@ -517,9 +587,7 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
               {/* bilhetes e nota: texto à mão, escrito da esquerda para a direita */}
               {daPagina.map((m) => {
                 if (m.tipo === "bilhete" || m.tipo === "anotacao" || m.tipo === "final") {
-                  const b = m.tipo === "bilhete"
-                    ? lugarDoBilhete(m)
-                    : { left: m.em[0], top: m.em[1], largura: m.tipo === "final" ? 0.82 : 0.97 - m.em[0] };
+                  const b = posicoes.get(m.k) ?? posicaoBase(m);
                   const tam = LETRA[m.tipo];
                   // o sublinhado vem antes do texto
                   const espera = ATRASO + (m.tipo === "bilhete" && m.alvo !== m.linha ? 0.3 : m.tipo === "anotacao" && m.sublinha ? 0.4 : 0);
@@ -531,6 +599,8 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
                         left: `${b.left * 100}%`, top: `${b.top * 100}%`, maxWidth: `${b.largura * 100}%`,
                         fontSize: `${tam}cqw`, color: VERMELHO, rotate: m.tipo === "final" ? "-1deg" : "-2deg",
                         WebkitTextStroke: `0.025em ${VERMELHO}`, letterSpacing: "0.01em",
+                        backgroundColor: "rgba(255, 255, 255, 0.94)", borderRadius: "0.3cqw", boxShadow: "0 1px 3px rgba(0, 0, 0, 0.08)",
+                        padding: `${MARGEM_DO_PAPEL}cqw`,
                       }}
                       initial={anima(m) ? { clipPath: "inset(0 100% 0 0)" } : false}
                       animate={{ clipPath: "inset(0 0% 0 0)", opacity: apagada(m.q) ? 0.3 : 1 }}
