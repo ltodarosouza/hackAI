@@ -18,7 +18,7 @@ export default function Captura() {
   const searchParams = useSearchParams();
   const alunoAtalho = searchParams.get("aluno");
   const alunoSelecionadoId = alunoAtalho && TURMA_ROSTER.some((aluno) => aluno.id === alunoAtalho) ? alunoAtalho : null;
-  const url = useCaptureUrl(PROVA.id);
+  const url = useCaptureUrl(PROVA.id, alunoSelecionadoId ?? undefined);
   const inputFotoRef = useRef<HTMLInputElement>(null);
   const inputCameraRef = useRef<HTMLInputElement>(null);
 

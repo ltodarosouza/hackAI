@@ -1,12 +1,22 @@
 // Encaminha as rotas da API e das imagens tratadas para o backend Degrau.
 // Configure DEGRAU_API_URL para apontar a outro endereço; o padrão é localhost:8787.
+import os from "node:os";
 import type { NextConfig } from "next";
 
 const API = process.env.DEGRAU_API_URL ?? "http://localhost:8787";
 
+// IPs desta máquina na rede local: o QR da captura aponta para cá quando o desktop está em localhost.
+const IPS_LAN = Object.values(os.networkInterfaces())
+  .flat()
+  .filter((i) => i && i.family === "IPv4" && !i.internal)
+  .map((i) => i!.address);
+
 const nextConfig: NextConfig = {
   // Vários `next dev` na mesma pasta brigam pelo cache em .next; NEXT_DIST_DIR dá uma pasta própria a cada um.
   distDir: process.env.NEXT_DIST_DIR || ".next",
+  env: { NEXT_PUBLIC_LAN_IP: process.env.NEXT_PUBLIC_LAN_IP ?? IPS_LAN[0] ?? "" },
+  // o celular abre o `next dev` pelo IP da rede; sem isso o Next recusa os recursos de dev
+  allowedDevOrigins: IPS_LAN,
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${API}/api/:path*` },
