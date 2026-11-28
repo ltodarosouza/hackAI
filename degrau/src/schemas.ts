@@ -121,6 +121,13 @@ export const Turma = z.object({
 // ---------------------------------------------------------------------------
 // Cadastro: turma → alunos e avaliações → provas
 // ---------------------------------------------------------------------------
+/** Conta do professor: quem entrou pelo Supabase Auth e as turmas que ele acompanha. */
+export const ContaProfessor = z.object({
+  email: z.string(),
+  nome: z.string(),
+  turmas: z.array(z.object({ id: z.string(), nome: z.string() })).max(200),
+});
+
 export const TurmaCadastro = z.object({
   id: z.string(),
   nome: z.string(),

@@ -19,13 +19,24 @@ const BUCKET = () => process.env.DEGRAU_BUCKET || "degrau";
 let cliente: SupabaseClient | undefined;
 let bucketPronto: Promise<void> | undefined;
 
+const supabase = () =>
+  (cliente ??= createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } }));
+
+/** Usuário do Supabase Auth dono do token (o access_token da sessão do front), ou null se inválido. */
+export async function usuarioDoToken(token: string): Promise<{ id: string; email: string } | null> {
+  if (!usaNuvem() || !token) return null;
+  const { data, error } = await supabase().auth.getUser(token);
+  if (error || !data.user) return null;
+  return { id: data.user.id, email: data.user.email ?? "" };
+}
+
 /** Bucket do Storage, garantindo que ele existe (uma vez por instância). */
 async function storage() {
-  cliente ??= createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } });
+  const sb = supabase();
   bucketPronto ??= (async () => {
-    const { error } = await cliente!.storage.getBucket(BUCKET());
+    const { error } = await sb.storage.getBucket(BUCKET());
     if (!error) return;
-    const criado = await cliente!.storage.createBucket(BUCKET(), { public: false });
+    const criado = await sb.storage.createBucket(BUCKET(), { public: false });
     // Outra instância pode ter criado ao mesmo tempo.
     if (criado.error && !/exist/i.test(criado.error.message)) throw new Error(`Não consegui criar o bucket "${BUCKET()}" no Supabase: ${criado.error.message}`);
   })().catch((e) => {
@@ -33,7 +44,7 @@ async function storage() {
     throw e;
   });
   await bucketPronto;
-  return cliente.storage.from(BUCKET());
+  return sb.storage.from(BUCKET());
 }
 
 const naoExiste = (e: unknown) => {
