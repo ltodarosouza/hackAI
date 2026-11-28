@@ -74,6 +74,8 @@ export type AvaliacaoDemo = { chave: string; turma: string; titulo: string };
 
 const chaveVinculo = (chave: string) => `raiz-avaliacao-backend:${chave}`;
 let vinculoEmAndamento: Promise<Vinculo | null> | null = null;
+/** Vínculo já confirmado nesta página: não é conferido de novo a cada chamada. */
+const vinculosConfirmados = new Map<string, Vinculo>();
 
 async function postJson(url: string, corpo: unknown) {
   const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
@@ -81,24 +83,41 @@ async function postJson(url: string, corpo: unknown) {
   return res.json();
 }
 
+function guardarVinculo(av: AvaliacaoDemo, v: Vinculo) {
+  vinculosConfirmados.set(av.chave, v);
+  try {
+    localStorage.setItem(chaveVinculo(av.chave), JSON.stringify(v));
+  } catch {}
+  return v;
+}
+
 async function criarVinculo(av: AvaliacaoDemo): Promise<Vinculo | null> {
   try {
     const salvo = localStorage.getItem(chaveVinculo(av.chave));
     if (salvo) {
       const v = JSON.parse(salvo) as Vinculo;
-      const res = await fetch(`/api/avaliacoes/${encodeURIComponent(v.avaliacaoId)}`);
-      if (res.ok) return v;
-      localStorage.removeItem(chaveVinculo(av.chave)); // backend foi zerado: cria de novo
+      const res = await fetch(`/api/avaliacoes/${encodeURIComponent(v.avaliacaoId)}`, { cache: "no-store" });
+      // Só um 404 quer dizer que a avaliação sumiu (backend zerado). Erro de rede, 5xx ou
+      // atraso do armazenamento não podem trocar de avaliação: as fotos do celular iriam para outra.
+      if (res.status !== 404) return guardarVinculo(av, v);
+      localStorage.removeItem(chaveVinculo(av.chave));
     }
   } catch {}
   try {
     const turma = await postJson("/api/turmas", { nome: av.turma });
-    const avaliacao = await postJson(`/api/turmas/${encodeURIComponent(turma.id)}/avaliacoes`, { titulo: av.titulo });
-    const v = { turmaId: turma.id as string, avaliacaoId: avaliacao.id as string };
+    const turmaId = turma.id as string;
+    // Reaproveita a avaliação da demo que já existe na turma: celular e computador caem na mesma.
     try {
-      localStorage.setItem(chaveVinculo(av.chave), JSON.stringify(v));
+      const res = await fetch(`/api/turmas/${encodeURIComponent(turmaId)}/avaliacoes`, { cache: "no-store" });
+      if (res.ok) {
+        const existentes = ((await res.json()) as { id: string; titulo: string; criadaEm?: string }[])
+          .filter((a) => a.titulo === av.titulo)
+          .sort((x, y) => (y.criadaEm ?? "").localeCompare(x.criadaEm ?? ""));
+        if (existentes[0]) return guardarVinculo(av, { turmaId, avaliacaoId: existentes[0].id });
+      }
     } catch {}
-    return v;
+    const avaliacao = await postJson(`/api/turmas/${encodeURIComponent(turmaId)}/avaliacoes`, { titulo: av.titulo });
+    return guardarVinculo(av, { turmaId, avaliacaoId: avaliacao.id as string });
   } catch {
     // Sem cadastro a correção ainda funciona; a prova só não entra no mapa da avaliação.
     return null;
@@ -107,6 +126,8 @@ async function criarVinculo(av: AvaliacaoDemo): Promise<Vinculo | null> {
 
 /** Garante que a avaliação da demo existe no backend. Nunca lança. */
 export function garantirVinculo(av: AvaliacaoDemo): Promise<Vinculo | null> {
+  const confirmado = vinculosConfirmados.get(av.chave);
+  if (confirmado) return Promise.resolve(confirmado);
   vinculoEmAndamento ??= criarVinculo(av).finally(() => {
     vinculoEmAndamento = null;
   });
