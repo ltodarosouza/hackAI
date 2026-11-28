@@ -6,6 +6,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
+  BookOpenCheck,
   Check,
   ChevronsUpDown,
   FileText,
@@ -16,12 +17,13 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Stethoscope,
   Users,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { alunosDaTurma, useConta, type Turma } from "@/lib/conta";
-import { corDaTurma, rotaAlunos, rotaGrupos, rotaTurma, useTurmaAtual } from "@/lib/rotas";
+import { corDaTurma, rotaAlunos, rotaDiagnostico, rotaGrupos, rotaPlano, rotaTurma, useTurmaAtual } from "@/lib/rotas";
 import { NovaTurmaButton } from "./nova-turma";
 import { cx, spring } from "./ui";
 
@@ -371,8 +373,15 @@ function SidebarContent({ pillId, collapsed = false, onToggle }: { pillId: strin
           icon: FileText,
           ativo: daUrl && (path === rotaTurma(turma.id) || path.startsWith(`/t/${turma.id}/provas/`)),
         },
-        { href: rotaGrupos(turma.id), label: "Grupos", icon: Users, ativo: daUrl && path === rotaGrupos(turma.id) },
         { href: rotaAlunos(turma.id), label: "Alunos", icon: GraduationCap, ativo: daUrl && path === rotaAlunos(turma.id) },
+        {
+          href: rotaDiagnostico(turma.id),
+          label: "Diagnóstico",
+          icon: Stethoscope,
+          ativo: daUrl && path === rotaDiagnostico(turma.id),
+        },
+        { href: rotaGrupos(turma.id), label: "Grupos", icon: Users, ativo: daUrl && path === rotaGrupos(turma.id) },
+        { href: rotaPlano(turma.id), label: "Plano de aulas", icon: BookOpenCheck, ativo: daUrl && path === rotaPlano(turma.id) },
       ]
     : [];
 
