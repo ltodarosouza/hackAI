@@ -15,7 +15,7 @@ const caveat = Caveat({ variable: "--font-caveat", subsets: ["latin"] });
 const caneta = Shadows_Into_Light({ variable: "--font-shadows", weight: "400", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Raiz — o stack trace da turma",
+  title: "Fatto — o stack trace da turma",
   description: "Descubra por que cada aluno errou, até a habilidade-raiz.",
 };
 
