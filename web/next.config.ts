@@ -22,6 +22,13 @@ const nextConfig: NextConfig = {
   outputFileTracingRoot: path.join(__dirname, ".."),
   outputFileTracingIncludes: { "/api/[...rota]": ["../degrau/src/prompts/**"] },
   serverExternalPackages: ["sharp"],
+  async redirects() {
+    // rotas antigas da prova de demonstração: vão para a turma 2b
+    return [
+      { source: "/avaliacao/:id", destination: "/t/2b/provas/:id/captura", permanent: false },
+      { source: "/avaliacao/:id/:etapa", destination: "/t/2b/provas/:id/:etapa", permanent: false },
+    ];
+  },
   async rewrites() {
     if (!API) return [];
     return [
