@@ -101,7 +101,7 @@ function QuestionBlock({
         <b>{q.n})</b> {q.enunciado}
       </p>
 
-      <div className="relative mt-1.5 min-h-[64px] rounded-lg border border-dashed border-ink/20 px-4 py-2">
+      <div className="relative mt-1.5 min-h-[64px] rounded-xl border border-dashed border-ink/20 px-4 py-2">
         {r.status === "branco" ? (
           <p className="py-3 text-xs italic text-ink-faint/70">(em branco)</p>
         ) : (

@@ -77,7 +77,7 @@ export default function Capturar() {
       </div>
 
       {/* visor */}
-      <div className="relative mx-4 flex-1 overflow-hidden rounded-xl bg-gradient-to-b from-[#1c2136] to-[#11141f]">
+      <div className="relative mx-4 flex-1 overflow-hidden rounded-2xl bg-gradient-to-b from-[#1c2136] to-[#11141f]">
         <video ref={video} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
         {foto && <img src={foto} alt="" className="absolute inset-0 h-full w-full object-cover" />}
 
@@ -130,7 +130,7 @@ export default function Capturar() {
             <motion.div
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              className="absolute inset-x-6 bottom-6 flex items-center gap-3 rounded-xl bg-white p-4 text-ink"
+              className="absolute inset-x-6 bottom-6 flex items-center gap-3 rounded-2xl bg-white p-4 text-ink"
             >
               <span className="grid h-10 w-10 place-items-center rounded-full bg-sage text-white">
                 <Check size={20} />
@@ -146,7 +146,7 @@ export default function Capturar() {
 
       {/* controles */}
       <div className="flex items-center justify-between px-10 pb-[max(env(safe-area-inset-bottom),24px)] pt-6">
-        <button onClick={() => file.current?.click()} className="grid h-12 w-12 place-items-center rounded-xl bg-white/10">
+        <button onClick={() => file.current?.click()} className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10">
           <ImageIcon size={20} />
         </button>
         <motion.button

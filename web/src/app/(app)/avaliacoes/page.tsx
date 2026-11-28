@@ -28,7 +28,7 @@ export default function Avaliacoes() {
                 key={t.id}
                 onClick={() => setTurma(val)}
                 className={cx(
-                  "rounded-lg px-3 py-1 text-xs font-medium transition-colors",
+                  "rounded-full px-3 py-1 text-xs font-medium transition-colors",
                   turma === val ? "bg-ink text-white" : "text-ink-soft hover:bg-paper-deep",
                 )}
               >
@@ -51,7 +51,7 @@ export default function Avaliacoes() {
               <p className="text-sm font-medium">{PROVA.titulo}</p>
               <p className="text-xs text-ink-faint">{PROVA.data}</p>
             </div>
-            <span className="rounded-lg bg-amber-soft px-2.5 py-0.5 text-xs font-medium text-amber">
+            <span className="rounded-xl bg-amber-soft px-2.5 py-0.5 text-xs font-medium text-amber">
               Em andamento · {PROGRESSO.revisadas} de {PROGRESSO.alunos}
             </span>
             <span className="flex items-center gap-0.5 text-sm font-medium text-ink-soft">
@@ -66,7 +66,7 @@ export default function Avaliacoes() {
               <p className="text-sm font-medium">{a.titulo}</p>
               <p className="text-xs text-ink-faint">{a.data}</p>
             </div>
-            <span className="rounded-lg bg-sage-soft px-2.5 py-0.5 text-xs font-medium text-sage">Concluída</span>
+            <span className="rounded-xl bg-sage-soft px-2.5 py-0.5 text-xs font-medium text-sage">Concluída</span>
             <span className="flex items-center gap-0.5 text-sm font-medium text-ink-soft">
               Ver mapa
             </span>

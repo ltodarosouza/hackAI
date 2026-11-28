@@ -45,14 +45,14 @@ export function Sidebar() {
               key={n.label}
               href={n.href}
               className={cx(
-                "relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
                 active ? "text-ink" : "text-ink-soft hover:text-ink",
               )}
             >
               {active && (
                 <motion.span
                   layoutId="nav-pill"
-                  className="absolute inset-0 rounded-lg bg-surface shadow-card"
+                  className="absolute inset-0 rounded-xl bg-surface shadow-card"
                   transition={spring}
                 />
               )}
@@ -70,7 +70,7 @@ export function Sidebar() {
             <Link
               key={t.id}
               href={t.ativa ? `/avaliacao/${PROVA.id}/captura` : "#"}
-              className="flex items-center justify-between rounded-lg px-3 py-2 text-sm text-ink-soft hover:bg-surface hover:text-ink"
+              className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-ink-soft hover:bg-surface hover:text-ink"
             >
               <span className="flex items-center gap-2.5">
                 <span className={cx("h-2 w-2 rounded-full", t.ativa ? "bg-pen" : "bg-line-strong")} />
@@ -83,10 +83,10 @@ export function Sidebar() {
       </div>
 
       <div className="mt-auto flex flex-col gap-1">
-        <a className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-ink-soft hover:text-ink" href="#">
+        <a className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-ink-soft hover:text-ink" href="#">
           <LifeBuoy size={17} /> Ajuda
         </a>
-        <a className="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-ink-soft hover:text-ink" href="#">
+        <a className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-ink-soft hover:text-ink" href="#">
           <Settings size={17} /> Configurações
         </a>
         <div className="card mt-3 flex items-center gap-3 p-3">

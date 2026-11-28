@@ -117,7 +117,7 @@ function Atividade({ g, onClose }: { g: Group; onClose: () => void }) {
         layoutId={`grupo-${g.id}`}
         transition={spring}
         onClick={(e) => e.stopPropagation()}
-        className="ruled relative max-h-[86vh] w-full max-w-[720px] overflow-y-auto rounded-xl p-10 shadow-paper"
+        className="ruled relative max-h-[86vh] w-full max-w-[720px] overflow-y-auto rounded-2xl p-10 shadow-paper"
       >
         <button onClick={onClose} className="absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-white hover:bg-paper-deep">
           <X size={17} />
@@ -144,7 +144,7 @@ function Atividade({ g, onClose }: { g: Group; onClose: () => void }) {
           ))}
         </ol>
 
-        <div className="mt-8 rounded-xl border border-line bg-white/80 p-5">
+        <div className="mt-8 rounded-2xl border border-line bg-white/80 p-5">
           <p className="flex items-center gap-2 text-sm font-semibold">
             <CheckCircle2 size={16} className="text-sage" /> Questões-checagem (medem o impacto)
           </p>

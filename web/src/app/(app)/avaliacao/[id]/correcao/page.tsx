@@ -43,9 +43,9 @@ function Correcao() {
               key={a.id}
               onClick={() => select(a.id)}
               title={a.nome}
-              className={cx("relative flex shrink-0 flex-col items-center gap-1 rounded-xl px-2.5 pb-2 pt-2.5", !active && "hover:bg-surface/70")}
+              className={cx("relative flex shrink-0 flex-col items-center gap-1 rounded-2xl px-2.5 pb-2 pt-2.5", !active && "hover:bg-surface/70")}
             >
-              {active && <motion.span layoutId="aluno-pill" className="absolute inset-0 rounded-xl bg-surface shadow-card" transition={spring} />}
+              {active && <motion.span layoutId="aluno-pill" className="absolute inset-0 rounded-2xl bg-surface shadow-card" transition={spring} />}
               <span className="relative">
                 <StatusRing status={status[a.id]} size={40}>
                   <Avatar st={a} size={31} />
@@ -84,7 +84,7 @@ function Correcao() {
           </Button>
         </div>
 
-        <div className="relative rounded-xl bg-paper-deep/70 px-6 py-10">
+        <div className="relative rounded-2xl bg-paper-deep/70 px-6 py-10">
           <AnimatePresence mode="wait">
             <motion.div key={st.id + (pronta ? "-ok" : "")} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.15 }}>
               <ExamPaper st={st} annotated={pronta} highlightQ={hoverQ} onHoverQ={setHoverQ} />
@@ -125,7 +125,7 @@ function Correcao() {
 
 function ScanOverlay({ label, busy }: { label: string; busy: boolean }) {
   return (
-    <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-xl">
+    <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
       {busy && (
         <motion.div
           className="absolute inset-x-0 h-28 bg-gradient-to-b from-transparent via-brand/15 to-transparent"

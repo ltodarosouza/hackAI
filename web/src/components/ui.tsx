@@ -33,7 +33,7 @@ export function Bncc({ code, className }: { code: string; className?: string }) 
   return (
     <span
       className={cx(
-        "rounded-lg bg-paper-deep px-1.5 py-0.5 font-mono text-[11px] tracking-tight text-ink-soft",
+        "rounded-xl bg-paper-deep px-1.5 py-0.5 font-mono text-[11px] tracking-tight text-ink-soft",
         className,
       )}
     >
@@ -47,7 +47,7 @@ export function SkillChip({ id, tone = "pen" }: { id: string; tone?: "pen" | "in
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium",
+        "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-medium",
         tone === "pen" ? "bg-pen-soft text-pen" : "bg-paper-deep text-ink-soft",
       )}
     >
@@ -69,7 +69,7 @@ export function Button({
       whileTap={{ scale: 0.98 }}
       transition={spring}
       className={cx(
-        "inline-flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-colors",
+        "inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-colors",
         variant === "primary" && "bg-ink text-white shadow-lift hover:bg-[#2a2a2a]",
         variant === "soft" && "bg-paper-deep text-ink hover:bg-line",
         variant === "ghost" && "text-ink-soft hover:bg-paper-deep hover:text-ink",
@@ -117,7 +117,7 @@ export function StatusRing({ status, size = 40, children }: { status: ExamStatus
       </svg>
       {busy && (
         <motion.span
-          className="absolute inset-0 rounded-lg"
+          className="absolute inset-0 rounded-xl"
           style={{ boxShadow: `0 0 0 0 ${m.color}` }}
           animate={{ boxShadow: [`0 0 0 0 ${m.color}55`, `0 0 0 8px ${m.color}00`] }}
           transition={{ duration: 1.1, repeat: Infinity }}

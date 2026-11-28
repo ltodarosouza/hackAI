@@ -18,7 +18,7 @@ Preto e branco sóbrios, com cor apenas em detalhes pequenos: azul, laranja, ver
 - **Neutro por padrão, cor por exceção.** Superfícies, texto e botões são preto, branco e cinza. A cor aparece só em pontos pequenos (selos, pontos de status, barras, ícones) e no mapa de calor (erro → habilidade-raiz), que é o centro visual.
 - **Metáfora de correção em papel**: a prova é uma folha pautada, o erro é marcado com caneta vermelha, anotações do professor usam letra manuscrita. Isso vale para a folha da prova, não para o resto da interface.
 - **Tom**: sério, sóbrio, confiável — uma ferramenta de trabalho, não um brinquedo. Português do Brasil, linguagem direta, sem jargão técnico para o professor.
-- **Sem ludicidade**: nada de cantos muito arredondados, pílulas, setas decorativas, emojis ou animações que "saltitam". Se um elemento só está ali para ser simpático, tire.
+- **Sem ludicidade**: nada de cantos exagerados, setas decorativas, emojis ou animações que "saltitam". Se um elemento só está ali para ser simpático, tire.
 
 ---
 
@@ -78,7 +78,7 @@ Quatro famílias, cada uma com função fixa (carregadas via `next/font` em [`la
 | `font-hand` | Caveat | **Somente** anotações "à mão" do professor/IA na prova |
 
 ### Escala em uso
-- Título de página: `font-display text-2xl (24px) font-medium leading-tight tracking-tight` (Fraunces com `SOFT` em 0 — serifa firme, não arredondada)
+- Título de página: `font-display text-2xl (24px); saudação da tela inicial `text-4xl (36px) font-medium leading-tight tracking-tight` (Fraunces com `SOFT` em 0 — serifa firme, não arredondada)
 - Título de seção: `font-display text-lg` / `text-xl`; título de cartão: `text-xl`
 - Eyebrow: `text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint`
 - Corpo: `text-sm` (14px); metadados `text-xs`
@@ -97,16 +97,17 @@ Quatro famílias, cada uma com função fixa (carregadas via `next/font` em [`la
 ## 4. Forma, profundidade e superfícies
 
 ### Raios
-Cantos **suaves, mas contidos**: arredondado o bastante para não parecer duro, longe de pílula.
+Cantos **macios**: superfícies bem arredondadas, e **botões em pílula**.
 | Uso | Valor |
 |---|---|
-| Card padrão (`.card`) | `--radius-card` 12px |
-| Painéis grandes / palco / folha | `rounded-xl` (12px) |
-| Botões, controles, itens de lista, chips de filtro, tags | `rounded-lg` (8px) |
+| Card padrão (`.card`) | `--radius-card` 16px |
+| Painéis grandes / palco / folha | `rounded-2xl` (16px) |
+| **Botões** e chips de filtro | `rounded-full` (pílula) |
+| Itens de lista, tags, ícones em quadrado | `rounded-xl` (12px) |
 | Detalhes mínimos (trilhos, marcas) | `rounded-sm` / `rounded-md` |
 | Avatares, pontos de status, anéis, trilhos de barra | `rounded-full` (só formas que são círculos de fato) |
 
-**Proibido**: `rounded-2xl` ou maior, `rounded-[NNpx]` acima de 12px, e `rounded-full` em botão, chip ou card (pílula = lúdico).
+**Proibido**: `rounded-3xl` ou maior e `rounded-full` em card ou painel. Pílula só em botão e chip de filtro.
 
 Raio de um filho = raio do pai − padding (cantos concêntricos). Cantos contínuos ("squircle") só vale o esforço em logo/ícone; no resto, `border-radius` comum basta (HIG). Com raios pequenos, o canto concêntrico quase some — não calcule, use o mesmo token ou o próximo menor.
 
@@ -151,7 +152,7 @@ Fonte: [`ui.tsx`](web/src/components/ui.tsx), [`sidebar.tsx`](web/src/components
 
 | Componente | Notas |
 |---|---|
-| `Button` | Variantes `primary` (preto `ink`, texto branco), `soft` (cinza `paper-deep`), `ghost`. `rounded-lg`, **só texto** (sem ícone). Hover muda só a cor; press `scale 0.98`. |
+| `Button` | Variantes `primary` (preto `ink`, texto branco), `soft` (cinza `paper-deep`), `ghost`. `rounded-full` (pílula), **só texto** (sem ícone). Hover muda só a cor; press `scale 0.98`. |
 | `Avatar` | Cor própria do aluno, anel branco; `ring` opcional para destaque. |
 | `StatusRing` | Anel de progresso por estado; pulso apenas em estados "ocupados". |
 | `SkillChip` | `pen` para habilidade-raiz, `ink` para neutra. Ponto + nome + série. |
@@ -168,7 +169,7 @@ Fonte: [`ui.tsx`](web/src/components/ui.tsx), [`sidebar.tsx`](web/src/components
 - Sobre conteúdo colorido, rótulo monocromático.
 - **Sem setas, chevrons ou ícones dentro de botões.** O rótulo, um verbo claro ("Continuar revisão", "Ver mapa"), já diz para onde vai; seta é enfeite e polui. Ícone só quando o botão não tem texto (fechar, câmera) — e aí com `aria-label`.
 - Sem animação de deslize/salto em hover (`translate-x`, `y: -1`). Feedback de hover = mudança sutil de cor.
-- Formato retangular com `rounded-lg`; nunca pílula.
+- Formato de pílula (`rounded-full`).
 - Todo controle custom tem **estado de press** — e ele aparece no `pointerdown`, não no soltar.
 
 ### Alvos de toque
@@ -239,7 +240,7 @@ Esta é a régua mais forte do produto. Quando ela conflitar com qualquer outra 
 - **Sem steppers, badges de estado ou barras de pipeline na tela inicial.** O botão já leva ao passo certo; o professor não precisa entender as etapas.
 
 #### Cartão "Continuar de onde parou"
-Contém **apenas**: turma, nome da prova, data da prova, o botão "Continuar revisão", a `SegmentedBar` (azul = corrigidas e revisadas, laranja = fotos batidas sem correção, cinza = alunos sem foto) e a legenda abaixo dela (Total de alunos, Fotos batidas, Corrigidas — cor + nome + número). Layout: turma/prova à esquerda e botão à direita na primeira linha; barra em toda a largura do cartão e legenda em linha embaixo; cartões empilhados em coluna única; padding 20px. Nada além disso (sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
+Contém **apenas**: turma, nome da prova, data da prova, o botão "Continuar revisão", a `SegmentedBar` (azul = corrigidas e revisadas, laranja = fotos batidas sem correção, cinza = alunos sem foto) e a legenda abaixo dela (Total de alunos, Fotos batidas, Corrigidas — cor + nome + número). Layout: turma/prova à esquerda e botão à direita na primeira linha; à esquerda ficam turma, prova, a barra curta (`max-w-[420px]`) e a legenda em uma única linha (corrigidas, fotos, alunos lado a lado, sem quebrar); o botão fica à direita, centralizado na vertical do cartão; cartões empilhados em coluna única; padding `px-5 py-4`. Nada além disso (sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
 
 ---
 

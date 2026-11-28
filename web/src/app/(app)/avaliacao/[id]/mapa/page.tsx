@@ -76,10 +76,10 @@ export default function Mapa() {
           </AnimatePresence>
         </div>
 
-        <div className="flex shrink-0 rounded-lg border border-line bg-surface p-1 text-sm">
+        <div className="flex shrink-0 rounded-full border border-line bg-surface p-1 text-sm">
           {(["tudo", "antigos", "atual"] as const).map((f) => (
-            <button key={f} onClick={() => setFiltro(f)} className="relative rounded-lg px-3.5 py-1.5 font-medium">
-              {filtro === f && <motion.span layoutId="filtro" className="absolute inset-0 rounded-lg bg-ink" transition={spring} />}
+            <button key={f} onClick={() => setFiltro(f)} className="relative rounded-full px-3.5 py-1.5 font-medium">
+              {filtro === f && <motion.span layoutId="filtro" className="absolute inset-0 rounded-full bg-ink" transition={spring} />}
               <span className={cx("relative", filtro === f ? "text-white" : "text-ink-soft")}>
                 {f === "tudo" ? "Tudo" : f === "antigos" ? "Conteúdos antigos" : "Conteúdo atual"}
               </span>
@@ -150,7 +150,7 @@ export default function Mapa() {
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
               <Link
                 href={`/avaliacao/${PROVA.id}/grupos`}
-                className="group flex items-center justify-between rounded-xl bg-ink p-5 text-white shadow-lift"
+                className="group flex items-center justify-between rounded-2xl bg-ink p-5 text-white shadow-lift"
               >
                 <div>
                   <p className="font-semibold">Formar grupos de recomposição</p>
@@ -183,7 +183,7 @@ function Ranking({ done, raiz, onPick }: { done: Student[]; raiz: Record<string,
               animate={{ opacity: 1, y: 0 }}
               transition={spring}
               onClick={() => onPick(id)}
-              className="group rounded-lg px-2 py-2 text-left hover:bg-paper-deep/70"
+              className="group rounded-xl px-2 py-2 text-left hover:bg-paper-deep/70"
             >
               <div className="flex items-center justify-between text-sm">
                 <span className="font-medium">{SKILL[id].nome}</span>
@@ -248,7 +248,7 @@ function NodePanel({
       </div>
 
       {exemplo && (
-        <div className="mt-4 rounded-xl bg-pen-soft/60 p-3">
+        <div className="mt-4 rounded-2xl bg-pen-soft/60 p-3">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-pen">Erro típico</p>
           <p className="mt-1 font-hand text-[22px] leading-tight text-ink">“{exemplo.citacao}”</p>
           <p className="text-xs text-ink-soft">{exemplo.misconception}</p>
@@ -287,7 +287,7 @@ function StudentList({
             transition={{ ...spring, delay: i * 0.03 }}
             onClick={() => onAluno(aluno?.id === s.id ? null : s)}
             className={cx(
-              "flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-left text-sm",
+              "flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-left text-sm",
               aluno?.id === s.id ? "bg-ink text-white" : "hover:bg-paper-deep/70",
               muted && aluno?.id !== s.id && "text-ink-soft",
             )}

@@ -41,7 +41,7 @@ export default function Captura() {
             Fotografe cada prova. Ela é endireitada, identificada pelo QR do cabeçalho e aparece aqui na hora.
           </p>
 
-          <div className="relative mx-auto mt-6 grid aspect-square w-full place-items-center rounded-xl bg-paper-deep">
+          <div className="relative mx-auto mt-6 grid aspect-square w-full place-items-center rounded-2xl bg-paper-deep">
             {/* cantos de mira animados */}
             {["left-3 top-3 border-l-[3px] border-t-[3px] rounded-tl-xl", "right-3 top-3 border-r-[3px] border-t-[3px] rounded-tr-xl", "left-3 bottom-3 border-l-[3px] border-b-[3px] rounded-bl-xl", "right-3 bottom-3 border-r-[3px] border-b-[3px] rounded-br-xl"].map((c, i) => (
               <motion.span
@@ -51,7 +51,7 @@ export default function Captura() {
                 transition={{ duration: 2.2, repeat: Infinity, delay: i * 0.05 }}
               />
             ))}
-            <div className="rounded-xl bg-white p-4 shadow-card">
+            <div className="rounded-2xl bg-white p-4 shadow-card">
               {url ? <QRCodeSVG value={url} size={190} fgColor="#0a0a0a" level="M" /> : <div className="h-[190px] w-[190px]" />}
             </div>
             <motion.span
@@ -64,7 +64,7 @@ export default function Captura() {
 
           <button
             onClick={() => receber()}
-            className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-line-strong py-2 text-xs text-ink-faint hover:border-ink-faint hover:text-ink-soft"
+            className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong py-2 text-xs text-ink-faint hover:border-ink-faint hover:text-ink-soft"
           >
             <Camera size={13} /> simular foto do celular <kbd className="rounded bg-paper-deep px-1 font-mono">N</kbd>
           </button>
@@ -165,7 +165,7 @@ export default function Captura() {
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 40, opacity: 0 }}
             transition={spring}
-            className="fixed bottom-24 right-8 z-50 flex w-[360px] items-center gap-4 rounded-xl border border-line bg-surface p-4 shadow-lift"
+            className="fixed bottom-24 right-8 z-50 flex w-[360px] items-center gap-4 rounded-2xl border border-line bg-surface p-4 shadow-lift"
           >
             <StatusRing status={status[live.id]} size={46}>
               <Avatar st={live} size={36} />
@@ -178,7 +178,7 @@ export default function Captura() {
             </div>
             <Link
               href={`/avaliacao/${PROVA.id}/correcao?aluno=${live.id}`}
-              className="flex items-center gap-1 rounded-lg bg-ink px-3 py-2 text-xs font-semibold text-white"
+              className="flex items-center gap-1 rounded-full bg-ink px-3 py-2 text-xs font-semibold text-white"
             >
               Ver
             </Link>
