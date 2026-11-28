@@ -151,6 +151,8 @@ export type Answer = {
   path?: string[]; // do conteúdo até a raiz
   misconception?: string;
   citacao?: string;
+  enunciado?: string; // prova real: enunciado lido da foto
+  questaoSkill?: string | null; // prova real: conteúdo cobrado (null = desconhecido)
 };
 
 export type Student = {
