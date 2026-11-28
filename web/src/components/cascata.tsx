@@ -255,8 +255,9 @@ function Roteiro({ plano, p, students }: { plano: PlanoAulas; p: PassoCascata; s
               Roteiro · <span className="tabular-nums">{minutos}</span> min
             </p>
             <ol className="mt-2 flex flex-col divide-y divide-line">
-              {momentos.map((m) => (
-                <li key={m.nome} className="grid grid-cols-[56px_1fr] gap-3 py-3">
+              {/* o texto vem do agente e pode repetir (ex.: dois "Desenvolvimento"): a chave é a posição */}
+              {momentos.map((m, i) => (
+                <li key={`${i}-${m.nome}`} className="grid grid-cols-[56px_1fr] gap-3 py-3">
                   <span className="pt-0.5 text-sm tabular-nums text-ink-faint">{m.minutos} min</span>
                   <div>
                     <p className="flex items-center gap-2 text-sm font-semibold">
@@ -299,8 +300,8 @@ function Roteiro({ plano, p, students }: { plano: PlanoAulas; p: PassoCascata; s
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-faint">Erros para esperar</p>
           <ul className="mt-2 flex flex-col gap-1.5 text-sm">
-            {erros.map((e) => (
-              <li key={e.erro} className="flex gap-2">
+            {erros.map((e, i) => (
+              <li key={`${i}-${e.erro}`} className="flex gap-2">
                 <span className="mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full bg-pen" />
                 {e.erro}
               </li>
@@ -314,16 +315,16 @@ function Roteiro({ plano, p, students }: { plano: PlanoAulas; p: PassoCascata; s
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-faint">Para checar no quadro</p>
             <ul className="mt-2 flex flex-col gap-1.5 font-mono text-[13px] text-ink-soft">
-              {c.checagem.map((q) => (
-                <li key={q}>{q}</li>
+              {c.checagem.map((q, i) => (
+                <li key={`${i}-${q}`}>{q}</li>
               ))}
             </ul>
           </div>
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.12em] text-ink-faint">Para preparar</p>
             <ul className="mt-2 flex flex-col gap-1.5 text-sm text-ink-soft">
-              {c.preparo.map((q) => (
-                <li key={q}>{q}</li>
+              {c.preparo.map((q, i) => (
+                <li key={`${i}-${q}`}>{q}</li>
               ))}
             </ul>
           </div>
