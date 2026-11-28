@@ -8,7 +8,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { LIVE_STUDENT_ID, PROVA, STUDENTS } from "./data";
 import { STUDENT, type Student } from "./data";
-import { enviarProva, garantirVinculo, retirarFotosPendentes, urlResultado, type AvaliacaoDemo, type CorrecaoProva } from "./api";
+import { aoGuardarFotos, enviarProva, garantirVinculo, retirarFotosPendentes, urlResultado, type AvaliacaoDemo, type CorrecaoProva } from "./api";
 import { paraAluno } from "./adaptar";
 
 export type ExamStatus = "aguardando" | "recebida" | "lendo" | "corrigindo" | "pronta";
@@ -198,10 +198,14 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     }
   }, [enviarFoto]);
 
-  // fotos escolhidas antes de abrir esta tela (modal de nova avaliação)
+  // fotos escolhidas no modal de nova avaliação: as de antes de abrir esta tela e as que chegarem depois
   useEffect(() => {
-    const pendentes = retirarFotosPendentes();
-    if (pendentes.length) void enviarFotos(pendentes);
+    const consumir = () => {
+      const pendentes = retirarFotosPendentes();
+      if (pendentes.length) void enviarFotos(pendentes);
+    };
+    consumir();
+    return aoGuardarFotos(consumir);
   }, [enviarFotos]);
 
   const tentarDeNovo = useCallback(() => {
