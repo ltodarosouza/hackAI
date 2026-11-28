@@ -19,9 +19,10 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
 
 function Workspace({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { envios, status } = useDemo();
-  const recebidas = envios.length;
-  const corrigidas = envios.filter((e) => status[e.id] === "pronta").length;
+  const { envios, status, demos } = useDemo();
+  const simulados = demos.filter((d) => !envios.some((e) => e.aluno.id === d.id));
+  const recebidas = envios.length + simulados.length;
+  const corrigidas = envios.filter((e) => status[e.id] === "pronta").length + simulados.filter((d) => status[d.id] === "pronta").length;
   const total = Math.max(TURMA_ROSTER.length, recebidas);
 
   return (

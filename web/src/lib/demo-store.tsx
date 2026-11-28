@@ -196,9 +196,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const livre = (id: string) =>
       !enviosRef.current.some((e) => e.aluno.id === id) && !(id !== slot && emEnvio.current.has(id));
     // Ordem: seleção explícita; aluno lido no cabeçalho (se livre); próximo aluno da turma sem prova.
-    // Simulados não são escolhidos pela ordem, só por seleção explícita ou pelo nome.
+    // Simulados só recebem foto por seleção explícita: nome lido e ordem os ignoram.
     const escolhido = alunoExplicito
-      ?? (identificado && livre(identificado) ? identificado : undefined)
+      ?? (identificado && livre(identificado) && !DEMO_IDS.has(identificado) ? identificado : undefined)
       ?? TURMA_ROSTER.find((a) => livre(a.id) && !DEMO_IDS.has(a.id))?.id;
     // Só sobra o id do envio quando não há aluno livre (ou o explícito já tem foto: duplicada).
     const duplicadoExplicito = !!alunoExplicito && enviosRef.current.some((e) => e.aluno.id === alunoExplicito);
