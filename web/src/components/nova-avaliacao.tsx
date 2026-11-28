@@ -10,6 +10,7 @@ import { Camera, Plus, Smartphone, Upload } from "lucide-react";
 import { PROVA } from "@/lib/data";
 import { alunosDaTurma, useConta } from "@/lib/conta";
 import { guardarFotosPendentes } from "@/lib/api";
+import { corDaTurma, rotaProvaDemo } from "@/lib/rotas";
 import { useCaptureUrl, useIsMobile } from "@/lib/use-mobile";
 import { Modal } from "./modal";
 import { Button, cx } from "./ui";
@@ -19,12 +20,15 @@ export function NovaAvaliacaoButton({
   className,
   label = "Nova avaliação",
   abrirAoCarregar = false,
+  turmaId,
 }: {
   variant?: "primary" | "soft" | "ghost";
   className?: string;
   label?: string;
   /** abre o modal assim que a tela carrega (vindo do "Nova avaliação" do Início) */
   abrirAoCarregar?: boolean;
+  /** turma já escolhida (ex.: dentro de /t/<turma>); se vier, o modal não mostra a grade de turmas */
+  turmaId?: string;
 }) {
   const [open, setOpen] = useState(abrirAoCarregar);
   return (
@@ -32,12 +36,12 @@ export function NovaAvaliacaoButton({
       <Button variant={variant} onClick={() => setOpen(true)} className={className}>
         <Plus size={16} /> {label}
       </Button>
-      <NovaAvaliacaoModal open={open} onClose={() => setOpen(false)} />
+      <NovaAvaliacaoModal open={open} onClose={() => setOpen(false)} turmaId={turmaId} />
     </>
   );
 }
 
-function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+function NovaAvaliacaoModal({ open, onClose, turmaId }: { open: boolean; onClose: () => void; turmaId?: string }) {
   const mobile = useIsMobile();
   const router = useRouter();
   const url = useCaptureUrl(PROVA.id);
@@ -45,7 +49,8 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
   const [titulo, setTitulo] = useState(PROVA.titulo);
   const turmas = useConta().conta?.turmas ?? [];
   const [escolhida, setTurma] = useState<string | null>(null);
-  const turma = escolhida ?? turmas[0]?.id;
+  const turma = turmaId ?? escolhida ?? turmas[0]?.id;
+  const nomeTurma = turmas.find((t) => t.id === turma)?.nome ?? turma;
 
   const enviarDoComputador = (e: React.ChangeEvent<HTMLInputElement>) => {
     const fotos = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
@@ -53,7 +58,7 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
     if (!fotos.length) return;
     guardarFotosPendentes(fotos);
     fechar();
-    router.push(`/avaliacao/${PROVA.id}/captura`);
+    router.push(rotaProvaDemo("captura"));
   };
 
   const fechar = () => {
@@ -73,7 +78,9 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
       {etapa === "dados" ? (
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Nova avaliação</p>
-          <h2 className="mt-1 font-display text-[26px] font-medium tracking-tight">Qual prova você vai corrigir?</h2>
+          <h2 className="mt-1 font-display text-[26px] font-medium tracking-tight">
+            {turmaId ? `Nova prova na ${nomeTurma}` : "Qual prova você vai corrigir?"}
+          </h2>
 
           <label className="mt-6 block text-sm font-medium">
             Título
@@ -85,21 +92,31 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
           </label>
 
           <p className="mt-5 text-sm font-medium">Turma</p>
-          <div className="mt-1.5 grid grid-cols-3 gap-2">
-            {turmas.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => setTurma(t.id)}
-                className={cx(
-                  "rounded-2xl border px-3 py-2.5 text-left transition-colors",
-                  turma === t.id ? "border-ink bg-ink text-white" : "border-line bg-paper hover:border-line-strong",
-                )}
-              >
-                <span className="block font-display text-lg font-medium leading-none">{t.nome}</span>
-                <span className={cx("text-[11px]", turma === t.id ? "text-white/70" : "text-ink-faint")}>{alunosDaTurma(t) ? `${alunosDaTurma(t)} alunos` : "sem alunos ainda"}</span>
-              </button>
-            ))}
-          </div>
+          {turmaId ? (
+            <div className="mt-1.5 flex items-center gap-2 rounded-2xl border border-line bg-paper px-3.5 py-2.5">
+              <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: corDaTurma(turmaId) }} />
+              <span className="font-display text-lg font-medium leading-none">{nomeTurma}</span>
+            </div>
+          ) : (
+            <div className="mt-1.5 grid grid-cols-3 gap-2">
+              {turmas.map((t) => (
+                <button
+                  key={t.id}
+                  onClick={() => setTurma(t.id)}
+                  className={cx(
+                    "rounded-2xl border px-3 py-2.5 text-left transition-colors",
+                    turma === t.id ? "border-ink bg-ink text-white" : "border-line bg-paper hover:border-line-strong",
+                  )}
+                >
+                  <span className="flex items-center gap-2 font-display text-lg font-medium leading-none">
+                    <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: corDaTurma(t.id) }} />
+                    {t.nome}
+                  </span>
+                  <span className={cx("text-[11px]", turma === t.id ? "text-white/70" : "text-ink-faint")}>{alunosDaTurma(t) ? `${alunosDaTurma(t)} alunos` : "sem alunos ainda"}</span>
+                </button>
+              ))}
+            </div>
+          )}
 
           <Button variant="primary" onClick={continuar} className="mt-7 w-full justify-center py-3">
             {mobile ? (
@@ -120,7 +137,8 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
           <p className="mx-auto mt-1.5 max-w-[340px] text-sm text-ink-soft">
             A câmera abre no celular. Cada foto chega aqui e é corrigida na hora.
           </p>
-          <div className="mx-auto mt-6 w-fit rounded-2xl border border-line bg-white p-4 shadow-card">
+          <p className="mt-5 text-sm text-ink-soft">Turma {nomeTurma}</p>
+          <div className="mx-auto mt-3 w-fit rounded-2xl border border-line bg-white p-4 shadow-card">
             {url ? <QRCodeSVG value={url} size={200} fgColor="#1b2340" level="M" /> : <div className="h-[200px] w-[200px]" />}
           </div>
           <p className="mt-3 truncate font-mono text-[11px] text-ink-faint">{url}</p>
@@ -129,7 +147,7 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
               variant="primary"
               onClick={() => {
                 fechar();
-                router.push(`/avaliacao/${PROVA.id}/captura`);
+                router.push(rotaProvaDemo("captura"));
               }}
               className="w-full justify-center py-3"
             >

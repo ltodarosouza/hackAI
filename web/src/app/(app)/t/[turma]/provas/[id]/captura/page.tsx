@@ -10,6 +10,7 @@ import { Fita, POSTIT, etapa } from "@/components/mesa";
 import { useDemo, type EnvioReal, type PreviaEnvio } from "@/lib/demo-store";
 import { PENDENTES, PROVA, STUDENTS, TURMA_ROSTER, type Pendente, type Student } from "@/lib/data";
 import { useCaptureUrl } from "@/lib/use-mobile";
+import { rotaProvaDemo } from "@/lib/rotas";
 import { ExamThumb } from "@/components/exam-paper";
 import { Modal } from "@/components/modal";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
@@ -60,12 +61,12 @@ function Captura() {
 
   const liveEnvio = envios.find((envio) => envio.id === chegou || envio.aluno.id === chegou);
   const alunoCorrecao = alunoAtalho ?? liveEnvio?.aluno.id ?? envios[envios.length - 1]?.aluno.id;
-  const correcaoHref = `/avaliacao/${PROVA.id}/correcao${alunoCorrecao ? `?aluno=${encodeURIComponent(alunoCorrecao)}` : ""}`;
+  const correcaoHref = `${rotaProvaDemo("correcao")}${alunoCorrecao ? `?aluno=${encodeURIComponent(alunoCorrecao)}` : ""}`;
   const capturaUrl =
     url && alunoSelecionadoId
       ? (() => {
           const destino = new URL(url);
-          destino.pathname = `/avaliacao/${PROVA.id}/captura`;
+          destino.pathname = rotaProvaDemo("captura");
           destino.searchParams.set("aluno", alunoSelecionadoId);
           return destino.toString();
         })()
@@ -584,7 +585,7 @@ function Pilha({
             </div>
           ))}
           {folhas.map((f) => (
-            <Link key={f.id} href={`/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(f.id)}`} className="group block" aria-label={`${f.aluno.nome}${f.fotos.length > 1 ? `, ${f.fotos.length} folhas` : ""}: ${f.pendente ? "aguardando correção" : etapa(f.s)}`}>
+            <Link key={f.id} href={`${rotaProvaDemo("correcao")}?aluno=${encodeURIComponent(f.id)}`} className="group block" aria-label={`${f.aluno.nome}${f.fotos.length > 1 ? `, ${f.fotos.length} folhas` : ""}: ${f.pendente ? "aguardando correção" : etapa(f.s)}`}>
               <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 200, damping: 22 }}>
                 <Leque aluno={f.aluno} fotos={f.fotos} corrigida={f.s === "pronta"} />
               </motion.div>

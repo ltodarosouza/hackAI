@@ -1,15 +1,32 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useId, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { BookOpen, Home, LogOut, Menu, PanelLeftClose, PanelLeftOpen, X } from "lucide-react";
-import { PROVA } from "@/lib/data";
-import { alunosDaTurma, useConta } from "@/lib/conta";
+import {
+  Check,
+  ChevronsUpDown,
+  FileText,
+  GraduationCap,
+  Home,
+  LogOut,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plus,
+  Users,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { alunosDaTurma, useConta, type Turma } from "@/lib/conta";
+import { corDaTurma, rotaAlunos, rotaGrupos, rotaTurma, useTurmaAtual } from "@/lib/rotas";
+import { NovaTurmaButton } from "./nova-turma";
 import { cx, spring } from "./ui";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+const LARGURA_MENU = 264;
 
 export function Logo({ compact }: { compact?: boolean }) {
   return (
@@ -25,6 +42,16 @@ export function Logo({ compact }: { compact?: boolean }) {
       {!compact && <span className="font-display text-[22px] font-semibold tracking-tight">Raiz</span>}
     </Link>
   );
+}
+
+/** sigla curta da turma para os quadradinhos: "2º B" → "2ºB" */
+const sigla = (nome: string) => nome.replace(/\s+/g, "").slice(0, 4);
+
+/** "12 alunos", "1 aluno" ou "sem alunos" */
+function contaAlunos(t: Turma) {
+  const n = alunosDaTurma(t);
+  if (n === 0) return "sem alunos";
+  return n === 1 ? "1 aluno" : `${n} alunos`;
 }
 
 const STORAGE_KEY = "raiz:sidebar-recolhida";
@@ -57,16 +84,25 @@ export function Sidebar() {
         collapsed ? "px-3" : "px-4",
       )}
     >
-      <Suspense fallback={null}>
-        <SidebarContent pillId="nav-pill" collapsed={collapsed} onToggle={toggle} />
-      </Suspense>
+      <SidebarContent pillId="nav-pill" collapsed={collapsed} onToggle={toggle} />
     </motion.aside>
+  );
+}
+
+/** chip com a cor e o nome da turma atual, para o celular mostrar onde o professor está */
+function ChipTurma({ turma }: { turma: Turma }) {
+  return (
+    <span className="flex min-w-0 max-w-[9.5rem] items-center gap-1.5 rounded-full border border-line bg-surface px-2.5 py-1 text-xs font-semibold text-ink">
+      <span aria-hidden className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ backgroundColor: corDaTurma(turma.id) }} />
+      <span className="truncate">{turma.nome}</span>
+    </span>
   );
 }
 
 /** celular/tablet: barra no topo com menu em gaveta */
 export function MobileBar() {
   const path = usePathname();
+  const { turma, daUrl } = useTurmaAtual();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [path]);
   useEffect(() => {
@@ -78,12 +114,15 @@ export function MobileBar() {
 
   return (
     <div className="no-print lg:hidden">
-      <div className="flex items-center justify-between border-b border-line bg-paper px-4 py-3">
-        <Logo />
+      <div className="flex items-center justify-between gap-3 border-b border-line bg-paper px-4 py-3">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <Logo />
+          {daUrl && turma && <ChipTurma turma={turma} />}
+        </div>
         <button
           onClick={() => setOpen(true)}
           aria-label="Abrir menu"
-          className={cx("grid h-11 w-11 place-items-center rounded-full border border-line bg-surface text-ink-soft hover:text-ink", FOCUS)}
+          className={cx("grid h-11 w-11 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink-soft hover:text-ink", FOCUS)}
         >
           <Menu size={19} />
         </button>
@@ -115,9 +154,7 @@ export function MobileBar() {
               >
                 <X size={18} />
               </button>
-              <Suspense fallback={null}>
-                <SidebarContent pillId="nav-pill-mobile" />
-              </Suspense>
+              <SidebarContent pillId="nav-pill-mobile" />
             </motion.aside>
           </>
         )}
@@ -126,17 +163,195 @@ export function MobileBar() {
   );
 }
 
-const ETAPAS = [
-  { slug: "captura", label: "Captura" },
-  { slug: "correcao", label: "Correção" },
-  { slug: "mapa", label: "Mapa da turma" },
-  { slug: "grupos", label: "Grupos" },
-  { slug: "relatorio", label: "Relatório" },
-];
+/**
+ * Seletor de turma (estilo "trocar de workspace"). Ao clicar, abre uma lista
+ * com todas as turmas da conta e o botão de nova turma.
+ */
+function SeletorTurma({
+  turma,
+  turmas,
+  daUrl,
+  collapsed,
+}: {
+  turma: Turma | null;
+  turmas: Turma[];
+  daUrl: boolean;
+  collapsed: boolean;
+}) {
+  const path = usePathname();
+  const [aberto, setAberto] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuId = useId();
+
+  // o menu é portal no <body> (a barra lateral tem backdrop-blur, que prenderia o "fixed")
+  const abrir = () => {
+    const r = triggerRef.current?.getBoundingClientRect();
+    if (r) {
+      setPos(
+        collapsed
+          ? {
+              top: Math.max(8, Math.min(r.top, window.innerHeight - 320)),
+              left: Math.min(r.right + 8, window.innerWidth - LARGURA_MENU - 8),
+            }
+          : {
+              top: r.bottom + 8,
+              left: Math.max(8, Math.min(r.left, window.innerWidth - LARGURA_MENU - 8)),
+            },
+      );
+    }
+    setAberto(true);
+  };
+
+  // fecha ao trocar de página ou ao recolher/expandir a barra
+  useEffect(() => setAberto(false), [path, collapsed]);
+
+  // fecha com Esc e com clique fora; enquanto um modal (ex.: "Nova turma") estiver aberto, não reage
+  useEffect(() => {
+    if (!aberto) return;
+    const dentro = (alvo: EventTarget | null) =>
+      !!alvo && ((wrapRef.current?.contains(alvo as Node) ?? false) || (menuRef.current?.contains(alvo as Node) ?? false));
+    const modalAberto = () => Array.from(document.querySelectorAll("[aria-modal]")).some((el) => !el.contains(wrapRef.current));
+
+    const onDown = (e: PointerEvent) => {
+      if (!dentro(e.target) && !modalAberto()) setAberto(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || modalAberto()) return;
+      // captura no window: fecha só o menu, sem fechar também a gaveta do celular
+      e.stopPropagation();
+      setAberto(false);
+      triggerRef.current?.focus();
+    };
+    const onScroll = (e: Event) => {
+      if (!dentro(e.target)) setAberto(false);
+    };
+    const onResize = () => setAberto(false);
+
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey, true);
+    window.addEventListener("scroll", onScroll, true);
+    window.addEventListener("resize", onResize);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey, true);
+      window.removeEventListener("scroll", onScroll, true);
+      window.removeEventListener("resize", onResize);
+    };
+  }, [aberto]);
+
+  const cor = turma ? corDaTurma(turma.id) : undefined;
+  const rotuloTrigger = turma ? `Turma ${turma.nome}, trocar de turma` : "Criar turma";
+
+  return (
+    <div ref={wrapRef} className="relative">
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => (aberto ? setAberto(false) : abrir())}
+        aria-haspopup="true"
+        aria-expanded={aberto}
+        aria-controls={aberto ? menuId : undefined}
+        title={collapsed ? rotuloTrigger : undefined}
+        style={collapsed && cor ? { backgroundColor: cor } : undefined}
+        className={cx(
+          "transition-colors",
+          collapsed
+            ? "grid h-11 w-11 place-items-center rounded-xl border border-line bg-surface text-[11px] font-bold text-ink hover:border-line-strong"
+            : "flex min-h-11 w-full items-center gap-3 rounded-2xl border border-line bg-surface p-3 text-left hover:border-line-strong",
+          FOCUS,
+        )}
+      >
+        {collapsed ? (
+          <>
+            <span className="leading-none">{turma ? sigla(turma.nome) : <Plus size={18} aria-hidden />}</span>
+            <span className="sr-only">{rotuloTrigger}</span>
+          </>
+        ) : (
+          <>
+            <span
+              aria-hidden
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-paper-deep text-xs font-bold text-ink"
+              style={cor ? { backgroundColor: cor } : undefined}
+            >
+              {turma ? sigla(turma.nome) : <Plus size={16} />}
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Turma</span>
+              <span className="block truncate font-display text-[19px] font-semibold tracking-tight text-ink">
+                {turma ? turma.nome : "Nenhuma"}
+              </span>
+              <span className="block text-xs text-ink-faint">{turma ? contaAlunos(turma) : "crie a primeira turma"}</span>
+            </span>
+            <ChevronsUpDown size={16} className="shrink-0 text-ink-faint" aria-hidden />
+          </>
+        )}
+      </button>
+
+      {aberto &&
+        pos &&
+        createPortal(
+          <div
+            ref={menuRef}
+            id={menuId}
+            style={{ top: pos.top, left: pos.left, width: LARGURA_MENU }}
+            className="fixed z-[80] max-h-[70vh] overflow-y-auto rounded-2xl border border-line bg-surface p-2 shadow-lift"
+          >
+            <p className="px-2.5 pb-1.5 pt-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Suas turmas</p>
+            {turmas.length === 0 && <p className="px-2.5 pb-2 text-sm text-ink-soft">Você ainda não tem turmas.</p>}
+            <ul className="flex flex-col gap-0.5">
+              {turmas.map((t) => {
+                const atual = turma?.id === t.id;
+                return (
+                  <li key={t.id}>
+                    <Link
+                      href={rotaTurma(t.id)}
+                      aria-current={atual ? "true" : undefined}
+                      onClick={() => setAberto(false)}
+                      className={cx(
+                        "flex min-h-11 items-center gap-3 rounded-xl px-2.5 text-sm transition-colors hover:bg-paper-deep",
+                        atual ? "font-semibold text-ink" : "text-ink-soft hover:text-ink",
+                        FOCUS,
+                      )}
+                    >
+                      <span
+                        aria-hidden
+                        className="grid h-7 w-7 shrink-0 place-items-center rounded-lg text-[10px] font-bold text-ink"
+                        style={{ backgroundColor: corDaTurma(t.id) }}
+                      >
+                        {sigla(t.nome)}
+                      </span>
+                      <span className="min-w-0 flex-1 leading-tight">
+                        <span className="block truncate">{t.nome}</span>
+                        <span className="block text-xs font-normal text-ink-faint">{contaAlunos(t)}</span>
+                      </span>
+                      {atual && (
+                        <>
+                          <Check size={16} className="shrink-0 text-ink" aria-hidden />
+                          <span className="sr-only">(turma atual)</span>
+                        </>
+                      )}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mt-1 border-t border-line pt-1">
+              <NovaTurmaButton variant="ghost" className="w-full justify-start" />
+            </div>
+          </div>,
+          document.body,
+        )}
+    </div>
+  );
+}
 
 function SidebarContent({ pillId, collapsed = false, onToggle }: { pillId: string; collapsed?: boolean; onToggle?: () => void }) {
   const path = usePathname();
   const { conta, sair } = useConta();
+  const { turma, daUrl } = useTurmaAtual();
   const turmas = conta?.turmas ?? [];
   const iniciais = (conta?.nome ?? "")
     .split(" ")
@@ -144,31 +359,37 @@ function SidebarContent({ pillId, collapsed = false, onToggle }: { pillId: strin
     .map((p) => p[0])
     .join("")
     .toUpperCase();
-  const turmaId = useSearchParams().get("turma");
-  const emLista = path === "/avaliacoes";
-  const emAvaliacao = path.startsWith("/avaliacao/");
-  const base = `/avaliacao/${PROVA.id}`;
+  const cor = turma ? corDaTurma(turma.id) : undefined;
 
-  const itens = [
-    { href: "/avaliacoes", label: "Todas", todas: true },
-    ...ETAPAS.map((e) => ({ href: `${base}/${e.slug}`, label: e.label, todas: false })),
-  ];
-  const ativoDe = (it: (typeof itens)[number]) => (it.todas ? emLista && !turmaId : path === it.href);
-  const secaoAtiva = (emLista && !turmaId) || emAvaliacao;
+  // itens da turma escolhida; só ficam marcados quando a URL é de fato desta turma
+  type ItemTurma = { href: string; label: string; icon: LucideIcon; ativo: boolean };
+  const itensTurma: ItemTurma[] = turma
+    ? [
+        {
+          href: rotaTurma(turma.id),
+          label: "Provas",
+          icon: FileText,
+          ativo: daUrl && (path === rotaTurma(turma.id) || path.startsWith(`/t/${turma.id}/provas/`)),
+        },
+        { href: rotaGrupos(turma.id), label: "Grupos", icon: Users, ativo: daUrl && path === rotaGrupos(turma.id) },
+        { href: rotaAlunos(turma.id), label: "Alunos", icon: GraduationCap, ativo: daUrl && path === rotaAlunos(turma.id) },
+      ]
+    : [];
 
   const linha = (ativa: boolean) =>
     cx(
       "relative flex min-h-11 items-center rounded-xl text-sm transition-colors",
-      collapsed ? "justify-center" : "gap-3 px-3",
+      collapsed ? "w-11 justify-center" : "gap-3 px-3",
       ativa ? "font-semibold text-ink" : "text-ink-soft hover:bg-paper-deep hover:text-ink",
       FOCUS,
     );
-  // marcador do item atual: uma barrinha de tinta na borda esquerda que desliza entre os itens
-  const marca = (
+  // marcador do item atual: uma barrinha de tinta que desliza entre os itens
+  // (na navegação da turma ela cai sobre a linha colorida à esquerda)
+  const marca = (pos: string) => (
     <motion.span
       layoutId={`${pillId}-marca`}
       aria-hidden
-      className="absolute bottom-2.5 left-0 top-2.5 w-[3px] rounded-full bg-ink"
+      className={cx("absolute bottom-2.5 top-2.5 w-[3px] rounded-full bg-ink", pos)}
       transition={spring}
     />
   );
@@ -190,111 +411,51 @@ function SidebarContent({ pillId, collapsed = false, onToggle }: { pillId: strin
         )}
       </div>
 
-      <nav aria-label="Principal" className="flex flex-col gap-1">
-        <Link href="/" aria-current={path === "/" ? "page" : undefined} title={collapsed ? "Início" : undefined} className={linha(path === "/")}>
-          {path === "/" && marca}
+      <nav aria-label="Principal" className={cx("flex flex-col gap-1", collapsed && "items-center")}>
+        <Link
+          href="/"
+          aria-current={path === "/" ? "page" : undefined}
+          title={collapsed ? "Início" : undefined}
+          className={linha(path === "/")}
+        >
+          {path === "/" && marca("left-0")}
           <Home size={18} className="relative shrink-0" aria-hidden />
           {collapsed ? <span className="sr-only">Início</span> : <span className="relative">Início</span>}
         </Link>
+      </nav>
 
-        {collapsed ? (
-          <Link
-            href="/avaliacoes"
-            aria-current={secaoAtiva ? "page" : undefined}
-            title="Avaliações"
-            className={linha(secaoAtiva)}
+      <div className={cx("flex flex-col", collapsed ? "items-center gap-2" : "gap-3")}>
+        <SeletorTurma turma={turma} turmas={turmas} daUrl={daUrl} collapsed={collapsed} />
+
+        {turma && (
+          <nav
+            aria-label={`Navegação da turma ${turma.nome}`}
+            className={cx(
+              "flex flex-col gap-0.5",
+              // fio colorido ligando os itens à turma escolhida
+              collapsed ? "items-center" : "ml-[18px] border-l-2 pl-3",
+            )}
+            style={!collapsed && cor ? { borderColor: cor } : undefined}
           >
-            {secaoAtiva && marca}
-            <BookOpen size={18} className="relative shrink-0" aria-hidden />
-            <span className="sr-only">Avaliações</span>
-          </Link>
-        ) : (
-          <div role="group" aria-labelledby={`${pillId}-aval`}>
-            {/* rótulo do grupo: não clica, a cascata fica sempre à vista */}
-            <p className="flex min-h-11 items-center gap-3 px-3 text-sm font-medium text-ink">
-              <BookOpen size={18} className="shrink-0" aria-hidden />
-              <span id={`${pillId}-aval`}>Avaliações</span>
-            </p>
-
-            <ul>
-              {itens.map((it, i) => {
-                const ativo = ativoDe(it);
-                const ultimo = i === itens.length - 1;
-                return (
-                  <li key={it.label} className="relative">
-                    {/* linha de árvore: tronco vertical + cotovelo arredondado até o item */}
-                    <span
-                      aria-hidden
-                      className={cx(
-                        "absolute left-[21px] top-0 h-1/2 w-3 rounded-bl-xl border-b border-l transition-colors",
-                        ativo ? "border-ink" : "border-line-strong",
-                      )}
-                    />
-                    {!ultimo && <span aria-hidden className="absolute bottom-0 left-[21px] top-1/2 w-px bg-line-strong" />}
-                    <Link
-                      href={it.href}
-                      aria-current={ativo ? "page" : undefined}
-                      className={cx(
-                        "relative ml-9 flex min-h-11 items-center rounded-xl px-3 text-sm transition-colors",
-                        ativo ? "font-semibold text-ink" : "text-ink-soft hover:bg-paper-deep hover:text-ink",
-                        FOCUS,
-                      )}
-                    >
-                      {ativo && marca}
-                      {it.label}
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
+            {itensTurma.map((it) => {
+              const Icone = it.icon;
+              return (
+                <Link
+                  key={it.label}
+                  href={it.href}
+                  aria-current={it.ativo ? "page" : undefined}
+                  title={collapsed ? it.label : undefined}
+                  className={linha(it.ativo)}
+                >
+                  {it.ativo && marca(collapsed ? "left-0" : "-left-[14px]")}
+                  <Icone size={18} className="relative shrink-0" aria-hidden />
+                  {collapsed ? <span className="sr-only">{it.label}</span> : <span className="relative">{it.label}</span>}
+                </Link>
+              );
+            })}
+          </nav>
         )}
-      </nav>
-
-      <nav aria-labelledby={`${pillId}-turmas`}>
-        {collapsed ? (
-          <span id={`${pillId}-turmas`} className="sr-only">Turmas</span>
-        ) : (
-          <p id={`${pillId}-turmas`} className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-faint">
-            Turmas
-          </p>
-        )}
-        <div className="flex flex-col gap-0.5">
-          {turmas.map((t) => {
-            const active = emLista && turmaId === t.id;
-            const emAndamento = t.nome === PROVA.turma;
-            const n = alunosDaTurma(t);
-            return (
-              <Link
-                key={t.id}
-                href={`/avaliacoes?turma=${t.id}`}
-                aria-current={active ? "page" : undefined}
-                title={collapsed ? t.nome : undefined}
-                className={cx(
-                  "relative flex min-h-11 items-center rounded-xl text-sm transition-colors",
-                  collapsed ? "justify-center" : "justify-between px-3",
-                  active ? "font-semibold text-ink" : "text-ink-soft hover:bg-paper-deep hover:text-ink",
-                  FOCUS,
-                )}
-              >
-                {active && marca}
-                <span className="flex items-center gap-2.5">
-                  {/* amarelo = tem prova em andamento (e o texto diz o mesmo para leitores de tela) */}
-                  <span className={cx("h-2 w-2 rounded-full", emAndamento ? "bg-amber" : "bg-line-strong")} aria-hidden />
-                  <span className={collapsed ? "text-xs" : undefined}>{collapsed ? t.nome.replace(" ", "") : t.nome}</span>
-                  {emAndamento && <span className="sr-only">, prova em andamento</span>}
-                </span>
-                {!collapsed && (
-                  <span className="text-xs tabular-nums text-ink-faint" title={n ? `${n} alunos` : "Sem alunos ainda"}>
-                    {n || "—"}
-                    {n > 0 && <span className="sr-only"> alunos</span>}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
-        </div>
-      </nav>
+      </div>
 
       <div className={cx("mt-auto flex items-center", collapsed ? "flex-col gap-2" : "card gap-3 p-3")}>
         <span

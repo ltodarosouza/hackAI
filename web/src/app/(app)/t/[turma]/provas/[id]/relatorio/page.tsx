@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { GROUPS, PROVA, SKILL, STUDENTS, groupOf, haQuanto, heatColor, serieLabel } from "@/lib/data";
 import { Button, SectionTitle, SkillChip, cx, softSpring, spring } from "@/components/ui";
 import { CRESCER, Conta, Ficha, POSTIT, PenCircle, assentou } from "@/components/mesa";
+import { rotaProvaDemo } from "@/lib/rotas";
 
 // cores dos grupos vindas dos tokens atuais (a paleta mudou no design.md)
 const TONE_HEX = { pen: "var(--color-pen)", amber: "var(--color-amber)", brand: "var(--color-brand)", sage: "var(--color-sage)" } as const;
@@ -199,7 +200,7 @@ function GruposBar() {
     <motion.div {...enter(5)} className="card mt-5 p-7">
       <div className="flex items-center justify-between">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Grupos de recomposição</p>
-        <Link href={`/avaliacao/${PROVA.id}/grupos`} className="no-print text-sm font-semibold text-brand hover:underline">
+        <Link href={`${rotaProvaDemo("grupos")}`} className="no-print text-sm font-semibold text-brand hover:underline">
           Abrir grupos
         </Link>
       </div>

@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Plus } from "lucide-react";
 import { ANTERIORES, PENDENTES, PROVA, STUDENTS } from "@/lib/data";
 import { ExamThumb } from "@/components/exam-paper";
+import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 import { Counter, SegmentedBar, cx, softSpring } from "@/components/ui";
-import { useConta } from "@/lib/conta";
+import { alunosDaTurma, turmaId, useConta } from "@/lib/conta";
+import { corDaTurma, rotaProvaDemo, rotaTurma } from "@/lib/rotas";
 
 const MAX_VISIVEIS = 6;
 const PEN = "#d9412f";
@@ -80,6 +81,7 @@ const tilt = (i: number) => [-1.4, 0.9, -0.6, 1.2, -1, 0.7][i % 6];
 export default function Inicio() {
   const { conta } = useConta();
   const primeiroNome = conta?.nome.split(" ")[0];
+  const turmas = conta?.turmas ?? [];
 
   // mais recente primeiro, agrupado pela data de aplicação da prova
   const visiveis = [...PENDENTES]
@@ -94,8 +96,6 @@ export default function Inicio() {
     if (g) g.itens.push({ p, idx });
     else grupos.push({ data: p.data, itens: [{ p, idx }] });
   });
-  const base = `/avaliacao/${PROVA.id}`;
-
   const aguardando = PENDENTES.reduce(
     (n, p) => n + p.capturadas - p.revisadas,
     0,
@@ -201,6 +201,56 @@ export default function Inicio() {
           ))}
         </div>
 
+        {/* suas turmas: cada uma leva às provas, grupos e alunos dela */}
+        {turmas.length > 0 && (
+          <motion.section
+            initial="hidden"
+            animate="show"
+            custom={3}
+            variants={fadeUp}
+            className="mt-12"
+          >
+            <h2 className="mb-4 font-display text-2xl font-medium tracking-tight">
+              Suas turmas
+            </h2>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+              {turmas.map((t) => {
+                const alunos = alunosDaTurma(t);
+                const emAndamento = PENDENTES.some((p) => p.turma === t.nome);
+                return (
+                  <Link key={t.id} href={rotaTurma(t.id)} className="group block min-h-11">
+                    <motion.div
+                      whileHover={{ y: -3 }}
+                      transition={softSpring}
+                      className="card relative h-full overflow-hidden px-5 pb-5 pt-7"
+                    >
+                      {/* faixa no topo, na cor da turma */}
+                      <span
+                        aria-hidden
+                        className="absolute inset-x-0 top-0 h-2"
+                        style={{ background: corDaTurma(t.id) }}
+                      />
+                      <p className="font-display text-2xl font-medium leading-tight tracking-tight">
+                        {t.nome}
+                      </p>
+                      <p className="mt-1 text-sm text-ink-soft">
+                        {alunos > 0
+                          ? `${alunos} ${alunos === 1 ? "aluno" : "alunos"}`
+                          : "sem alunos ainda"}
+                      </p>
+                      {emAndamento && (
+                        <p className="mt-2 text-sm font-medium text-amber">
+                          prova em andamento
+                        </p>
+                      )}
+                    </motion.div>
+                  </Link>
+                );
+              })}
+            </div>
+          </motion.section>
+        )}
+
         {/* ação principal: a pilha de provas na mesa */}
         <motion.div
           initial="hidden"
@@ -209,7 +259,7 @@ export default function Inicio() {
           variants={fadeUp}
           className="mt-12"
         >
-          <Link href="/avaliacoes?nova=1" className="group block">
+          <div className="group block">
             <motion.div
               initial="rest"
               animate="rest"
@@ -225,12 +275,10 @@ export default function Inicio() {
                   Crie a avaliação da turma e fotografe as provas pelo celular. A
                   gente lê o raciocínio de cada aluno.
                 </p>
-                <span className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white shadow-lift transition-colors group-hover:bg-[#2a2a2a]">
-                  <Plus size={17} /> Nova avaliação
-                </span>
+                <NovaAvaliacaoButton variant="primary" className="mt-4" />
               </div>
             </motion.div>
-          </Link>
+          </div>
         </motion.div>
 
         {/* continuar de onde parou */}
@@ -297,7 +345,12 @@ export default function Inicio() {
                             camadas={p.capturadas > 0 ? 3 : 1}
                           />
                           <div className="min-w-0 flex-1">
-                            <p className="font-display text-xl font-medium tracking-tight">
+                            <p className="flex items-center gap-2.5 font-display text-xl font-medium tracking-tight">
+                              <span
+                                aria-hidden
+                                className="h-3 w-3 shrink-0 rounded-full"
+                                style={{ background: corDaTurma(turmaId(p.turma)) }}
+                              />
                               Turma {p.turma}
                             </p>
                             <p className="mt-0.5 text-sm text-ink-soft">
@@ -335,17 +388,26 @@ export default function Inicio() {
                               </ul>
                             </div>
                           </div>
-                          <Link
-                            href={`${base}/correcao`}
-                            className={cx(
-                              "inline-flex min-h-11 shrink-0 items-center rounded-full px-5 text-sm font-semibold transition-colors",
-                              idx === 0
-                                ? "bg-ink text-white shadow-lift hover:bg-[#2a2a2a]"
-                                : "bg-paper-deep text-ink hover:bg-line",
-                            )}
-                          >
-                            Continuar
-                          </Link>
+                          {p.id === PROVA.id ? (
+                            <Link
+                              href={rotaProvaDemo("correcao")}
+                              className={cx(
+                                "inline-flex min-h-11 shrink-0 items-center rounded-full px-5 text-sm font-semibold transition-colors",
+                                idx === 0
+                                  ? "bg-ink text-white shadow-lift hover:bg-[#2a2a2a]"
+                                  : "bg-paper-deep text-ink hover:bg-line",
+                              )}
+                            >
+                              Continuar
+                            </Link>
+                          ) : (
+                            <Link
+                              href={rotaTurma(turmaId(p.turma))}
+                              className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-paper-deep px-5 text-sm font-semibold text-ink transition-colors hover:bg-line"
+                            >
+                              Ver turma
+                            </Link>
+                          )}
                         </motion.div>
                       </motion.div>
                     ))}
@@ -353,15 +415,6 @@ export default function Inicio() {
                 </div>
               ))}
             </div>
-
-            {PENDENTES.length > MAX_VISIVEIS && (
-              <Link
-                href="/avaliacoes"
-                className="mt-5 inline-block font-hand text-[22px] text-ink-soft hover:text-ink"
-              >
-                ver todas →
-              </Link>
-            )}
           </motion.section>
         )}
       </div>

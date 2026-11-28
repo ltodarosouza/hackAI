@@ -17,6 +17,13 @@ const nextConfig: NextConfig = {
   env: { NEXT_PUBLIC_LAN_IP: process.env.NEXT_PUBLIC_LAN_IP ?? IPS_LAN[0] ?? "" },
   // o celular abre o `next dev` pelo IP da rede; sem isso o Next recusa os recursos de dev
   allowedDevOrigins: IPS_LAN,
+  async redirects() {
+    // rotas antigas da prova de demonstração: vão para a turma 2b
+    return [
+      { source: "/avaliacao/:id", destination: "/t/2b/provas/:id/captura", permanent: false },
+      { source: "/avaliacao/:id/:etapa", destination: "/t/2b/provas/:id/:etapa", permanent: false },
+    ];
+  },
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${API}/api/:path*` },
