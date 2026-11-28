@@ -16,9 +16,9 @@ Este documento tem duas partes:
 Preto e branco sóbrios, com cor apenas em detalhes pequenos: azul, laranja, vermelho, amarelo e verde. Botões primários são **pretos**.
 
 - **Neutro por padrão, cor por exceção.** Superfícies, texto e botões são preto, branco e cinza. A cor aparece só em pontos pequenos (selos, pontos de status, barras, ícones) e no mapa de calor (erro → habilidade-raiz), que é o centro visual.
-- **Metáfora de correção em papel**: a prova é uma folha pautada, o erro é marcado com caneta vermelha, anotações do professor usam letra manuscrita. Isso vale para a folha da prova, não para o resto da interface.
+- **Metáfora de correção em papel**: a prova é uma folha pautada, o erro é marcado com caneta vermelha, anotações do professor usam letra manuscrita. A interface inteira é a **mesa do professor**: folhas pautadas, fichas presas com fita, pilhas de provas e traços de caneta desenhados na hora (veja §11).
 - **Tom**: sério, sóbrio, confiável — uma ferramenta de trabalho, não um brinquedo. Português do Brasil, linguagem direta, sem jargão técnico para o professor.
-- **Sem ludicidade**: nada de cantos exagerados, setas decorativas, emojis ou animações que "saltitam". Se um elemento só está ali para ser simpático, tire.
+- **Personalidade com propósito**: as coisas têm peso de papel — caem na mesa, se espalham em leque, são riscadas a caneta. Mas cada gesto representa algo real (uma prova, uma contagem, um erro). Nada de emojis, cantos exagerados ou **anotações à mão decorativas** ("é só fotografar!", "retome por aqui"): se o texto manuscrito só está ali para ser simpático, tire.
 
 ---
 
@@ -51,6 +51,8 @@ Definidas em `@theme` no `globals.css` (viram utilitários Tailwind: `bg-paper`,
 | `amber` / `amber-soft` | `#e6b012` / `#fcf3d2` | Amarelo: em andamento, fotos sem correção |
 | `sage` / `sage-soft` | `#2f9e63` / `#e0f3e8` | Verde: acerto, concluído |
 
+**Paleta dos post-its**: a tela inicial usa uma família própria de tons pastel, ligada aos cartões do topo — veja §11.
+
 **Regra de dosagem**: cor ocupa pouco espaço — um ponto, um selo, um segmento de barra, um ícone. Nunca fundo de seção ou botão grande colorido. Botões são sempre pretos (`primary`) ou neutros (`soft` cinza / `ghost`).
 
 ### Escala de calor (mapa)
@@ -75,10 +77,10 @@ Quatro famílias, cada uma com função fixa (carregadas via `next/font` em [`la
 | `font-sans` | Inter | Interface, corpo de texto, botões |
 | `font-display` | Fraunces (SOFT, opsz) | Títulos de página e números de destaque |
 | `font-mono` | JetBrains Mono | Códigos BNCC, ids, dados técnicos |
-| `font-hand` | Caveat | **Somente** anotações "à mão" do professor/IA na prova |
+| `font-hand` | Caveat | Escrita "à mão": anotações na prova, nome da turma na folhinha, datas e contagens curtas da tela inicial ("4 provas na pilha"). Nunca para frases decorativas nem informação essencial longa |
 
 ### Escala em uso
-- Título de página: `font-display text-2xl (24px); saudação da tela inicial `text-4xl (36px) font-medium leading-tight tracking-tight` (Fraunces com `SOFT` em 0 — serifa firme, não arredondada)
+- Título de página: `font-display text-2xl` (24px); saudação da tela inicial `text-[34px] sm:text-4xl font-medium leading-[1.15] tracking-tight`, precedida de eyebrow com a data (Fraunces com `SOFT` em 0 — serifa firme, não arredondada)
 - Título de seção: `font-display text-lg` / `text-xl`; título de cartão: `text-xl`
 - Eyebrow: `text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint`
 - Corpo: `text-sm` (14px); metadados `text-xs`
@@ -119,7 +121,7 @@ Raio de um filho = raio do pai − padding (cantos concêntricos). Cantos contí
 ### Texturas
 - `body::before`: grão sutil de papel (opacidade 0.35). Não remover; não adicionar outras texturas globais.
 - `.ruled`: folha pautada da prova.
-- `.dotgrid`: palco pontilhado do mapa.
+- `.dotgrid`: pontilhado da mesa — palco do mapa, painel do login e **fundo inteiro da tela inicial** (rola junto com a página; não usar `bg-fixed`). Card sobre a mesa fica branco liso, sem pontilhado próprio.
 
 ### Materiais translúcidos (apple-design §12)
 Chrome flutuante usa `bg-… /80–90 + backdrop-blur` (sidebar `bg-paper/80`, barra de processamento `bg-surface/90`). Regras:
@@ -136,7 +138,7 @@ Chrome flutuante usa `bg-… /80–90 + backdrop-blur` (sidebar `bg-paper/80`, b
 - **Proximidade = relação**: espaçamento menor entre itens relacionados, maior entre grupos. Para sub-grupos use padding/alinhamento, **não** cards dentro de cards.
 - **Separar grupos** com borda, mudança de fundo ou divisor — não só gap.
 - **Margens**: conteúdo (fundos, artes) pode ir até a borda; controles interativos ficam sempre recuados.
-- **Evite elementos full-width por padrão**; larguras de referência: sidebar 248px; coluna de conteúdo da tela inicial `max-w-[820px]` com `px-8 py-8`; cartões com padding `p-5` e espaço entre cartões `gap-3`.
+- **Evite elementos full-width por padrão**; larguras de referência: sidebar 248px; coluna de conteúdo da tela inicial `max-w-[880px]` com `px-5 sm:px-8 py-8 pb-24`; cartões com padding `px-5` e espaço entre cartões `gap-4`.
 - **Divulgação progressiva**: caminho comum primeiro, avançado um nível abaixo; sinalize que existe mais (visibilidade parcial, controle de expandir).
 - **Wayfinding**: toda tela responde a "onde estou? para onde posso ir? como saio?". Nunca prender o usuário.
 - **Rótulos específicos**: nomeie pelo conteúdo ("Avaliações", "Mapa"), não por guarda-chuvas vagos.
@@ -157,7 +159,7 @@ Fonte: [`ui.tsx`](web/src/components/ui.tsx), [`sidebar.tsx`](web/src/components
 | `StatusRing` | Anel de progresso por estado; pulso apenas em estados "ocupados". |
 | `SkillChip` | `pen` para habilidade-raiz, `ink` para neutra. Ponto + nome + série. |
 | `Bncc` | Código da habilidade em mono sobre `paper-deep`. |
-| `SegmentedBar` | Barra horizontal segmentada (estilo "janela de contexto"), **sem texto dentro**: barra fina (`h-1.5`, pontas arredondadas), segmentos em ordem (`brand` azul = corrigidas/revisadas, `orange` = fotos batidas ainda sem correção) e trilho cinza claro `#e2e2e2` para o que falta. Sempre acompanhada de legenda com cor + nome + número (cor nunca é o único sinal); `role=img` com `aria-label`. |
+| `SegmentedBar` | Barra horizontal segmentada (estilo "janela de contexto"), **sem texto dentro**: barra fina (`h-1.5`, pontas arredondadas), segmentos em ordem e trilho para o que falta (`track`, padrão cinza `#e2e2e2`). Na tela inicial usa os tons de tinta dos post-its (§11). Sempre acompanhada de legenda com cor + nome + número (cor nunca é o único sinal); `role=img` com `aria-label`. |
 | `Counter` | Número animado com `tabular-nums`. |
 | `SectionTitle` | Eyebrow + título display + ações à direita. |
 | `Logo` | Quadrado `ink` com nó e raízes; ponto vermelho = a raiz do erro. |
@@ -167,8 +169,8 @@ Fonte: [`ui.tsx`](web/src/components/ui.tsx), [`sidebar.tsx`](web/src/components
 - **Importância pelo estilo, não pelo tamanho**: a ação principal é `primary`; as demais `soft`/`ghost`, todas do mesmo tamanho.
 - **No máximo 1–2 botões proeminentes por tela.**
 - Sobre conteúdo colorido, rótulo monocromático.
-- **Sem setas, chevrons ou ícones dentro de botões.** O rótulo, um verbo claro ("Continuar revisão", "Ver mapa"), já diz para onde vai; seta é enfeite e polui. Ícone só quando o botão não tem texto (fechar, câmera) — e aí com `aria-label`.
-- Sem animação de deslize/salto em hover (`translate-x`, `y: -1`). Feedback de hover = mudança sutil de cor.
+- **Sem setas ou chevrons dentro de botões.** O rótulo, um verbo claro ("Continuar", "Ver mapa"), já diz para onde vai; seta é enfeite e polui. Ícone só quando acrescenta sentido (câmera em "Começar" da nova correção) ou quando o botão não tem texto (fechar) — e aí com `aria-label`.
+- Botões não deslizam nem saltam em hover (`translate-x`, `y: -1`); feedback = mudança sutil de cor. Quem pode reagir ao hover é o **papel** em volta (ficha endireita, pilha abre em leque) — nunca o botão em si.
 - Formato de pílula (`rounded-full`).
 - Todo controle custom tem **estado de press** — e ele aparece no `pointerdown`, não no soltar.
 
@@ -243,7 +245,7 @@ Esta é a régua mais forte do produto. Quando ela conflitar com qualquer outra 
 - **Sem steppers, badges de estado ou barras de pipeline na tela inicial.** O botão já leva ao passo certo; o professor não precisa entender as etapas.
 
 #### Cartão "Continuar de onde parou"
-Contém **apenas**: turma, nome da prova, data da prova, o botão "Continuar revisão", a `SegmentedBar` (azul = corrigidas e revisadas, laranja = fotos batidas sem correção, cinza = alunos sem foto) e a legenda abaixo dela (Total de alunos, Fotos batidas, Corrigidas — cor + nome + número). Layout: turma/prova à esquerda e botão à direita na primeira linha; à esquerda ficam turma, prova, a barra curta (`max-w-[420px]`) e a legenda em uma única linha (corrigidas, fotos, alunos lado a lado, sem quebrar); o botão fica à direita, centralizado na vertical do cartão; cartões empilhados em coluna única; padding `px-5 py-4`. Nada além disso (sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
+Contém **apenas**: a folhinha da turma, "Turma X", nome da prova, o botão "Continuar", a `SegmentedBar` e a legenda abaixo dela (corrigidas, fotos, alunos — cor + número + nome). Os cartões ficam agrupados pela data de aplicação, escrita à mão. Detalhes visuais em §11. Nada além disso (sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PENDENTES` ([`data.ts`](web/src/lib/data.ts)).
 
 ---
 
@@ -271,3 +273,38 @@ Contém **apenas**: turma, nome da prova, data da prova, o botão "Continuar rev
 - Skills: `apple-design` (movimento, gestos, materiais, tipografia, fundamentos) e `apple-hig` (layout, grupos, alvos de toque, cor, ícones, forma).
 - Apple HIG: <https://developer.apple.com/design/human-interface-guidelines>
 - WWDC 2018 *Designing Fluid Interfaces* · WWDC 2020 *The Details of UI Typography*
+
+---
+
+## 11. A mesa do professor (padrão aplicado na tela inicial)
+
+A tela inicial ([`page.tsx`](web/src/app/(app)/page.tsx)) é a referência deste padrão; as demais abas já tinham essa personalidade (provas que voam na Captura, avatares que caem nos Grupos, caneta que sublinha no Mapa) e vão convergir para ele.
+
+### Paleta dos post-its
+Uma cor por significado, a mesma em toda a tela:
+
+| Cor | Post-it (fita) | Tinta (dados dentro de cards) | Significado |
+|---|---|---|---|
+| Rosa | `#f5b49c` | `#f0967a` | Fotos aguardando correção |
+| Amarelo | `#f3d46e` | `#ebbf3c` | Provas pendentes / total de alunos (trilho da barra = tinta a 35%) |
+| Azul | `#a9c1f4` | `#86a6ef` | Alunos corrigidos |
+| Verde | `#a5d9ba` | — | Provas concluídas |
+
+- **Post-it** = tom claro, usado nas fitas adesivas.
+- **Tinta** = o mesmo tom um pouco mais saturado, para barras e bolinhas de legenda sobre card branco (o tom claro some contra o branco).
+- Hoje as constantes `POSTIT` e `TINTA` vivem na própria `page.tsx`. Ao levar o padrão para outra aba, promova-as a tokens no `@theme`.
+
+### Elementos
+- **Fichas (post-its)**: papel branco com raio 6px, `shadow-card` e uma fita colorida torta no topo. Levemente inclinadas (−1,4° a 1,2°, valores determinísticos, nunca aleatórios). Número em `font-display` com `Counter`. A ficha mais urgente (fotos aguardando) ganha um **círculo de caneta vermelha** desenhado depois que as fichas assentam.
+- **Pilha de provas** ("Nova correção"): três miniaturas reais de prova (`ExamThumb`) empilhadas e tortas; a de cima já vem corrigida, com os círculos vermelhos. No hover, abrem em leque.
+- **Folhinha da turma**: mini folha pautada (`.ruled`) com o nome da turma a lápis (`font-hand`, cor lápis `#2f3554`) e duas folhas por baixo que se abrem no hover.
+- **Datas**: escritas à mão, seguidas de um risco de lápis cinza (`#d0d0d0`).
+- **Caneta vermelha** (`pen`): só para sublinhar/circular o que importa (o "por quê" da saudação, a ficha urgente). Sempre desenhada com `pathLength` de 0 → 1.
+- **Fundo**: `.dotgrid` na página inteira, rolando junto.
+
+### Movimento da mesa
+- **Cair na mesa**: entra de cima com rotação exagerada e assenta na inclinação final, com spring de pouco amortecimento (`stiffness ~240, damping ~17`) e atraso escalonado (~80ms por item). Mesmo gesto dos avatares nos Grupos.
+- **Voar para a pilha**: as provas entram vindas da esquerda, giradas, como na Captura.
+- **Leque no hover**: separe a animação de entrada (elemento de fora) da reação ao hover (variants `rest`/`hover` no elemento de dentro), para o hover não herdar o atraso da entrada.
+- **Desenhar a caneta**: depois que o papel assentou (~1s), nunca ao mesmo tempo.
+- Tudo cai para cross-fade com `prefers-reduced-motion` (já tratado no `globals.css`).
