@@ -14,6 +14,7 @@ import { rotaProvaDemo } from "@/lib/rotas";
 import { ExamThumb } from "@/components/exam-paper";
 import { Modal } from "@/components/modal";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
+import { ProvasExemplo } from "@/components/provas-exemplo";
 import { Button, Counter, cx, softSpring } from "@/components/ui";
 
 export default function Page() {
@@ -87,6 +88,7 @@ function Captura() {
   const [provaId, setProvaId] = useSessao<string | null>("raiz:captura:prova", alunoSelecionadoId ? PROVA.id : null);
   const prova = PENDENTES.find((p) => p.id === provaId) ?? null;
   const [escolhendo, setEscolhendo] = useState(false);
+  const [exemplos, setExemplos] = useState(false);
   const [depoisDeEscolher, setDepoisDeEscolher] = useState<"arquivo" | null>(null);
   const pedirProva = (depois: "arquivo" | null = null) => {
     setDepoisDeEscolher(depois);
@@ -244,6 +246,9 @@ function Captura() {
                       <Button variant="ghost" onClick={() => pedirProva("arquivo")} className="min-h-11 px-4">
                         Enviar do computador
                       </Button>
+                      <Button variant="ghost" onClick={() => setExemplos(true)} className="min-h-11 px-4">
+                        Provas de exemplo
+                      </Button>
                     </div>
                   </Momento>
                 )}
@@ -283,6 +288,9 @@ function Captura() {
                       </Button>
                       <Button variant="soft" onClick={() => inputFotoRef.current?.click()} className="min-h-11 whitespace-nowrap px-5 md:hidden">
                         Escolher fotos
+                      </Button>
+                      <Button variant="ghost" onClick={() => setExemplos(true)} className="min-h-11 whitespace-nowrap px-4">
+                        Provas de exemplo
                       </Button>
                     </div>
                   </Momento>
@@ -371,6 +379,17 @@ function Captura() {
         {/* a pilha: fotos enviadas e provas já anexadas */}
         {prova && <Pilha previas={previas} envios={envios} simulados={simulados} status={status} faltam={faltam} naoRealizadas={turmaIniciada} />}
       </div>
+
+      {/* provas respondidas prontas: um clique envia para o aluno */}
+      <ProvasExemplo
+        open={exemplos}
+        onClose={() => setExemplos(false)}
+        enviados={new Set([...envios.map((e) => e.aluno.id), ...simulados.map((d) => d.id)])}
+        onEnviar={(foto, alunoId) => {
+          if (!provaId) setProvaId(PROVA.id);
+          return enviarFoto(foto, alunoId);
+        }}
+      />
 
       {/* qual prova? — perguntado ao clicar em fotografar */}
       <Modal open={escolhendo} onClose={() => setEscolhendo(false)}>
