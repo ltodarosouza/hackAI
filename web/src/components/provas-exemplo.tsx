@@ -17,6 +17,19 @@ export const PROVAS_EXEMPLO = [
 
 const arquivo = (id: string) => `/demo/provas/prova-${id}.jpg`;
 
+/** O aluno tem uma prova de exemplo pronta? */
+export const temProvaExemplo = (alunoId: string | null | undefined) => PROVAS_EXEMPLO.some((p) => p.id === alunoId);
+
+/** Baixa a foto da prova de exemplo do aluno, pronta para enviar como se viesse do computador. */
+export async function fotoDeExemplo(id: string): Promise<File> {
+  const resp = await fetch(arquivo(id));
+  if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+  const blob = await resp.blob();
+  const foto = new File([blob], `prova-${id}.jpg`, { type: blob.type || "image/jpeg" });
+  marcarProvaExemplo(foto, id); // corrige pelo roteiro pronto, sem chamar o agente
+  return foto;
+}
+
 /** Lista de provas prontas: um clique envia a foto para o aluno, como se fosse do computador. */
 export function ProvasExemplo({
   open,
@@ -40,12 +53,8 @@ export function ProvasExemplo({
     setCarregando(id);
     setErro(null);
     try {
-      const resp = await fetch(arquivo(id));
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const blob = await resp.blob();
+      const foto = await fotoDeExemplo(id);
       onClose();
-      const foto = new File([blob], `prova-${id}.jpg`, { type: blob.type || "image/jpeg" });
-      marcarProvaExemplo(foto, id); // corrige pelo roteiro pronto, sem chamar o agente
       void onEnviar(foto, id);
     } catch {
       setErro("Não consegui abrir essa prova. Tente de novo.");
@@ -59,7 +68,7 @@ export function ProvasExemplo({
       <h2 className="font-display text-[26px] font-medium tracking-tight">Provas de exemplo</h2>
       <p className="mt-1 text-sm text-ink-soft">Escolha uma. A foto vai para o aluno e o agente corrige ao vivo.</p>
       <div className="mt-5 flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
-        {PROVAS_EXEMPLO.filter((p) => !somente || p.id === somente).map((p) => (
+        {PROVAS_EXEMPLO.filter((p) => !somente || !temProvaExemplo(somente) || p.id === somente).map((p) => (
           <button
             key={p.id}
             disabled={carregando !== null}

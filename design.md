@@ -1,10 +1,10 @@
-# Raiz — Design
+# Fatto — Design
 
-Guia de identidade visual e de interface do **Raiz** ("o stack trace da turma"): a ferramenta que mostra ao professor por que cada aluno errou, até a habilidade-raiz.
+Guia de identidade visual e de interface do **Fatto** ("o stack trace da turma"): a ferramenta que mostra ao professor por que cada aluno errou, até a habilidade-raiz.
 
 Este documento tem duas partes:
 
-1. **Identidade do Raiz** — o que já está implementado (fonte da verdade: [`web/src/app/globals.css`](web/src/app/globals.css), [`web/src/components/ui.tsx`](web/src/components/ui.tsx)).
+1. **Identidade do Fatto** — o que já está implementado (fonte da verdade: [`web/src/app/globals.css`](web/src/app/globals.css), [`web/src/components/ui.tsx`](web/src/components/ui.tsx)).
 2. **Diretrizes Apple** — princípios das skills `apple-design` (movimento) e `apple-hig` (layout) que adotamos como régua para novas telas.
 
 > Regra de ouro: se um valor já existe como token, use o token. Não escreva hex, sombra ou raio "na mão" em componentes.
