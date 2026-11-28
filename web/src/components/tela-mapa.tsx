@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Sparkles, X } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
-import { PROVA, SKILL, STUDENTS, TURMA_ROSTER, heatOf, serieLabel, type Student } from "@/lib/data";
+import { PROVA, SKILL, TURMA_ROSTER, heatOf, serieLabel, type Student } from "@/lib/data";
 import { planoExemplo } from "@/lib/plano-exemplo";
 import { pedidoDoPlano, type PlanoAulas } from "@/lib/plano";
 import { diagnosticoParaPlano, pedidoDoDiagnostico } from "@/lib/diagnostico";
@@ -38,7 +38,7 @@ export function TelaMapa({ modo = "diagnostico" }: { modo?: Modo }) {
     return [...simulados, ...enviados];
   }, [envios, demos, status]);
   const { raiz } = useMemo(() => heatOf(done), [done]);
-  const total = Math.max(STUDENTS.length, TURMA_ROSTER.length, envios.length);
+  const total = Math.max(TURMA_ROSTER.length, envios.length);
   const completo = done.length >= total;
   const existemPendentes = envios.some((envio) => status[envio.id] === "recebida");
 

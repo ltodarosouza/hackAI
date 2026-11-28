@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ANTERIORES, PENDENTES, PROVA, STUDENTS } from "@/lib/data";
+import { ANTERIORES, FOLHAS_DA_TURMA, PENDENTES, PROVA } from "@/lib/data";
 import { ExamThumb } from "@/components/exam-paper";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 import { Counter, SegmentedBar, cx, softSpring } from "@/components/ui";
@@ -464,7 +464,7 @@ function PenCircle({ delay }: { delay: number }) {
 
 /** três provas de verdade empilhadas; abrem em leque no hover */
 function PilhaDeProvas() {
-  const folhas = STUDENTS.slice(0, 3);
+  const folhas = FOLHAS_DA_TURMA;
   const leque = [
     { rest: { rotate: -7, x: -6, y: 4 }, hover: { rotate: -16, x: -26, y: 8 } },
     { rest: { rotate: 4, x: 6, y: 2 }, hover: { rotate: 12, x: 26, y: 4 } },

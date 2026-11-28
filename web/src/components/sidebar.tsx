@@ -24,7 +24,6 @@ import {
 } from "lucide-react";
 import { alunosDaTurma, useConta, type Turma } from "@/lib/conta";
 import { corDaTurma, rotaAlunos, rotaDiagnostico, rotaGrupos, rotaPlano, rotaTurma, useTurmaAtual } from "@/lib/rotas";
-import { NovaTurmaButton } from "./nova-turma";
 import { cx, spring } from "./ui";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
@@ -340,9 +339,6 @@ function SeletorTurma({
                 );
               })}
             </ul>
-            <div className="mt-1 border-t border-line pt-1">
-              <NovaTurmaButton variant="ghost" className="w-full justify-start" />
-            </div>
           </div>,
           document.body,
         )}

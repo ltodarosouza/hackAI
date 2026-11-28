@@ -256,11 +256,11 @@ export const STUDENT = Object.fromEntries(STUDENTS.map((a) => [a.id, a])) as Rec
 
 export type RosterEntry = { id: string; nome: string; iniciais: string; cor: string };
 
-/** alunos que fizeram provas anteriores mas NÃO entregaram esta */
-const AUSENTES = ["Rafael Dias", "Henrique Alves", "Lucas Ferreira", "Sofia Andrade"];
+/** A turma da demo: todo usuário vê só esta turma, com estes 5 alunos (as provas de exemplo são deles). */
+const ALUNOS_DA_TURMA = ["Henrique Alves", "João Pedro", "Lucas Ferreira", "Mateus Ribeiro", "Sofia Andrade"];
 
-/** todos os alunos que a turma já conhece, em ordem alfabética */
-export const TURMA_ROSTER: RosterEntry[] = [...ROSTER.map(([n]) => n), ...AUSENTES].map((nome, i) => {
+/** todos os alunos da turma */
+export const TURMA_ROSTER: RosterEntry[] = ALUNOS_DA_TURMA.map((nome, i) => {
   const partes = nome.split(" ");
   return {
     id: slug(nome),
@@ -269,6 +269,9 @@ export const TURMA_ROSTER: RosterEntry[] = [...ROSTER.map(([n]) => n), ...AUSENT
     cor: AVATAR_CORES[i % AVATAR_CORES.length],
   };
 });
+
+/** três folhas de exemplo com os nomes da turma (miniaturas da pilha de provas) */
+export const FOLHAS_DA_TURMA: Student[] = TURMA_ROSTER.slice(0, 3).map((r, i) => ({ ...STUDENTS[i], id: r.id, nome: r.nome, iniciais: r.iniciais, cor: r.cor }));
 
 /* --------------------------- Grupos --------------------------- */
 
@@ -366,7 +369,7 @@ export const TURMAS = [
 ];
 
 /** progresso da prova atual (mock): total de alunos da turma, fotos batidas e provas corrigidas e revisadas */
-export const PROGRESSO = { alunos: 16, capturadas: 15, revisadas: 6 };
+export const PROGRESSO = { alunos: 5, capturadas: 0, revisadas: 0 };
 
 export type Pendente = {
   id: string;
@@ -381,9 +384,6 @@ export type Pendente = {
 /** correções ainda não terminadas (mock), da mais recente para a mais antiga; só a primeira tem dados reais na demo */
 export const PENDENTES: Pendente[] = [
   { id: PROVA.id, turma: PROVA.turma, titulo: "Prova 3", data: "26 nov", ...PROGRESSO },
-  { id: "prova-3-2a", turma: "2º A", titulo: "Prova 3", data: "25 nov", alunos: 31, capturadas: 30, revisadas: 25 },
-  { id: "prova-4-1c", turma: "1º C", titulo: "Prova 4", data: "22 nov", alunos: 28, capturadas: 20, revisadas: 3 },
-  { id: "diag-3a", turma: "3º A", titulo: "Diagnóstica", data: "20 nov", alunos: 29, capturadas: 10, revisadas: 0 },
 ];
 
 export type Avaliacao = {
@@ -398,8 +398,6 @@ export type Avaliacao = {
 /** avaliações já concluídas (mock) */
 export const ANTERIORES: Avaliacao[] = [
   { id: "prova-2b", titulo: "Prova 2 — Funções afins", turma: "2º B", data: "29 out 2026" },
-  { id: "prova-2a", titulo: "Prova 2 — Funções afins", turma: "2º A", data: "28 out 2026" },
-  { id: "prova-1c", titulo: "Prova 3 — Conjuntos", turma: "1º C", data: "21 out 2026" },
   { id: "diag-2b", titulo: "Diagnóstica — Frações", turma: "2º B", data: "12 ago 2026" },
 ];
 
