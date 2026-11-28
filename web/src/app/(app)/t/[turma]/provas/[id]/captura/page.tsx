@@ -46,7 +46,7 @@ function useSessao<T>(chave: string, inicial: T) {
 function Captura() {
   /* ---------------- mecânica do envio (igual à da main; não mexer) ---------------- */
   // TODO: remover o cast quando DemoProvider expuser sincronizado tipado.
-  const { sincronizado = true } = useDemo() as ReturnType<typeof useDemo> & { sincronizado?: boolean };
+  const { sincronizado } = useDemo();
   const { status, chegou, envios, previas, demos, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
   const searchParams = useSearchParams();
   const params = useParams<{ turma: string }>();

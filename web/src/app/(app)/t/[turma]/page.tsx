@@ -74,7 +74,7 @@ const situacaoDe = (s: ExamStatus | undefined): Situacao =>
 /** a prova em andamento: cada aluno da turma e a situação da prova dele */
 function ProvaAtual() {
   // TODO: remover o cast quando DemoProvider expuser sincronizado tipado.
-  const { sincronizado = true } = useDemo() as ReturnType<typeof useDemo> & { sincronizado?: boolean };
+  const { sincronizado } = useDemo();
   const { envios, status } = useDemo();
   const alunos = TURMA_ROSTER.map((a) => {
     const envio = [...envios].reverse().find((e) => e.aluno.id === a.id);
