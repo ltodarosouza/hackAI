@@ -467,6 +467,31 @@ function FolhaDoEnvio({ chave, foto, aluno }: { chave: string; foto?: string; al
   );
 }
 
+/**
+ * As folhas de um aluno: uma só fica reta; com mais de uma, as de baixo abrem
+ * num leque pequeno (ocupa pouco mais que uma folha) e abrem mais no hover.
+ */
+const LEQUE = [
+  { rest: { rotate: -7, x: -7 }, hover: { rotate: -12, x: -14 } },
+  { rest: { rotate: 6, x: 7 }, hover: { rotate: 11, x: 14 } },
+];
+function Leque({ aluno, fotos, corrigida }: { aluno: Student; fotos: (string | undefined)[]; corrigida: boolean }) {
+  const atras = fotos.slice(1, 3);
+  return (
+    <motion.div initial="rest" animate="rest" whileHover="hover" className="relative">
+      {atras.map((foto, i) => (
+        <motion.div key={i} variants={LEQUE[i]} transition={softSpring} className="absolute inset-0 origin-bottom">
+          <FolhaMini aluno={aluno} foto={foto} corrigida={corrigida} />
+        </motion.div>
+      ))}
+      <motion.div variants={{ rest: { y: 0 }, hover: { y: -3 } }} transition={softSpring} className="relative">
+        <FolhaMini aluno={aluno} foto={fotos[0]} corrigida={corrigida} />
+      </motion.div>
+      {fotos.length > 1 && <span className="sr-only">{fotos.length} folhas</span>}
+    </motion.div>
+  );
+}
+
 function FolhaMini({ aluno, foto, corrigida = false }: { aluno: Student; foto?: string; corrigida?: boolean }) {
   // eslint-disable-next-line @next/next/no-img-element
   return foto ? <img src={foto} alt={`Foto da prova de ${aluno.nome}`} className="aspect-[3/4] w-full rounded-[4px] border border-line object-cover shadow-card" /> : <ExamThumb st={aluno} corrigida={corrigida} />;
@@ -511,10 +536,17 @@ function Pilha({
   faltam: number;
   naoRealizadas: boolean;
 }) {
+  // uma pilha por aluno: várias fotos do mesmo aluno viram um leque, com o nome uma vez só
+  const porAluno = new Map<string, { id: string; aluno: Student; fotos: (string | undefined)[]; s: string; pendente: boolean }>();
+  for (const e of [...envios].reverse()) {
+    const g = porAluno.get(e.aluno.id);
+    if (g) g.fotos.push(e.foto);
+    else porAluno.set(e.aluno.id, { id: e.id, aluno: e.aluno, fotos: [e.foto], s: status[e.id] ?? status[e.aluno.id] ?? "recebida", pendente: !!e.correcao.pendente });
+  }
   const folhas = [
     // as mais recentes primeiro
-    ...[...envios].reverse().map((e) => ({ id: e.id, aluno: e.aluno, foto: e.foto as string | undefined, s: status[e.id] ?? status[e.aluno.id] ?? "recebida", pendente: e.correcao.pendente })),
-    ...simulados.map((a) => ({ id: a.id, aluno: a, foto: undefined, s: status[a.id] ?? "pronta", pendente: false })),
+    ...porAluno.values(),
+    ...simulados.map((a) => ({ id: a.id, aluno: a, fotos: [undefined], s: status[a.id] ?? "pronta", pendente: false })),
   ];
 
   const corrigindo = previas.filter((p) => p.estado !== "erro");
@@ -529,7 +561,7 @@ function Pilha({
       {folhas.length === 0 && corrigindo.length === 0 ? (
         <div className="card grid place-items-center px-6 py-10 text-center text-sm text-ink-soft">Vazia por enquanto.</div>
       ) : (
-        <div className="grid grid-cols-3 gap-x-5 gap-y-7 sm:grid-cols-5 lg:grid-cols-6">
+        <div className="grid grid-cols-3 gap-x-7 gap-y-7 px-2 sm:grid-cols-5 lg:grid-cols-6">
           {/* fotos que a IA ainda está corrigindo */}
           {corrigindo.map((p) => (
             <div key={p.id} aria-label={p.estado === "enviando" ? "Corrigindo" : "Na fila"}>
@@ -552,9 +584,9 @@ function Pilha({
             </div>
           ))}
           {folhas.map((f) => (
-            <Link key={f.id} href={`/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(f.id)}`} className="group block" aria-label={`${f.aluno.nome}: ${f.pendente ? "aguardando correção" : etapa(f.s)}`}>
-              <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 200, damping: 22 }} whileHover={{ y: -2 }}>
-                <FolhaMini aluno={f.aluno} foto={f.foto} corrigida={f.s === "pronta"} />
+            <Link key={f.id} href={`/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(f.id)}`} className="group block" aria-label={`${f.aluno.nome}${f.fotos.length > 1 ? `, ${f.fotos.length} folhas` : ""}: ${f.pendente ? "aguardando correção" : etapa(f.s)}`}>
+              <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 200, damping: 22 }}>
+                <Leque aluno={f.aluno} fotos={f.fotos} corrigida={f.s === "pronta"} />
               </motion.div>
               <p className="mt-2 flex items-center gap-1.5 font-hand text-[19px] leading-none text-pencil">
                 <span className={cx("h-2 w-2 shrink-0 rounded-full", f.pendente ? "bg-amber" : COR_ETAPA[f.s] ?? "bg-line-strong")} />
