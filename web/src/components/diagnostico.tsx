@@ -23,7 +23,8 @@ export function PainelDiagnostico({
   diagnostico: DiagnosticoTurma;
   pedido: PedidoDiagnostico;
   agente: EstadoAgente<unknown>;
-  onVerNoMapa: (skill: string) => void;
+  /** opcional: sem ele, o cartão não mostra o botão "Ver no mapa" */
+  onVerNoMapa?: (skill: string) => void;
 }) {
   const { lacuna, lapso, domina } = pedido.perfis;
   const perfis = [
@@ -103,7 +104,7 @@ function CartaoPadrao({
   padrao: PadraoTurma;
   ordem: number;
   corrigidos: number;
-  onVerNoMapa: (skill: string) => void;
+  onVerNoMapa?: (skill: string) => void;
 }) {
   const quantos = p.alunos || p.tocaram;
   return (
@@ -159,11 +160,13 @@ function CartaoPadrao({
         </div>
       )}
 
-      <div className="mt-auto pt-4">
-        <Button variant="soft" className="min-h-11" onClick={() => onVerNoMapa(p.skill)}>
-          Ver no mapa
-        </Button>
-      </div>
+      {onVerNoMapa && (
+        <div className="mt-auto pt-4">
+          <Button variant="soft" className="min-h-11" onClick={() => onVerNoMapa(p.skill)}>
+            Ver no mapa
+          </Button>
+        </div>
+      )}
     </motion.article>
   );
 }
