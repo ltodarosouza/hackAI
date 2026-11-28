@@ -7,7 +7,7 @@ import { PROVA } from "@/lib/data";
 import { softSpring } from "@/components/ui";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 import { rotaProvaDemo, temProvaDemo } from "@/lib/rotas";
-import { TelaMapa } from "../provas/[id]/mapa/page";
+import { TelaMapa } from "@/components/tela-mapa";
 import { CONTAINER, CabecalhoTurma, TurmaNaoEncontrada, useTurmaDaUrl } from "../cabecalho";
 
 /* Diagnóstico da turma: onde a turma travou, no mapa de habilidades (o grafo).
