@@ -1,0 +1,118 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------
+   Identidade visual — "caderno refinado"
+   Papel quente, tinta azul-marinho, caneta vermelha para o erro.
+   O calor é a única cor saturada: o mapa é sempre o centro.
+------------------------------------------------------------------- */
+
+@theme {
+  --color-paper: #faf8f3;
+  --color-paper-deep: #f3efe6;
+  --color-surface: #ffffff;
+  --color-line: #ebe5d8;
+  --color-line-strong: #ddd5c4;
+
+  --color-ink: #1b2340;
+  --color-ink-soft: #5b6280;
+  --color-ink-faint: #9399ad;
+
+  --color-brand: #2b3a8c;
+  --color-brand-soft: #e8ebf7;
+
+  --color-pen: #d9412f;
+  --color-pen-soft: #fbe7e2;
+  --color-sage: #4f9474;
+  --color-sage-soft: #e3f1ea;
+  --color-amber: #d99a2b;
+  --color-amber-soft: #fbf0db;
+
+  /* escala de calor: neutro → âmbar → coral → vermelho-caneta */
+  --color-heat-0: #efebe2;
+  --color-heat-1: #f6dfb4;
+  --color-heat-2: #f3b98b;
+  --color-heat-3: #ec8466;
+  --color-heat-4: #d9412f;
+
+  --font-sans: var(--font-inter);
+  --font-display: var(--font-fraunces);
+  --font-mono: var(--font-jetbrains);
+  --font-hand: var(--font-caveat);
+
+  --radius-card: 22px;
+
+  --shadow-card: 0 1px 0 rgb(27 35 64 / 0.03), 0 1px 2px rgb(27 35 64 / 0.04),
+    0 8px 24px -12px rgb(27 35 64 / 0.12);
+  --shadow-lift: 0 1px 0 rgb(27 35 64 / 0.03), 0 4px 10px rgb(27 35 64 / 0.06),
+    0 24px 48px -20px rgb(27 35 64 / 0.25);
+  --shadow-paper: 0 1px 1px rgb(27 35 64 / 0.06), 0 6px 14px -6px rgb(27 35 64 / 0.18),
+    0 30px 60px -30px rgb(27 35 64 / 0.35);
+}
+
+html,
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+body {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* grão sutil de papel no fundo */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.35;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.1 0 0 0 0 0.12 0 0 0 0 0.2 0 0 0 0.05 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+
+/* folha pautada para a prova */
+.ruled {
+  background-color: #fffdf8;
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0,
+    transparent 31px,
+    rgb(43 58 140 / 0.09) 31px,
+    rgb(43 58 140 / 0.09) 32px
+  );
+}
+
+/* palco do mapa: pontilhado suave */
+.dotgrid {
+  background-image: radial-gradient(rgb(27 35 64 / 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.scroll-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line-strong) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+@media print {
+  body::before,
+  .no-print {
+    display: none !important;
+  }
+}

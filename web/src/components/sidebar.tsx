@@ -1,0 +1,102 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { motion } from "motion/react";
+import { BookOpen, Home, LifeBuoy, Settings, Users } from "lucide-react";
+import { PROVA, TURMAS } from "@/lib/data";
+import { cx, spring } from "./ui";
+
+export function Logo() {
+  return (
+    <Link href="/" className="flex items-center gap-2.5">
+      <span className="relative grid h-9 w-9 place-items-center rounded-[12px] bg-ink text-white shadow-lift">
+        {/* raiz: um nó com ramificações para baixo */}
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+          <circle cx="10" cy="5" r="2.6" fill="#fff" />
+          <path d="M10 7.5v4M10 11.5l-4.5 4M10 11.5l4.5 4M10 11.5v5" stroke="#fff" strokeWidth="1.6" strokeLinecap="round" />
+          <circle cx="14.5" cy="15.5" r="1.8" fill="#d9412f" />
+        </svg>
+      </span>
+      <span className="font-display text-[22px] font-semibold tracking-tight">Raiz</span>
+    </Link>
+  );
+}
+
+export function Sidebar() {
+  const path = usePathname();
+  const nav = [
+    { href: "/", label: "Início", icon: Home },
+    { href: `/avaliacao/${PROVA.id}/captura`, label: "Avaliações", icon: BookOpen, match: "/avaliacao" },
+    { href: "#", label: "Alunos", icon: Users },
+  ];
+
+  return (
+    <aside className="no-print sticky top-0 flex h-screen w-[248px] shrink-0 flex-col gap-8 border-r border-line bg-paper/80 px-4 py-6 backdrop-blur">
+      <div className="px-2">
+        <Logo />
+      </div>
+
+      <nav className="flex flex-col gap-1">
+        {nav.map((n) => {
+          const active = n.match ? path.startsWith(n.match) : path === n.href;
+          return (
+            <Link
+              key={n.label}
+              href={n.href}
+              className={cx(
+                "relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors",
+                active ? "text-ink" : "text-ink-soft hover:text-ink",
+              )}
+            >
+              {active && (
+                <motion.span
+                  layoutId="nav-pill"
+                  className="absolute inset-0 rounded-xl bg-surface shadow-card"
+                  transition={spring}
+                />
+              )}
+              <n.icon size={18} className="relative" />
+              <span className="relative">{n.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+
+      <div>
+        <p className="mb-2 px-3 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-faint">Turmas</p>
+        <div className="flex flex-col gap-0.5">
+          {TURMAS.map((t) => (
+            <Link
+              key={t.id}
+              href={t.ativa ? `/avaliacao/${PROVA.id}/captura` : "#"}
+              className="flex items-center justify-between rounded-xl px-3 py-2 text-sm text-ink-soft hover:bg-surface hover:text-ink"
+            >
+              <span className="flex items-center gap-2.5">
+                <span className={cx("h-2 w-2 rounded-full", t.ativa ? "bg-pen" : "bg-line-strong")} />
+                {t.nome}
+              </span>
+              <span className="text-xs text-ink-faint">{t.alunos}</span>
+            </Link>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-auto flex flex-col gap-1">
+        <a className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-ink-soft hover:text-ink" href="#">
+          <LifeBuoy size={17} /> Ajuda
+        </a>
+        <a className="flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-ink-soft hover:text-ink" href="#">
+          <Settings size={17} /> Configurações
+        </a>
+        <div className="card mt-3 flex items-center gap-3 p-3">
+          <span className="grid h-9 w-9 place-items-center rounded-full bg-brand-soft text-sm font-semibold text-brand">AL</span>
+          <div className="leading-tight">
+            <p className="text-sm font-semibold">Prof. Ana Lúcia</p>
+            <p className="text-xs text-ink-faint">Matemática · EM</p>
+          </div>
+        </div>
+      </div>
+    </aside>
+  );
+}
