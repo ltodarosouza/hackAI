@@ -1,0 +1,124 @@
+{
+  "nome": "1º ano B",
+  "alunos": [
+    {
+      "id": "ana-beatriz",
+      "nome": "Ana Beatriz",
+      "degrau": "sinais"
+    },
+    {
+      "id": "bruno",
+      "nome": "Bruno",
+      "degrau": "sinais"
+    },
+    {
+      "id": "camila",
+      "nome": "Camila",
+      "degrau": null
+    },
+    {
+      "id": "davi",
+      "nome": "Davi",
+      "degrau": "fracoes"
+    },
+    {
+      "id": "eduarda",
+      "nome": "Eduarda",
+      "degrau": "sinais"
+    },
+    {
+      "id": "felipe",
+      "nome": "Felipe",
+      "degrau": "sinais"
+    },
+    {
+      "id": "gabriela",
+      "nome": "Gabriela",
+      "degrau": "fracoes"
+    },
+    {
+      "id": "heitor",
+      "nome": "Heitor",
+      "degrau": "sinais"
+    },
+    {
+      "id": "isabela",
+      "nome": "Isabela",
+      "degrau": null
+    },
+    {
+      "id": "joão-pedro",
+      "nome": "João Pedro",
+      "degrau": "sinais"
+    },
+    {
+      "id": "larissa",
+      "nome": "Larissa",
+      "degrau": "fracoes"
+    },
+    {
+      "id": "mateus",
+      "nome": "Mateus",
+      "degrau": "sinais"
+    },
+    {
+      "id": "natália",
+      "nome": "Natália",
+      "degrau": null
+    },
+    {
+      "id": "pedro-henrique",
+      "nome": "Pedro Henrique",
+      "degrau": "sinais"
+    },
+    {
+      "id": "rafaela",
+      "nome": "Rafaela",
+      "degrau": "fracoes"
+    },
+    {
+      "id": "vitor",
+      "nome": "Vitor",
+      "degrau": "sinais"
+    }
+  ],
+  "contagem": {
+    "sinais": 9,
+    "avancar": 3,
+    "fracoes": 4
+  },
+  "grupos": [
+    {
+      "degrau": "sinais",
+      "alunos": [
+        "Ana Beatriz",
+        "Bruno",
+        "Eduarda",
+        "Felipe",
+        "Heitor",
+        "João Pedro",
+        "Mateus",
+        "Pedro Henrique",
+        "Vitor"
+      ]
+    },
+    {
+      "degrau": "fracoes",
+      "alunos": [
+        "Davi",
+        "Gabriela",
+        "Larissa",
+        "Rafaela"
+      ]
+    },
+    {
+      "degrau": "avancar",
+      "alunos": [
+        "Camila",
+        "Isabela",
+        "Natália"
+      ]
+    }
+  ],
+  "destaque": "9 de 16 alunos travaram em Números negativos (7º ano)"
+}

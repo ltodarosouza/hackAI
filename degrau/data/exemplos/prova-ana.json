@@ -1,0 +1,649 @@
+{
+  "id": "ana-beatriz",
+  "aluno": "Ana Beatriz",
+  "imagem": {
+    "arquivo": "ana-beatriz.jpg",
+    "largura": 1500,
+    "altura": 2000
+  },
+  "leitura": {
+    "aluno": "Ana Beatriz",
+    "questoes": [
+      {
+        "n": 1,
+        "enunciado": "Resolva: 3x + 4 = 19",
+        "linhas": [
+          {
+            "i": 0,
+            "texto": "3x + 4 = 19",
+            "caixa": [
+              0.14,
+              0.17,
+              0.382,
+              0.202
+            ],
+            "confianca": 0.93
+          },
+          {
+            "i": 1,
+            "texto": "3x = 15",
+            "caixa": [
+              0.14,
+              0.21,
+              0.29400000000000004,
+              0.242
+            ],
+            "confianca": 0.93
+          },
+          {
+            "i": 2,
+            "texto": "x = 5",
+            "caixa": [
+              0.14,
+              0.25,
+              0.25,
+              0.28200000000000003
+            ],
+            "confianca": 0.93
+          }
+        ]
+      },
+      {
+        "n": 2,
+        "enunciado": "Resolva: 2x − 3(x − 5) = 7",
+        "linhas": [
+          {
+            "i": 0,
+            "texto": "2x − 3(x − 5) = 7",
+            "caixa": [
+              0.14,
+              0.38,
+              0.514,
+              0.41200000000000003
+            ],
+            "confianca": 0.93
+          },
+          {
+            "i": 1,
+            "texto": "2x − 3x − 15 = 7",
+            "caixa": [
+              0.14,
+              0.42,
+              0.492,
+              0.45199999999999996
+            ],
+            "confianca": 0.93
+          },
+          {
+            "i": 2,
+            "texto": "−x − 15 = 7",
+            "caixa": [
+              0.14,
+              0.46,
+              0.382,
+              0.492
+            ],
+            "confianca": 0.93
+          },
+          {
+            "i": 3,
+            "texto": "−x = 22",
+            "caixa": [
+              0.14,
+              0.5,
+              0.29400000000000004,
+              0.532
+            ],
+            "confianca": 0.93
+          },
+          {
+            "i": 4,
+            "texto": "x = −22",
+            "caixa": [
+              0.14,
+              0.54,
+              0.29400000000000004,
+              0.5720000000000001
+            ],
+            "confianca": 0.93
+          }
+        ]
+      },
+      {
+        "n": 3,
+        "enunciado": "Se f(x) = x² − 3x, calcule f(−2)",
+        "linhas": [
+          {
+            "i": 0,
+            "texto": "f(−2) = (−2)² − 3(−2)",
+            "caixa": [
+              0.14,
+              0.67,
+              0.602,
+              0.7020000000000001
+            ],
+            "confianca": 0.93
+          },
+          {
+            "i": 1,
+            "texto": "= 4 − 6",
+            "caixa": [
+              0.14,
+              0.71,
+              0.29400000000000004,
+              0.742
+            ],
+            "confianca": 0.93
+          },
+          {
+            "i": 2,
+            "texto": "= −2",
+            "caixa": [
+              0.14,
+              0.75,
+              0.228,
+              0.782
+            ],
+            "confianca": 0.93
+          }
+        ]
+      }
+    ],
+    "modelo": "exemplo"
+  },
+  "conferencias": [
+    {
+      "n": 1,
+      "status": "certa",
+      "erroLinha": null,
+      "motivo": ""
+    },
+    {
+      "n": 2,
+      "status": "erro",
+      "erroLinha": 1,
+      "motivo": "a solução mudou de x = 8 para x = -22"
+    },
+    {
+      "n": 3,
+      "status": "erro",
+      "erroLinha": 1,
+      "motivo": "10 virou -2"
+    }
+  ],
+  "diagnosticos": [
+    {
+      "n": 1,
+      "resultado": "certa",
+      "erroLinha": null,
+      "trecho": null,
+      "escreveu": null,
+      "certo": null,
+      "tipo": null,
+      "bilhete": null,
+      "explicacao": "Questão 1 está certa. Ela isolou o x sem problema.",
+      "degrau": null,
+      "confianca": 0.95
+    },
+    {
+      "n": 2,
+      "resultado": "errada",
+      "erroLinha": 1,
+      "trecho": "− 15",
+      "escreveu": "−3 · (−5) = −15",
+      "certo": "−3 · (−5) = +15",
+      "tipo": "sinal na multiplicação de negativos",
+      "bilhete": "Menos com menos dá mais.",
+      "explicacao": "Na linha 2, −3 vezes −5 virou −15. Deveria ser +15. Daí pra frente a conta está certa, só que em cima do número errado.",
+      "degrau": "sinais",
+      "confianca": 0.92
+    },
+    {
+      "n": 3,
+      "resultado": "errada",
+      "erroLinha": 1,
+      "trecho": "− 6",
+      "escreveu": "−3 · (−2) = −6",
+      "certo": "−3 · (−2) = +6",
+      "tipo": "sinal na multiplicação de negativos",
+      "bilhete": "De novo o sinal. Entendeu o que é f(−2).",
+      "explicacao": "Ela substituiu certinho, o que mostra que entendeu função. Mas −3 vezes −2 virou −6 de novo.",
+      "degrau": "sinais",
+      "confianca": 0.9
+    }
+  ],
+  "degrau": "sinais",
+  "resumo": "Errou 2 questões. O degrau que quebrou é Números negativos, do 7º ano.",
+  "roteiro": [
+    {
+      "t": 0,
+      "acao": "narrar",
+      "duracao": 1.4,
+      "texto": "Vou ler o raciocínio linha por linha, não só a resposta final.",
+      "tom": "passo"
+    },
+    {
+      "t": 1.4,
+      "acao": "nota",
+      "duracao": 0.3,
+      "questao": 1,
+      "texto": "Lendo a questão 1…"
+    },
+    {
+      "t": 1.7,
+      "acao": "cursor_ir",
+      "duracao": 0.5,
+      "questao": 1,
+      "linha": 0,
+      "para": [
+        0.14,
+        0.186
+      ]
+    },
+    {
+      "t": 2.2,
+      "acao": "marcar",
+      "duracao": 0.55,
+      "questao": 1,
+      "linha": 0,
+      "caixa": [
+        0.14,
+        0.17,
+        0.382,
+        0.202
+      ]
+    },
+    {
+      "t": 2.9,
+      "acao": "cursor_ir",
+      "duracao": 0.5,
+      "questao": 1,
+      "linha": 1,
+      "para": [
+        0.14,
+        0.22599999999999998
+      ]
+    },
+    {
+      "t": 3.4,
+      "acao": "marcar",
+      "duracao": 0.55,
+      "questao": 1,
+      "linha": 1,
+      "caixa": [
+        0.14,
+        0.21,
+        0.29400000000000004,
+        0.242
+      ]
+    },
+    {
+      "t": 4.1,
+      "acao": "cursor_ir",
+      "duracao": 0.5,
+      "questao": 1,
+      "linha": 2,
+      "para": [
+        0.14,
+        0.266
+      ]
+    },
+    {
+      "t": 4.6,
+      "acao": "marcar",
+      "duracao": 0.55,
+      "questao": 1,
+      "linha": 2,
+      "caixa": [
+        0.14,
+        0.25,
+        0.25,
+        0.28200000000000003
+      ]
+    },
+    {
+      "t": 5.3,
+      "acao": "certo",
+      "duracao": 0.5,
+      "questao": 1,
+      "linha": 2,
+      "caixa": [
+        0.14,
+        0.25,
+        0.25,
+        0.28200000000000003
+      ]
+    },
+    {
+      "t": 5.8,
+      "acao": "narrar",
+      "duracao": 1.4,
+      "questao": 1,
+      "texto": "Questão 1 está certa. Ela isolou o x sem problema.",
+      "tom": "ok"
+    },
+    {
+      "t": 7.2,
+      "acao": "nota",
+      "duracao": 0.3,
+      "questao": 2,
+      "texto": "Lendo a questão 2…"
+    },
+    {
+      "t": 7.5,
+      "acao": "cursor_ir",
+      "duracao": 0.5,
+      "questao": 2,
+      "linha": 0,
+      "para": [
+        0.14,
+        0.396
+      ]
+    },
+    {
+      "t": 8,
+      "acao": "marcar",
+      "duracao": 0.55,
+      "questao": 2,
+      "linha": 0,
+      "caixa": [
+        0.14,
+        0.38,
+        0.514,
+        0.41200000000000003
+      ]
+    },
+    {
+      "t": 8.7,
+      "acao": "cursor_ir",
+      "duracao": 0.5,
+      "questao": 2,
+      "linha": 1,
+      "para": [
+        0.14,
+        0.43599999999999994
+      ]
+    },
+    {
+      "t": 9.2,
+      "acao": "marcar",
+      "duracao": 0.55,
+      "questao": 2,
+      "linha": 1,
+      "caixa": [
+        0.14,
+        0.42,
+        0.492,
+        0.45199999999999996
+      ]
+    },
+    {
+      "t": 9.75,
+      "acao": "pausar",
+      "duracao": 0.9,
+      "questao": 2,
+      "linha": 1
+    },
+    {
+      "t": 10.65,
+      "acao": "reler",
+      "duracao": 0.7,
+      "questao": 2,
+      "linha": 1,
+      "caixa": [
+        0.14,
+        0.42,
+        0.492,
+        0.45199999999999996
+      ]
+    },
+    {
+      "t": 11.35,
+      "acao": "circular",
+      "duracao": 0.8,
+      "questao": 2,
+      "linha": 1,
+      "caixa": [
+        0.306,
+        0.42,
+        0.4316,
+        0.45199999999999996
+      ]
+    },
+    {
+      "t": 12.15,
+      "acao": "escrever",
+      "duracao": 1.1,
+      "questao": 2,
+      "linha": 1,
+      "caixa": [
+        0.306,
+        0.42,
+        0.4316,
+        0.45199999999999996
+      ],
+      "texto": "Menos com menos dá mais."
+    },
+    {
+      "t": 13.25,
+      "acao": "narrar",
+      "duracao": 1.4,
+      "questao": 2,
+      "texto": "Na linha 2, −3 vezes −5 virou −15. Deveria ser +15. Daí pra frente a conta está certa, só que em cima do número errado.",
+      "tom": "erro"
+    },
+    {
+      "t": 14.65,
+      "acao": "cursor_ir",
+      "duracao": 0.5,
+      "questao": 2,
+      "linha": 2,
+      "para": [
+        0.14,
+        0.476
+      ]
+    },
+    {
+      "t": 15.15,
+      "acao": "marcar",
+      "duracao": 0.55,
+      "questao": 2,
+      "linha": 2,
+      "caixa": [
+        0.14,
+        0.46,
+        0.382,
+        0.492
+      ]
+    },
+    {
+      "t": 15.85,
+      "acao": "cursor_ir",
+      "duracao": 0.5,
+      "questao": 2,
+      "linha": 3,
+      "para": [
+        0.14,
+        0.516
+      ]
+    },
+    {
+      "t": 16.35,
+      "acao": "marcar",
+      "duracao": 0.55,
+      "questao": 2,
+      "linha": 3,
+      "caixa": [
+        0.14,
+        0.5,
+        0.29400000000000004,
+        0.532
+      ]
+    },
+    {
+      "t": 17.05,
+      "acao": "cursor_ir",
+      "duracao": 0.5,
+      "questao": 2,
+      "linha": 4,
+      "para": [
+        0.14,
+        0.556
+      ]
+    },
+    {
+      "t": 17.55,
+      "acao": "marcar",
+      "duracao": 0.55,
+      "questao": 2,
+      "linha": 4,
+      "caixa": [
+        0.14,
+        0.54,
+        0.29400000000000004,
+        0.5720000000000001
+      ]
+    },
+    {
+      "t": 18.25,
+      "acao": "nota",
+      "duracao": 0.3,
+      "questao": 3,
+      "texto": "Lendo a questão 3…"
+    },
+    {
+      "t": 18.55,
+      "acao": "cursor_ir",
+      "duracao": 0.5,
+      "questao": 3,
+      "linha": 0,
+      "para": [
+        0.14,
+        0.686
+      ]
+    },
+    {
+      "t": 19.05,
+      "acao": "marcar",
+      "duracao": 0.55,
+      "questao": 3,
+      "linha": 0,
+      "caixa": [
+        0.14,
+        0.67,
+        0.602,
+        0.7020000000000001
+      ]
+    },
+    {
+      "t": 19.75,
+      "acao": "cursor_ir",
+      "duracao": 0.5,
+      "questao": 3,
+      "linha": 1,
+      "para": [
+        0.14,
+        0.726
+      ]
+    },
+    {
+      "t": 20.25,
+      "acao": "marcar",
+      "duracao": 0.55,
+      "questao": 3,
+      "linha": 1,
+      "caixa": [
+        0.14,
+        0.71,
+        0.29400000000000004,
+        0.742
+      ]
+    },
+    {
+      "t": 20.8,
+      "acao": "pausar",
+      "duracao": 0.9,
+      "questao": 3,
+      "linha": 1
+    },
+    {
+      "t": 21.7,
+      "acao": "reler",
+      "duracao": 0.7,
+      "questao": 3,
+      "linha": 1,
+      "caixa": [
+        0.14,
+        0.71,
+        0.29400000000000004,
+        0.742
+      ]
+    },
+    {
+      "t": 22.4,
+      "acao": "circular",
+      "duracao": 0.8,
+      "questao": 3,
+      "linha": 1,
+      "caixa": [
+        0.20700000000000002,
+        0.71,
+        0.30400000000000005,
+        0.742
+      ]
+    },
+    {
+      "t": 23.2,
+      "acao": "escrever",
+      "duracao": 1.1,
+      "questao": 3,
+      "linha": 1,
+      "caixa": [
+        0.20700000000000002,
+        0.71,
+        0.30400000000000005,
+        0.742
+      ],
+      "texto": "De novo o sinal. Entendeu o que é f(−2)."
+    },
+    {
+      "t": 24.3,
+      "acao": "narrar",
+      "duracao": 1.4,
+      "questao": 3,
+      "texto": "Ela substituiu certinho, o que mostra que entendeu função. Mas −3 vezes −2 virou −6 de novo.",
+      "tom": "erro"
+    },
+    {
+      "t": 25.7,
+      "acao": "cursor_ir",
+      "duracao": 0.5,
+      "questao": 3,
+      "linha": 2,
+      "para": [
+        0.14,
+        0.766
+      ]
+    },
+    {
+      "t": 26.2,
+      "acao": "marcar",
+      "duracao": 0.55,
+      "questao": 3,
+      "linha": 2,
+      "caixa": [
+        0.14,
+        0.75,
+        0.228,
+        0.782
+      ]
+    },
+    {
+      "t": 26.9,
+      "acao": "narrar",
+      "duracao": 1.4,
+      "texto": "Errou 2 questões. O degrau que quebrou é Números negativos, do 7º ano.",
+      "tom": "insight"
+    }
+  ]
+}
