@@ -5,6 +5,8 @@ import type { NextConfig } from "next";
 const API = process.env.DEGRAU_API_URL ?? "http://localhost:8787";
 
 const nextConfig: NextConfig = {
+  // Vários `next dev` na mesma pasta brigam pelo cache em .next; NEXT_DIST_DIR dá uma pasta própria a cada um.
+  distDir: process.env.NEXT_DIST_DIR || ".next",
   async rewrites() {
     return [
       { source: "/api/:path*", destination: `${API}/api/:path*` },

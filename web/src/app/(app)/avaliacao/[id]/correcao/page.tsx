@@ -35,7 +35,7 @@ function Correcao() {
 
   const selecionar = useCallback((id: string) => router.replace(`/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(id)}`, { scroll: false }), [router]);
   const progresso = envios.filter((e) => statusEnvio(e.id, e.aluno.id) === "pronta").length;
-  const pendentes = envios.filter((e) => statusEnvio(e.id, e.aluno.id) !== "pronta").length;
+  const pendentes = envios.filter((e) => !e.correcao.pendente && statusEnvio(e.id, e.aluno.id) !== "pronta").length;
 
   // Durante o lote, acompanhe a prova em andamento e deixe a última pronta selecionada.
   useEffect(() => {
@@ -82,7 +82,7 @@ function Correcao() {
                   <span className="relative"><StatusRing status={st} size={40}><Avatar st={envio.aluno} size={31} /></StatusRing></span>
                   <span className="relative max-w-[130px]">
                     <span className="block truncate text-sm font-medium">{envio.aluno.nome}</span>
-                    <span className="block text-xs text-ink-faint">{ready ? "Pronta" : st === "corrigindo" || st === "lendo" ? "Em correção" : "Recebida"}</span>
+                    <span className="block text-xs text-ink-faint">{ready ? "Pronta" : envio.correcao.pendente ? "Aguardando correção" : st === "corrigindo" || st === "lendo" ? "Em correção" : "Recebida"}</span>
                   </span>
                 </button>
               );
@@ -129,7 +129,13 @@ function Correcao() {
         </section>
 
         <aside className="h-fit xl:sticky xl:top-[150px]">
-          {selecionado && faseAtual === "recebida" && (
+          {selecionado && faseAtual === "recebida" && selecionado.correcao.pendente && (
+            <div role="status" className="card mb-4 flex flex-col gap-2 p-5">
+              <p className="text-sm font-semibold text-ink">Aguardando correção</p>
+              <p className="text-sm leading-relaxed text-ink-soft">A correção automática não ficou disponível agora. A foto foi salva na fila; você pode continuar revisando as outras provas.</p>
+            </div>
+          )}
+          {selecionado && faseAtual === "recebida" && !selecionado.correcao.pendente && (
             <div className="card mb-4 flex flex-col gap-3 p-5">
               <p className="text-sm font-semibold text-ink">Correção do modelo</p>
               <p className="text-sm text-ink-soft">A foto foi recebida. Você pode começar a correção quando quiser.</p>

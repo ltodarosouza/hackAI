@@ -283,7 +283,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const corrigirProva = useCallback(async (id: string) => {
     if (corrigindoRef.current) return;
     const envio = enviosRef.current.find((e) => e.id === id);
-    if (!envio || statusRef.current[envio.aluno.id] === "pronta") return;
+    if (!envio || envio.correcao.pendente || statusRef.current[envio.aluno.id] === "pronta") return;
     corrigindoRef.current = true;
     setCorrigindoId(id);
     setInicioEm(Date.now());
@@ -319,7 +319,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const corrigirTurma = useCallback(() => {
-    if (corrigindoRef.current || loteRef.current || !enviosRef.current.some((e) => statusRef.current[e.aluno.id] !== "pronta")) return;
+    if (corrigindoRef.current || loteRef.current || !enviosRef.current.some((e) => !e.correcao.pendente && statusRef.current[e.aluno.id] !== "pronta")) return;
     loteRef.current = true;
     turmaIniciadaRef.current = true;
     setTurmaIniciada(true);
@@ -327,7 +327,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     void (async () => {
       try {
         for (const envio of enviosRef.current) {
-          if (statusRef.current[envio.aluno.id] !== "pronta") await corrigirProva(envio.id);
+          if (!envio.correcao.pendente && statusRef.current[envio.aluno.id] !== "pronta") await corrigirProva(envio.id);
         }
       } finally { loteRef.current = false; setLoteAtivo(false); }
     })();

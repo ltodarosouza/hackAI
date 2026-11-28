@@ -210,10 +210,15 @@ export default function Captura() {
                   <div className="min-w-0 leading-tight">
                     <p className="truncate text-sm font-semibold">{a.nome}</p>
                     <p className="text-[11px] text-ink-faint">
-                      {naoRealizada ? "Não realizada" : statusMeta(s).label}
+                      {naoRealizada ? "Não realizada" : enviado?.correcao.pendente ? "Aguardando correção" : statusMeta(s).label}
                     </p>
                   </div>
                 </div>
+                {enviado?.correcao.pendente && (
+                  <p role="status" className="mt-2 rounded-xl bg-amber-soft px-3 py-2 text-xs leading-relaxed text-ink-soft">
+                    A correção automática não ficou disponível agora. A foto foi salva na fila.
+                  </p>
+                )}
               </motion.div>
             );
           })}
@@ -235,7 +240,11 @@ export default function Captura() {
             </StatusRing>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">Prova de {liveEnvio.aluno.nome} chegou</p>
-              <p className="text-xs text-ink-faint">Envio preparado para iniciar a correção na próxima tela</p>
+              <p className="text-xs text-ink-faint">
+                {liveEnvio.correcao.pendente
+                  ? "A correção automática está aguardando; a foto foi salva."
+                  : "Envio preparado para iniciar a correção na próxima tela"}
+              </p>
             </div>
             <Link
               href={`/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(liveEnvio.aluno.id)}`}
