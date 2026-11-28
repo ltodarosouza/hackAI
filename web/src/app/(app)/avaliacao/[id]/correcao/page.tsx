@@ -2,6 +2,7 @@
 
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { Camera, Check, CircleSlash, Download, Loader2, Minus, X } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
@@ -21,15 +22,17 @@ export default function Page() {
 function Correcao() {
   const params = useSearchParams();
   const router = useRouter();
-  const { status, turmaIniciada } = useDemo();
+  const { status, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, tentarDeNovo } = useDemo();
   const [hoverQ, setHoverQ] = useState<number | null>(null);
   const [vista, setVista] = useState<"corrigida" | "foto">("corrigida");
 
-  const fallback = status[LIVE_STUDENT_ID] !== "aguardando" ? LIVE_STUDENT_ID : TURMA_ROSTER[0].id;
+  const fallback = status[LIVE_STUDENT_ID] !== "aguardando" || erroEnvio ? LIVE_STUDENT_ID : TURMA_ROSTER[0].id;
   const aluno = TURMA_ROSTER.find((a) => a.id === params.get("aluno")) ?? TURMA_ROSTER.find((a) => a.id === fallback)!;
-  const st: Student | undefined = STUDENT[aluno.id];
+  const alunoDe = (id: string) => reais[id] ?? STUDENT[id];
+  const st: Student | undefined = alunoDe(aluno.id);
   const s = status[aluno.id] ?? "aguardando";
-  const semProva = s === "aguardando" || !st;
+  const falhou = !!erroEnvio && st?.id === LIVE_STUDENT_ID && s === "aguardando";
+  const semProva = (s === "aguardando" && !falhou) || !st;
   const naoRealizada = semProva && turmaIniciada;
   const pronta = s === "pronta" && !!st;
 
@@ -42,13 +45,14 @@ function Correcao() {
         {TURMA_ROSTER.map((a) => {
           const active = a.id === aluno.id;
           const as = status[a.id] ?? "aguardando";
-          const ready = as === "pronta" && STUDENT[a.id];
+          const al = alunoDe(a.id) ?? a;
+          const ready = as === "pronta" && alunoDe(a.id);
           const ausente = as === "aguardando" && turmaIniciada;
           return (
             <button
               key={a.id}
               onClick={() => select(a.id)}
-              title={a.nome}
+              title={al.nome}
               className={cx("relative flex shrink-0 flex-col items-center gap-1 rounded-2xl px-2.5 pb-2 pt-2.5", !active && "hover:bg-surface/70")}
             >
               {active && <motion.span layoutId="aluno-pill" className="absolute inset-0 rounded-2xl bg-surface shadow-card" transition={spring} />}
@@ -60,10 +64,10 @@ function Correcao() {
                   <span
                     className={cx(
                       "absolute -bottom-1 -right-2 rounded-full bg-surface px-1 font-display text-[11px] font-semibold tabular-nums shadow-card",
-                      STUDENT[a.id].nota < 6 ? "text-pen" : "text-sage",
+                    al.nota < 6 ? "text-pen" : "text-sage",
                     )}
                   >
-                    {STUDENT[a.id].nota.toFixed(1).replace(".", ",")}
+                    {al.nota.toFixed(1).replace(".", ",")}
                   </span>
                 )}
                 {ausente && (
@@ -73,7 +77,7 @@ function Correcao() {
                 )}
               </span>
               <span className={cx("relative max-w-[64px] truncate text-[11px]", active ? "font-semibold text-ink" : "text-ink-soft")}>
-                {a.nome.split(" ")[0]}
+                {al.nome.split(" ")[0]}
               </span>
             </button>
           );
@@ -86,7 +90,9 @@ function Correcao() {
           <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Foto da prova</p>
-              <h2 className="font-display text-2xl font-medium tracking-tight">{aluno.nome}</h2>
+              <h2 className="font-display text-2xl font-medium tracking-tight">{st?.nome ?? aluno.nome}</h2>
+              {falhou && <p className="text-sm text-ink-faint">A correção falhou</p>}
+              {st && fotos[st.id] && <a href={fotos[st.id]} target="_blank" rel="noopener" className="text-sm text-ink-faint underline">ver foto usada na correção</a>}
             </div>
             {!semProva && (
               <div className="flex items-center gap-2">
@@ -124,7 +130,16 @@ function Correcao() {
                   </motion.div>
                 </AnimatePresence>
               </div>
-              {!pronta && <ScanOverlay label={statusMeta(s).label} busy={s === "lendo" || s === "corrigindo"} />}
+              {!pronta && <ScanOverlay label={s === "aguardando" && erroEnvio && st?.id === LIVE_STUDENT_ID ? erroEnvio : statusMeta(s).label} busy={s === "lendo" || s === "corrigindo"} />}
+            </div>
+          )}
+          {falhou && (
+            <div className="mt-3 flex justify-center">
+              {podeReenviar ? (
+                <Button onClick={tentarDeNovo}>Tentar de novo</Button>
+              ) : (
+                <Link href={`/avaliacao/${PROVA.id}/captura`}><Button>Enviar a foto de novo</Button></Link>
+              )}
             </div>
           )}
         </section>
@@ -191,7 +206,8 @@ function CorrecaoModelo({ st, hoverQ, onHoverQ }: { st: Student; hoverQ: number 
       </div>
       <ul>
         {st.respostas.map((r) => {
-          const q = PROVA.questoes.find((x) => x.n === r.q)!;
+          const q = PROVA.questoes.find((x) => x.n === r.q);
+          const skill = r.skill ? SKILL[r.skill] : undefined;
           const Icon = r.status === "certa" ? Check : r.status === "errada" ? X : Minus;
           const final = r.linhas[r.linhas.length - 1];
           return (
@@ -216,7 +232,7 @@ function CorrecaoModelo({ st, hoverQ, onHoverQ }: { st: Student; hoverQ: number 
               </span>
               <div className="min-w-0 text-sm">
                 <p className="font-semibold">
-                  Questão {r.q} <span className="font-normal text-ink-faint">· {q.enunciado}</span>
+                  Questão {r.q} <span className="font-normal text-ink-faint">· {r.enunciado ?? q?.enunciado ?? ""}</span>
                 </p>
                 {r.status === "certa" && <p className="mt-0.5 text-ink-soft">Certa. Resposta: <span className="font-mono text-[12.5px]">{final}</span></p>}
                 {r.status === "branco" && <p className="mt-0.5 text-ink-soft">Em branco: sem evidência para diagnosticar.</p>}
@@ -226,8 +242,8 @@ function CorrecaoModelo({ st, hoverQ, onHoverQ }: { st: Student; hoverQ: number 
                       Errou na linha {(r.erroLinha ?? 0) + 1}: <span className="font-mono text-[12.5px] text-pen">{r.citacao ?? r.linhas[r.erroLinha ?? 0]}</span>
                     </p>
                     <p className="mt-0.5 text-ink-soft">
-                      {r.misconception} · <span className="font-medium text-ink">{SKILL[r.skill!].nome}</span>{" "}
-                      <span className="text-ink-faint">({SKILL[r.skill!].serie === "EM" ? "conteúdo atual" : serieLabel(SKILL[r.skill!].serie)})</span>
+                      {r.misconception}{skill && <> · <span className="font-medium text-ink">{skill.nome}</span>{" "}
+                        <span className="text-ink-faint">({skill.serie === "EM" ? "conteúdo atual" : serieLabel(skill.serie)})</span></>}
                     </p>
                   </>
                 )}

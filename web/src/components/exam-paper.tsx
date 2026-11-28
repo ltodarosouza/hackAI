@@ -89,6 +89,7 @@ function QuestionBlock({
   onHover?: (q: number | null) => void;
 }) {
   const q = PROVA.questoes[idx];
+  const skill = r.skill ? SKILL[r.skill] : undefined;
   const base = 0.5 + idx * 0.45;
   return (
     <motion.div
@@ -98,7 +99,7 @@ function QuestionBlock({
       className="relative"
     >
       <p className="text-[13.5px] font-medium text-ink">
-        <b>{q.n})</b> {q.enunciado}
+        <b>{r.q})</b> {r.enunciado ?? q?.enunciado ?? ""}
       </p>
 
       <div className="relative mt-1.5 min-h-[64px] rounded-xl border border-dashed border-ink/20 px-4 py-2">
@@ -123,7 +124,7 @@ function QuestionBlock({
       </div>
 
       {/* nota da caneta na margem */}
-      {annotated && r.status === "errada" && r.skill && (
+      {annotated && r.status === "errada" && skill && (
         <motion.div
           initial={{ opacity: 0, x: -8 }}
           animate={{ opacity: 1, x: 0 }}
@@ -131,9 +132,9 @@ function QuestionBlock({
           className="absolute left-full top-8 ml-4 w-[150px] font-hand text-[21px] leading-[1.05]"
           style={{ color: PEN }}
         >
-          ↳ {SKILL[r.skill].nome.toLowerCase()}
+          ↳ {skill.nome.toLowerCase()}
           <span className="block text-[17px] opacity-80">
-            {SKILL[r.skill].serie === "EM" ? "conteúdo atual" : serieLabel(SKILL[r.skill].serie)}
+            {skill.serie === "EM" ? "conteúdo atual" : serieLabel(skill.serie)}
             {r.skill === raiz && " · raiz"}
           </span>
         </motion.div>
