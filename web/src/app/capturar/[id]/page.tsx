@@ -1,24 +1,35 @@
 "use client";
 
-/* Tela do celular: o professor fotografa a prova.
-   Hoje só simula o envio (BroadcastChannel funciona entre abas do mesmo navegador).
-   Com backend: POST da foto → servidor → SSE para o desktop. */
+/* Tela do celular: o professor fotografa a prova e envia ao backend.
+   O aviso ao desktop usa BroadcastChannel, que funciona no mesmo navegador. */
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Image as ImageIcon, Zap } from "lucide-react";
-import { CAPTURE_CHANNEL } from "@/lib/demo-store";
+import { Check, Image as ImageIcon, X, Zap } from "lucide-react";
+import { CAPTURE_CHANNEL, novoEnvioId, type MensagemCaptura } from "@/lib/demo-store";
 import { LIVE_STUDENT_ID, PROVA, STUDENT } from "@/lib/data";
+import { enviarProva } from "@/lib/api";
 
-type Fase = "mirando" | "processando" | "enviada";
+type Fase = "mirando" | "processando" | "enviada" | "erro";
 
 export default function Capturar() {
   const video = useRef<HTMLVideoElement>(null);
   const file = useRef<HTMLInputElement>(null);
+  const enviandoRef = useRef(false);
   const [cam, setCam] = useState(false);
   const [fase, setFase] = useState<Fase>("mirando");
   const [foto, setFoto] = useState<string | null>(null);
+  const [erro, setErro] = useState("");
   const aluno = STUDENT[LIVE_STUDENT_ID];
+
+  const postar = (m: MensagemCaptura) => {
+    try {
+      if (typeof BroadcastChannel === "undefined") return;
+      const ch = new BroadcastChannel(CAPTURE_CHANNEL);
+      ch.postMessage(m);
+      ch.close();
+    } catch {}
+  };
 
   useEffect(() => {
     let stream: MediaStream | undefined;
@@ -35,17 +46,26 @@ export default function Capturar() {
     return () => stream?.getTracks().forEach((t) => t.stop());
   }, []);
 
-  const enviar = (url: string | null) => {
-    setFoto(url);
+  const enviar = async (blob: Blob) => {
+    if (enviandoRef.current || fase === "processando") return;
+    enviandoRef.current = true;
+    const envioId = novoEnvioId();
+    setFoto(URL.createObjectURL(blob));
     setFase("processando");
-    setTimeout(() => {
+    setErro("");
+    postar({ tipo: "enviando", aluno: LIVE_STUDENT_ID, envioId });
+    try {
+      const correcao = await enviarProva(blob);
+      postar({ tipo: "pronta", aluno: LIVE_STUDENT_ID, envioId, correcao });
       setFase("enviada");
-      try {
-        const ch = new BroadcastChannel(CAPTURE_CHANNEL);
-        ch.postMessage({ aluno: LIVE_STUDENT_ID });
-        ch.close();
-      } catch {}
-    }, 1600);
+    } catch (e) {
+      const mensagem = e instanceof Error ? e.message : "Não foi possível corrigir a prova.";
+      postar({ tipo: "erro", aluno: LIVE_STUDENT_ID, envioId, erro: mensagem });
+      setErro(mensagem);
+      setFase("erro");
+    } finally {
+      enviandoRef.current = false;
+    }
   };
 
   const disparar = () => {
@@ -55,7 +75,7 @@ export default function Capturar() {
       c.width = v.videoWidth;
       c.height = v.videoHeight;
       c.getContext("2d")?.drawImage(v, 0, 0);
-      enviar(c.toDataURL("image/jpeg", 0.8));
+      c.toBlob((b) => b && enviar(b), "image/jpeg", 0.85);
     } else {
       file.current?.click();
     }
@@ -126,18 +146,27 @@ export default function Capturar() {
         </AnimatePresence>
 
         <AnimatePresence>
-          {fase === "enviada" && (
+          {(fase === "enviada" || fase === "erro") && (
             <motion.div
               initial={{ opacity: 0, scale: 0.9, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               className="absolute inset-x-6 bottom-6 flex items-center gap-3 rounded-2xl bg-white p-4 text-ink"
             >
-              <span className="grid h-10 w-10 place-items-center rounded-full bg-sage text-white">
-                <Check size={20} />
+              <span className={`grid h-10 w-10 place-items-center rounded-full ${fase === "erro" ? "bg-pen" : "bg-sage"} text-white`}>
+                {fase === "erro" ? <X size={20} /> : <Check size={20} />}
               </span>
               <div className="flex-1">
-                <p className="text-sm font-semibold">Enviada · {aluno.nome}</p>
-                <p className="text-xs text-ink-faint">Identificada pelo QR · 16/16 da turma</p>
+                {fase === "erro" ? (
+                  <>
+                    <p className="text-sm font-semibold">Não deu para corrigir</p>
+                    <p className="text-xs text-ink-faint">{erro}</p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-sm font-semibold">Enviada · {aluno.nome}</p>
+                    <p className="text-xs text-ink-faint">Identificada pelo QR · 16/16 da turma</p>
+                  </>
+                )}
               </div>
             </motion.div>
           )}
@@ -146,15 +175,16 @@ export default function Capturar() {
 
       {/* controles */}
       <div className="flex items-center justify-between px-10 pb-[max(env(safe-area-inset-bottom),24px)] pt-6">
-        <button onClick={() => file.current?.click()} className="grid h-12 w-12 place-items-center rounded-2xl bg-white/10">
+        <button disabled={fase === "processando"} onClick={() => file.current?.click()} className={`grid h-12 w-12 place-items-center rounded-2xl bg-white/10 ${fase === "processando" ? "opacity-50" : ""}`}>
           <ImageIcon size={20} />
         </button>
         <motion.button
+          disabled={fase === "processando"}
           whileTap={{ scale: 0.9 }}
-          onClick={() => (fase === "enviada" ? (setFase("mirando"), setFoto(null)) : disparar())}
-          className="grid h-[76px] w-[76px] place-items-center rounded-full border-4 border-white/90"
+          onClick={() => (["enviada", "erro"].includes(fase) ? (setFase("mirando"), setFoto(null)) : disparar())}
+          className={`grid h-[76px] w-[76px] place-items-center rounded-full border-4 border-white/90 ${fase === "processando" ? "opacity-50" : ""}`}
         >
-          <span className={`h-[60px] w-[60px] rounded-full ${fase === "enviada" ? "bg-sage" : "bg-white"}`} />
+          <span className={`h-[60px] w-[60px] rounded-full ${fase === "enviada" ? "bg-sage" : fase === "erro" ? "bg-pen" : "bg-white"}`} />
         </motion.button>
         <span className="w-12 text-center text-xs text-white/60">16/16</span>
       </div>
@@ -167,7 +197,8 @@ export default function Capturar() {
         className="hidden"
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) enviar(URL.createObjectURL(f));
+          e.target.value = "";
+          if (f) enviar(f);
         }}
       />
     </div>
