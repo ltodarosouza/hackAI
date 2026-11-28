@@ -120,6 +120,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const retryRef = useRef<{ slot: string; alunoExplicito?: string } | null>(null);
   /** status de cada aluno antes do envio em curso, para desfazer se a prova for de outro aluno */
   const antesDoEnvio = useRef<Record<string, ExamStatus>>({});
+  /** provas do backend que já estão na fila (enviadas daqui ou importadas) */
+  const provasVistas = useRef(new Set<string>());
 
   const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
 
@@ -152,6 +154,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const registrar = useCallback((slot: string, c: CorrecaoProva, envioId: string, alunoExplicito?: string) => {
     if (ultimoEnvio.current[slot] !== envioId) return;
+    provasVistas.current.add(c.id);
     const identificado = alunoPeloNome(c.leitura.aluno);
     // Seleção explícita é a fonte do vínculo; OCR só escolhe o aluno em envios genéricos.
     const candidato = alunoExplicito ?? identificado;
@@ -255,6 +258,45 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     drenar();
     return parar;
   }, [enviarFotos]);
+
+  // Provas enviadas por outro aparelho (celular pelo QR) não passam por aqui: o backend é a fonte,
+  // então a avaliação é consultada a cada 3 s. Também recupera as fotos ao recarregar a página.
+  useEffect(() => {
+    let parar = false;
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const importar = (c: CorrecaoProva) => {
+      if (provasVistas.current.has(c.id)) return;
+      const slot = c.id;
+      ultimoEnvio.current[slot] = slot;
+      // o celular manda o nome do aluno escolhido no QR; sem ele, vale o nome lido no cabeçalho
+      registrar(slot, c, slot, alunoPeloNome(c.aluno) ?? undefined);
+    };
+    const consultar = async () => {
+      try {
+        const vinculo = await garantirVinculo(AVALIACAO_DEMO);
+        if (!vinculo || parar) return;
+        const res = await fetch(`/api/avaliacoes/${encodeURIComponent(vinculo.avaliacaoId)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const av = (await res.json()) as { provas?: { id: string; criadaEm: string | null }[] };
+        const novas = (av.provas ?? []).filter((p) => !provasVistas.current.has(p.id));
+        novas.sort((a, b) => (a.criadaEm ?? "").localeCompare(b.criadaEm ?? ""));
+        for (const p of novas) {
+          const r = await fetch(`/api/provas/${encodeURIComponent(p.id)}`, { cache: "no-store" });
+          if (!r.ok || parar) continue;
+          importar((await r.json()) as CorrecaoProva);
+        }
+      } catch {
+        // backend fora do ar: tenta na próxima
+      } finally {
+        if (!parar) espera = setTimeout(consultar, 3000);
+      }
+    };
+    void consultar();
+    return () => {
+      parar = true;
+      clearTimeout(espera);
+    };
+  }, [registrar]);
 
   const tentarDeNovo = useCallback((valor?: string | React.MouseEvent<HTMLButtonElement>) => {
     const pedido = typeof valor === "string" ? valor : undefined;
