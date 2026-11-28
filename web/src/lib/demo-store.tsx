@@ -92,10 +92,53 @@ const initialStatus = () =>
     STUDENTS.map((s) => [s.id, s.id === LIVE_STUDENT_ID ? "aguardando" : "recebida"]),
   ) as Record<string, ExamStatus>;
 
+/** Alunos simulados que já aparecem corrigidos (dados de exemplo de lib/data.ts). */
+const SIMULADOS = ["ana-beatriz", "bruno-henrique", "carla-souza", "felipe-rocha"];
+
+/** Desenho simples de prova, usado como foto dos alunos simulados. */
+const fotoSimulada = (nome: string) => {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="800" viewBox="0 0 600 800"><rect width="600" height="800" fill="#fffdf7"/><text x="48" y="90" font-family="Georgia,serif" font-size="34" fill="#222">Prova de Matemática</text><text x="48" y="150" font-family="Georgia,serif" font-size="26" fill="#444">Aluno: ${nome}</text><line x1="48" y1="180" x2="552" y2="180" stroke="#999"/></svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+};
+
+/** Estado inicial: os simulados já corrigidos, os demais sem prova (livres para as fotos reais). */
+function semeadas() {
+  const envios: EnvioReal[] = [];
+  const reais: Record<string, Student> = {};
+  const fotos: Record<string, string> = {};
+  const status = initialStatus();
+  for (const id of SIMULADOS) {
+    const aluno = STUDENT[id];
+    if (!aluno) continue;
+    const foto = fotoSimulada(aluno.nome);
+    const correcao: CorrecaoProva = {
+      id: `demo-${id}`,
+      aluno: aluno.nome,
+      imagem: { arquivo: "", largura: 600, altura: 800 },
+      leitura: { aluno: aluno.nome, questoes: [], modelo: "demo" },
+      conferencias: [],
+      diagnosticos: [],
+      degrau: null,
+      resumo: "",
+      roteiro: [],
+    };
+    envios.push({ id: `demo-${id}`, aluno, foto, correcao });
+    reais[id] = aluno;
+    fotos[id] = foto;
+    status[id] = "pronta";
+  }
+  return { envios, reais, fotos, status };
+}
+
 export function DemoProvider({ children }: { children: React.ReactNode }) {
-  const [status, setStatus] = useState<Record<string, ExamStatus>>(initialStatus);
-  const [envios, setEnvios] = useState<EnvioReal[]>([]);
-  const enviosRef = useRef<EnvioReal[]>([]);
+  const [seed] = useState(semeadas);
+  const [status, setStatus] = useState<Record<string, ExamStatus>>(seed.status);
+  const [envios, setEnvios] = useState<EnvioReal[]>(seed.envios);
+  const enviosRef = useRef<EnvioReal[]>(seed.envios);
+  /** alunos com foto em envio agora (para a foto seguinte não cair no mesmo) */
+  const reservadosRef = useRef(new Set<string>());
+  /** aluno de destino de cada envio vindo do celular */
+  const destinoDoEnvio = useRef<Record<string, string>>({});
   const [corrigindoId, setCorrigindoId] = useState<string | null>(null);
   const [inicioEm, setInicioEm] = useState<number>();
   const [loteAtivo, setLoteAtivo] = useState(false);
@@ -105,8 +148,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [ultimo, setUltimo] = useState<string | null>(null);
   const [chegou, setChegou] = useState<string | null>(null);
   const [turmaIniciada, setTurmaIniciada] = useState(false);
-  const [reais, setReais] = useState<Record<string, Student>>({});
-  const [fotos, setFotos] = useState<Record<string, string>>({});
+  const [reais, setReais] = useState<Record<string, Student>>(seed.reais);
+  const [fotos, setFotos] = useState<Record<string, string>>(seed.fotos);
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [podeReenviar, setPodeReenviar] = useState(false);
   const [idParaReenviar, setIdParaReenviar] = useState<string | null>(null);
@@ -150,41 +193,29 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setPodeReenviar(false);
   }, []);
 
-  const registrar = useCallback((slot: string, c: CorrecaoProva, envioId: string, alunoExplicito?: string) => {
-    if (ultimoEnvio.current[slot] !== envioId) return;
-    const identificado = alunoPeloNome(c.leitura.aluno);
-    // Seleção explícita é a fonte do vínculo; OCR só escolhe o aluno em envios genéricos.
-    const candidato = alunoExplicito ?? identificado;
-    const id = candidato && !enviosRef.current.some((e) => e.aluno.id === candidato)
-      ? candidato
-      : envioId;
-    const alunoBaseId = alunoExplicito ?? identificado ?? slot;
-    const roster: RosterEntry | undefined = TURMA_ROSTER.find((a) => a.id === alunoBaseId);
-    const baseRoster = STUDENT[alunoBaseId] ?? STUDENT[slot] ?? STUDENT[LIVE_STUDENT_ID];
-    const nome = alunoExplicito
-      ? STUDENT[alunoExplicito]?.nome ?? TURMA_ROSTER.find((a) => a.id === alunoExplicito)?.nome ?? baseRoster.nome
-      : roster?.nome ?? c.leitura.aluno?.trim() ?? `Aluno sem identificação (${envioId.slice(0, 6)})`;
+  /** Toda foto cai num aluno da turma: o do destino (selecionado, ou o próximo sem foto). */
+  const registrar = useCallback((destino: string, c: CorrecaoProva, envioId: string) => {
+    if (ultimoEnvio.current[destino] !== envioId) return;
+    const id = destino;
+    const roster: RosterEntry | undefined = TURMA_ROSTER.find((a) => a.id === id);
+    const baseRoster = STUDENT[id] ?? STUDENT[LIVE_STUDENT_ID];
+    // O nome é o da turma, mesmo que o cabeçalho lido na foto não bata com ele.
+    const nome = roster?.nome ?? baseRoster.nome;
     const base = { ...baseRoster, id, nome, iniciais: roster?.iniciais ?? baseRoster.iniciais, cor: roster?.cor ?? baseRoster.cor };
-    const correcaoAluno = alunoExplicito
-      ? { ...c, leitura: { ...c.leitura, aluno: nome } }
-      : c;
-    const aluno = paraAluno(correcaoAluno, base);
+    const aluno = paraAluno({ ...c, leitura: { ...c.leitura, aluno: nome } }, base);
     const envio: EnvioReal = { id: envioId, aluno, foto: urlResultado(c.imagem.arquivo), correcao: c };
-    enviosRef.current = [...enviosRef.current.filter((e) => e.id !== envioId), envio];
+    // Uma prova por aluno: a foto nova substitui a anterior e precisa ser corrigida de novo.
+    enviosRef.current = [...enviosRef.current.filter((e) => e.id !== envioId && e.aluno.id !== id), envio];
     setEnvios(enviosRef.current);
-    // A fila usa o id do aluno quando inequívoco; ids de envio preservam fotos sem nome/duplicadas.
-    if (id !== slot) {
-      const volta = antesDoEnvio.current[slot] ?? "aguardando";
-      statusRef.current = { ...statusRef.current, [slot]: volta };
-      setStatus((s) => ({ ...s, [slot]: volta }));
-      delete ultimoEnvio.current[slot];
-      ultimoEnvio.current[id] = envioId;
-      setChegou(id);
+    if (reaisRef.current[id]) {
+      const resto = { ...reaisRef.current };
+      delete resto[id];
+      reaisRef.current = resto;
+      setReais(resto);
     }
-    statusRef.current = { ...statusRef.current, [id]: "recebida" };
-    setStatus((s) => ({ ...s, [id]: "recebida" }));
-    statusRef.current[envioId] = "recebida";
-    setStatus((s) => ({ ...s, [envioId]: "recebida" }));
+    statusRef.current = { ...statusRef.current, [id]: "recebida", [envioId]: "recebida" };
+    setStatus((s) => ({ ...s, [id]: "recebida", [envioId]: "recebida" }));
+    setChegou(id);
     setErroEnvio(null);
     setPodeReenviar(false);
   }, []);
@@ -201,12 +232,20 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setIdParaReenviar(alunoExplicito ?? id);
   }, []);
 
+  /** Próximo aluno da turma sem prova (nem já enviada, nem em envio). */
+  const proximoSemFoto = useCallback((): string | null => {
+    const ocupados = new Set<string>([...enviosRef.current.map((e) => e.aluno.id), ...reservadosRef.current]);
+    return TURMA_ROSTER.find((a) => !ocupados.has(a.id))?.id ?? null;
+  }, []);
+
   const enviarFoto = useCallback(async (foto: Blob, alunoExplicito?: string) => {
-    const slot = alunoExplicito ?? LIVE_STUDENT_ID;
+    // Destino fixo: o aluno selecionado; senão o próximo sem foto da fila (o nome da prova não decide).
+    const slot = alunoExplicito ?? proximoSemFoto() ?? novoEnvioId();
     if (emEnvio.current.has(slot)) return;
     selecaoExplicitaPorSlot.current[slot] = alunoExplicito;
     ultimaFoto.current[slot] = foto;
     emEnvio.current.add(slot);
+    reservadosRef.current.add(slot);
     setErroEnvio(null);
     setPodeReenviar(false);
     setIdParaReenviar(null);
@@ -218,13 +257,14 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       const nome = alunoExplicito
         ? STUDENT[alunoExplicito]?.nome ?? TURMA_ROSTER.find((a) => a.id === alunoExplicito)?.nome
         : undefined;
-      registrar(slot, await enviarProva(foto, { vinculo, aluno: nome }), envioId, alunoExplicito);
+      registrar(slot, await enviarProva(foto, { vinculo, aluno: nome }), envioId);
     } catch (e) {
       falhar(slot, e instanceof Error ? e.message : String(e), envioId, true);
     } finally {
       emEnvio.current.delete(slot);
+      reservadosRef.current.delete(slot);
     }
-  }, [marcarEnviando, registrar, falhar]);
+  }, [marcarEnviando, registrar, falhar, proximoSemFoto]);
 
   const fila = useRef<Blob[]>([]);
   const filaRodando = useRef(false);
@@ -337,11 +377,13 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     timers.current.forEach(clearTimeout);
     timers.current = [];
     turmaIniciadaRef.current = false;
-    statusRef.current = initialStatus();
-    setStatus(statusRef.current);
+    const inicio = semeadas();
+    statusRef.current = inicio.status;
+    setStatus(inicio.status);
     setProntos([]);
-    enviosRef.current = [];
-    setEnvios([]);
+    enviosRef.current = inicio.envios;
+    setEnvios(inicio.envios);
+    reservadosRef.current.clear();
     corrigindoRef.current = false;
     setCorrigindoId(null);
     setInicioEm(undefined);
@@ -350,9 +392,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setUltimo(null);
     setChegou(null);
     setTurmaIniciada(false);
-    reaisRef.current = {};
-    setReais({});
-    setFotos({});
+    reaisRef.current = inicio.reais;
+    setReais(inicio.reais);
+    setFotos(inicio.fotos);
     setErroEnvio(null);
     setPodeReenviar(false);
     setIdParaReenviar(null);
@@ -371,22 +413,28 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const ch = new BroadcastChannel(CAPTURE_CHANNEL);
     ch.onmessage = (ev: MessageEvent) => {
       const m = ev.data as Partial<MensagemCaptura> & { aluno?: string };
-      const id = m.aluno ?? LIVE_STUDENT_ID;
       if (m.tipo === "enviando") {
-        if (STUDENT[id] || TURMA_ROSTER.some((a) => a.id === id)) {
-          selecaoExplicitaPorSlot.current[id] = undefined;
-          marcarEnviando(id, typeof m.envioId === "string" ? m.envioId : novoEnvioId());
-        }
+        // O celular manda sempre o aluno ao vivo: se ele já tem prova, a foto vai para o próximo sem foto.
+        const pedido = m.aluno && m.aluno !== LIVE_STUDENT_ID ? m.aluno : undefined;
+        const ocupadoLive = enviosRef.current.some((e) => e.aluno.id === LIVE_STUDENT_ID);
+        const destino = pedido ?? (ocupadoLive ? proximoSemFoto() : null) ?? LIVE_STUDENT_ID;
+        if (typeof m.envioId !== "string") return;
+        if (!STUDENT[destino] && !TURMA_ROSTER.some((a) => a.id === destino)) return;
+        destinoDoEnvio.current[m.envioId] = destino;
+        selecaoExplicitaPorSlot.current[destino] = undefined;
+        marcarEnviando(destino, m.envioId);
       } else if (m.tipo === "pronta") {
-        if (STUDENT[id] && typeof m.envioId === "string" && m.correcao) registrar(id, m.correcao, m.envioId);
+        const destino = (typeof m.envioId === "string" && destinoDoEnvio.current[m.envioId]) || m.aluno || LIVE_STUDENT_ID;
+        if (typeof m.envioId === "string" && m.correcao) registrar(destino, m.correcao, m.envioId);
       } else if (m.tipo === "erro") {
-        if (STUDENT[id] && typeof m.envioId === "string" && typeof m.erro === "string") falhar(id, m.erro, m.envioId);
+        const destino = (typeof m.envioId === "string" && destinoDoEnvio.current[m.envioId]) || m.aluno || LIVE_STUDENT_ID;
+        if (typeof m.envioId === "string" && typeof m.erro === "string") falhar(destino, m.erro, m.envioId);
       } else if (!m.tipo) {
         receber();
       }
     };
     return () => ch.close();
-  }, [receber, marcarEnviando, registrar, falhar]);
+  }, [receber, marcarEnviando, registrar, falhar, proximoSemFoto]);
 
   // atalhos de palco: N = simula chegada da foto, Shift+R = reinicia a demo
   useEffect(() => {
