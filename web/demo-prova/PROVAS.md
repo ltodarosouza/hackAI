@@ -15,4 +15,9 @@ Gabarito: 1) x = 3 · 2) 2x + 6 · 3) x' = 1, x'' = −6 · 4) V = (2, −1) · 
 | Mateus Ribeiro | `prova-mateus-ribeiro.jpg` | 6,0 | 1, 2, 3 | **Q4** quase em branco (fórmula riscada, "não lembro como faz"). **Q5** soma numeradores e denominadores (x = 19/6) |
 | Sofia Andrade | `prova-sofia-andrade.jpg` | 2,0 | 5 | **Q1** −7 vira 8 − 7 (x = 1/5). **Q2**, **Q3**, **Q4** regra de sinais (−)·(−) = (−); Q5 certa, com um rabisco |
 
-A prova mocada do João Pedro (`public/demo/prova-joao.jpg`, usada só com `NEXT_PUBLIC_PROVA_MOCADA=1`) é outra: erros de sinal nas questões 2, 3 e 4.
+## Correção pronta (sem agente)
+
+Ao escolher uma dessas 5 provas em "Provas de exemplo", a correção NÃO chama o agente: roda o roteiro pronto
+de `src/lib/provas-roteiros.ts` (~30 s), com a caneta circulando o erro e escrevendo o bilhete na margem.
+Foto enviada de verdade (câmera, upload, celular) continua indo para o agente.
+As caixas das linhas vêm de `src/lib/caixas-provas.json`; se regerar as imagens, rode `node demo-prova/medir-provas.mjs`.

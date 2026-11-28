@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
 import { Modal } from "@/components/modal";
+import { marcarProvaExemplo } from "@/lib/correcao-mocada";
 import { cx } from "@/components/ui";
 
 /** As provas respondidas da demo (geradas por demo-prova/gerar-provas.mjs). O id é o do aluno na turma. */
@@ -43,7 +44,9 @@ export function ProvasExemplo({
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const blob = await resp.blob();
       onClose();
-      void onEnviar(new File([blob], `prova-${id}.jpg`, { type: blob.type || "image/jpeg" }), id);
+      const foto = new File([blob], `prova-${id}.jpg`, { type: blob.type || "image/jpeg" });
+      marcarProvaExemplo(foto, id); // corrige pelo roteiro pronto, sem chamar o agente
+      void onEnviar(foto, id);
     } catch {
       setErro("Não consegui abrir essa prova. Tente de novo.");
     } finally {
