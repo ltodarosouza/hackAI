@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Sparkles } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
-import { PROVA, SKILL, STUDENTS, TURMA_ROSTER, heatOf, serieLabel, type Student } from "@/lib/data";
+import { PROVA, PROVAS_CONCLUIDAS, SKILL, STUDENTS, TURMA_ROSTER, heatOf, serieLabel, type Student } from "@/lib/data";
 import { planoExemplo } from "@/lib/plano-exemplo";
 import { pedidoDoPlano, type PlanoAulas } from "@/lib/plano";
 import { diagnosticoExemplo, diagnosticoParaPlano, pedidoDoDiagnostico } from "@/lib/diagnostico";
@@ -20,24 +21,31 @@ type Modo = "diagnostico" | "plano";
  * de retomadas com o roteiro de cada aula). Só para o professor.
  */
 export default function Mapa() {
-  const { envios, demos, status, corrigirTurma, loteAtivo } = useDemo();
+  const { envios, demos, status: statusDemo, corrigirTurma, loteAtivo } = useDemo();
+  // diagnóstico e plano são da turma inteira, para UMA prova: a do endereço
+  const { id } = useParams<{ id: string }>();
+  const concluida = PROVAS_CONCLUIDAS[id];
+  const prova = concluida?.prova ?? PROVA;
+  // a captura e a correção ao vivo são só da prova em andamento
+  const status = useMemo(() => (concluida ? {} : statusDemo), [concluida, statusDemo]);
 
   // provas corrigidas = simuladas já prontas + fotos enviadas e corrigidas (sem contar ninguém duas vezes)
   const done = useMemo(() => {
+    if (concluida) return concluida.alunos;
     const enviados = envios.filter((envio) => status[envio.id] === "pronta").map((envio) => envio.aluno);
     const ids = new Set(enviados.map((s) => s.id));
     const simulados = demos.filter((s) => status[s.id] === "pronta" && !ids.has(s.id) && !envios.some((e) => e.aluno.id === s.id));
     return [...simulados, ...enviados];
-  }, [envios, demos, status]);
+  }, [concluida, envios, demos, status]);
   const { raiz } = useMemo(() => heatOf(done), [done]);
-  const total = Math.max(STUDENTS.length, TURMA_ROSTER.length, envios.length);
+  const total = concluida ? concluida.alunos.length : Math.max(STUDENTS.length, TURMA_ROSTER.length, envios.length);
   const completo = done.length >= total;
-  const existemPendentes = envios.some((envio) => status[envio.id] === "recebida");
+  const existemPendentes = !concluida && envios.some((envio) => status[envio.id] === "recebida");
 
   /* ---- diagnóstico: padrões de erro da turma inteira ---- */
   // enquanto houver prova sendo lida, mostra só as contagens ao vivo; o agente lê quando a correção para
   const corrigindo = Object.values(status).some((s) => s === "recebida" || s === "lendo" || s === "corrigindo");
-  const baseDiagnostico = useMemo(() => pedidoDoDiagnostico(done, PROVA, total), [done, total]);
+  const baseDiagnostico = useMemo(() => pedidoDoDiagnostico(done, prova, total), [done, prova, total]);
   const agenteDiagnostico = useDiagnosticoAgente(corrigindo ? null : baseDiagnostico);
   const diagnostico = useMemo(
     () =>
@@ -51,7 +59,7 @@ export default function Mapa() {
 
   /* ---- plano de aulas: calculado só com as provas já corrigidas ---- */
   const [modo, setModo] = useState<Modo>("diagnostico");
-  const exemplo = useMemo(() => planoExemplo(done), [done]);
+  const exemplo = useMemo(() => planoExemplo(done, prova), [done, prova]);
   // o plano espera o diagnóstico (que explica de onde vem cada erro) e o leva junto para o agente
   const esperandoDiagnostico = agenteDiagnostico.estado === "escrevendo";
   // o agente escreve o roteiro de cada aula; enquanto isso (ou se falhar) vale o roteiro de exemplo
@@ -59,12 +67,12 @@ export default function Mapa() {
     () =>
       modo === "plano" && exemplo.cascata.passos.length > 0 && !esperandoDiagnostico
         ? (() => {
-            const base = pedidoDoPlano(exemplo.cascata, done, PROVA, total);
+            const base = pedidoDoPlano(exemplo.cascata, done, prova, total);
             const d = agenteDiagnostico.estado === "pronto" ? diagnosticoParaPlano(agenteDiagnostico.resposta.diagnostico, base) : null;
             return { ...base, diagnostico: d?.padroes.length ? d : null };
           })()
         : null,
-    [modo, exemplo, done, total, esperandoDiagnostico, agenteDiagnostico],
+    [modo, exemplo, done, prova, total, esperandoDiagnostico, agenteDiagnostico],
   );
   const agente = usePlanoAgente(pedido);
   const plano: PlanoAulas = useMemo(

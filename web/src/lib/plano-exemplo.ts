@@ -134,10 +134,11 @@ export const AULAS_EXEMPLO: Record<string, ConteudoAula> = {
 };
 
 /** plano completo de exemplo: cascata calculada + conteúdo escrito à mão */
-export function planoExemplo(students: Student[] = STUDENTS): PlanoAulas {
+export function planoExemplo(students: Student[] = STUDENTS, prova: { id: string; questoes: typeof PROVA.questoes } = PROVA): PlanoAulas {
   return {
-    cascata: montarCascata(students, PROVA.questoes),
-    aulas: AULAS_EXEMPLO,
+    cascata: montarCascata(students, prova.questoes),
+    // o roteiro escrito à mão é só da Prova 3; nas outras provas, só o agente escreve
+    aulas: prova.id === PROVA.id ? AULAS_EXEMPLO : {},
     fonte: "exemplo",
   };
 }

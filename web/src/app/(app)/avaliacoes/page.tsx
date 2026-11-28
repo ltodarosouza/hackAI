@@ -77,19 +77,34 @@ function Avaliacoes({ turmaId }: { turmaId: string | null }) {
             </span>
           </Link>
         )}
-        {anteriores.map((a) => (
-          <div key={a.id} className="flex items-center gap-4 px-5 py-3.5 hover:bg-paper-deep/50">
+        {anteriores.map((a) => {
+          const classe = "flex items-center gap-4 px-5 py-3.5 hover:bg-paper-deep/50";
+          const conteudo = (
+            <>
             <span className="w-12 font-display text-lg font-medium">{a.turma}</span>
             <div className="flex-1">
               <p className="text-sm font-medium">{a.titulo}</p>
               <p className="text-xs text-ink-faint">{a.data}</p>
             </div>
             <span className="rounded-xl bg-sage-soft px-2.5 py-0.5 text-xs font-medium text-sage">Concluída</span>
-            <span className="flex items-center gap-0.5 text-sm font-medium text-ink-soft">
-              Ver mapa
-            </span>
-          </div>
-        ))}
+            {a.href && (
+              <span className="flex items-center gap-0.5 text-sm font-medium text-ink-soft">
+                Ver diagnóstico
+              </span>
+            )}
+            </>
+          );
+          // só as provas com dados na demo abrem o diagnóstico
+          return a.href ? (
+            <Link key={a.id} href={a.href} className={classe}>
+              {conteudo}
+            </Link>
+          ) : (
+            <div key={a.id} className={classe}>
+              {conteudo}
+            </div>
+          );
+        })}
       </motion.div>
       {!mostrarAtual && anteriores.length === 0 && <TurmaSemAvaliacao turma={turma} />}
     </div>

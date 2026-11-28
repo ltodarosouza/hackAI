@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { useParams, usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import { ChevronLeft } from "lucide-react";
 import { DemoProvider, useDemo } from "@/lib/demo-store";
-import { PROVA, TURMA_ROSTER } from "@/lib/data";
+import { PROVA, PROVAS_CONCLUIDAS, TURMA_ROSTER } from "@/lib/data";
 import { spring } from "@/components/ui";
 
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
@@ -23,6 +23,11 @@ function Workspace({ children }: { children: React.ReactNode }) {
   const recebidas = envios.length + simulados.length;
   const corrigidas = envios.filter((e) => status[e.id] === "pronta").length + simulados.filter((d) => status[d.id] === "pronta").length;
   const total = Math.max(TURMA_ROSTER.length, recebidas);
+  // prova já concluída: cabeçalho e contagens dela, não da prova em andamento
+  const { id } = useParams<{ id: string }>();
+  const concluida = PROVAS_CONCLUIDAS[id];
+  const prova = concluida?.prova ?? PROVA;
+  const n = concluida?.alunos.length;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -38,14 +43,14 @@ function Workspace({ children }: { children: React.ReactNode }) {
             </Link>
             <div className="min-w-0">
               <p className="truncate text-xs text-ink-faint">
-                Turma {PROVA.turma} · {PROVA.data}
+                Turma {prova.turma} · {prova.data}
               </p>
-              <h1 className="truncate font-display text-lg font-medium tracking-tight md:text-xl">{PROVA.titulo}</h1>
+              <h1 className="truncate font-display text-lg font-medium tracking-tight md:text-xl">{prova.titulo}</h1>
             </div>
           </div>
           <div className="hidden items-center gap-5 text-sm md:flex">
-            <Meter label="recebidas" value={recebidas} total={total} color="#2b3a8c" />
-            <Meter label="corrigidas" value={corrigidas} total={total} color="#4f9474" />
+            <Meter label="recebidas" value={n ?? recebidas} total={n ?? total} color="#2b3a8c" />
+            <Meter label="corrigidas" value={n ?? corrigidas} total={n ?? total} color="#4f9474" />
           </div>
         </div>
 
