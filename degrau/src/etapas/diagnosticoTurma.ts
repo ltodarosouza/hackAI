@@ -1,12 +1,11 @@
 /** Diagnóstico da turma – lê os padrões de erro da turma inteira (modelo de raciocínio). */
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { MODELO_DIAGNOSTICO, RACIOCINIO_TEXTO } from "../config.ts";
+import { lerPrompt } from "../prompts.ts";
 import { conversar, ErroRespostaIA, pedirJson } from "../featherless.ts";
 import { DiagnosticoTurma, type PadraoTurma, type PedidoDiagnostico } from "../schemas.ts";
 
-const PROMPT = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../prompts/diagnostico-turma.md"), "utf8");
+// lerPrompt acha o arquivo também quando o código roda empacotado pelo Next na Vercel
+const PROMPT = lerPrompt("diagnostico-turma.md");
 
 type Chamar = (sistema: string, usuario: string) => Promise<string>;
 
