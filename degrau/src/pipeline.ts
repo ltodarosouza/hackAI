@@ -7,8 +7,8 @@ import { conferir } from "./etapas/conferirConta.ts";
 import { diagnosticar } from "./etapas/diagnosticar.ts";
 import { ler } from "./etapas/ler.ts";
 import { preparar } from "./etapas/preparar.ts";
-import { montarRoteiro } from "./etapas/roteiro.ts";
-import { CorrecaoProva, type Diagnostico, type Leitura } from "./schemas.ts";
+import { diagnosticoDa, montarRoteiro } from "./etapas/roteiro.ts";
+import { CorrecaoProva, type Conferencia, type Diagnostico, type Imagem, type Leitura } from "./schemas.ts";
 
 export type Progresso = (etapa: string, detalhe?: string) => void;
 
@@ -97,4 +97,97 @@ export async function provaPendente(foto: string | Buffer, id: string, aluno: st
     roteiro: [],
     pendente: motivo,
   });
+}
+
+// ===========================================================================
+// Correção ao vivo: a prova é salva logo que chega, e cada avanço do agente
+// (página lida, questão conferida) é publicado para a tela desenhar na hora.
+// ===========================================================================
+
+export type Pagina = { caminho: string; imagem: Imagem };
+
+/** Nome do arquivo da página k: a primeira mantém o nome antigo (<id>.jpg). */
+export const idDaPagina = (id: string, k: number) => (k === 0 ? id : `${id}-p${k + 1}`);
+
+/** Etapa 0 para todas as fotos da prova (rápido, sem IA). */
+export function prepararPaginas(fotos: Buffer[], id: string): Promise<Pagina[]> {
+  return Promise.all(fotos.map((f, k) => preparar(f, PASTA_RESULTADOS, idDaPagina(id, k))));
+}
+
+/** A prova como ela fica no instante em que chega: fotos prontas, nada corrigido ainda. */
+export function provaEmCorrecao(id: string, paginas: Pagina[], aluno?: string): CorrecaoProva {
+  return CorrecaoProva.parse({
+    id,
+    aluno: aluno ?? id,
+    imagem: paginas[0].imagem,
+    paginas: paginas.map((p) => p.imagem),
+    leitura: { aluno: null, questoes: [], modelo: "" },
+    conferencias: [],
+    diagnosticos: [],
+    degrau: null,
+    resumo: "",
+    roteiro: [],
+    estado: "corrigindo",
+    andamento: "Preparando a correção",
+  });
+}
+
+/** Só os campos que a correção preenche; o vínculo (aluno, turma) não é tocado. */
+export type AvancoCorrecao = Pick<CorrecaoProva, "leitura" | "conferencias" | "diagnosticos" | "degrau" | "resumo" | "roteiro"> &
+  Partial<Pick<CorrecaoProva, "estado" | "andamento" | "pendente">>;
+
+/**
+ * Etapas 1 a 4, publicando cada avanço. As chamadas à IA são em sequência (a Featherless
+ * limita chamadas simultâneas), na mesma ordem de um professor: página por página, questão por questão.
+ */
+export async function corrigirAoVivo(paginas: Pagina[], publicar: (a: AvancoCorrecao) => Promise<void>, progresso: Progresso = () => {}) {
+  const leitura: Leitura = { aluno: null, questoes: [], modelo: "" };
+  const conferencias: Conferencia[] = [];
+  const diagnosticos: Diagnostico[] = [];
+  const agora = (andamento: string, extra: Partial<AvancoCorrecao> = {}): AvancoCorrecao => ({
+    leitura: { ...leitura, questoes: [...leitura.questoes] },
+    conferencias: [...conferencias],
+    diagnosticos: [...diagnosticos],
+    degrau: null,
+    resumo: "",
+    roteiro: montarRoteiro(leitura, diagnosticos, ""),
+    estado: "corrigindo",
+    andamento,
+    ...extra,
+  });
+  const nomePagina = (k: number) => (paginas.length > 1 ? `a página ${k + 1}` : "a prova");
+
+  for (const [k, p] of paginas.entries()) {
+    progresso("ler", `página ${k + 1}`);
+    await publicar(agora(`Lendo ${nomePagina(k)}`));
+    const lida = await ler(p.caminho, p.imagem.largura, p.imagem.altura);
+    leitura.modelo ||= lida.modelo;
+    leitura.aluno ??= lida.aluno;
+    const questoes = lida.questoes.map((q) => ({ ...q, pagina: k }));
+    leitura.questoes.push(...questoes);
+
+    for (const q of questoes) {
+      const conf = conferir(q);
+      conferencias.push(conf);
+      progresso("diagnosticar", `página ${k + 1}, questão ${q.n}`);
+      await publicar(agora(`Conferindo a questão ${q.n}`));
+      diagnosticos.push({ ...(await diagnosticar(q, conf)), pagina: k });
+    }
+  }
+
+  if (leitura.questoes.length === 0) {
+    throw new Error("Não achei nenhuma questão nestas fotos. Tire outra foto com a prova inteira, reta e bem iluminada.");
+  }
+  // um diagnóstico por questão, na ordem da leitura
+  const ordenados = leitura.questoes.map((q) => diagnosticoDa(q, diagnosticos)).filter((d): d is Diagnostico => !!d);
+  const { degrau, resumo } = resumir(ordenados);
+  await publicar({
+    ...agora("Correção pronta"),
+    diagnosticos: ordenados,
+    degrau,
+    resumo,
+    roteiro: montarRoteiro(leitura, ordenados, resumo),
+    estado: "pronta",
+  });
+  progresso("pronto");
 }

@@ -1,12 +1,13 @@
 "use client";
 
-/* Tela do celular: o professor fotografa a prova e envia ao backend.
+/* Tela do celular: o professor fotografa cada página da prova e envia tudo de uma vez.
+   O backend responde logo e o agente segue corrigindo; o computador mostra ao vivo.
    O aviso ao desktop usa BroadcastChannel, que funciona no mesmo navegador. */
 
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, Image as ImageIcon, X, Zap } from "lucide-react";
-import { AVALIACAO_DEMO, CAPTURE_CHANNEL, alunoPeloNome, novoEnvioId, type MensagemCaptura } from "@/lib/demo-store";
+import { Check, Image as ImageIcon, Send, X, Zap } from "lucide-react";
+import { AVALIACAO_DEMO, CAPTURE_CHANNEL, novoEnvioId, type MensagemCaptura } from "@/lib/demo-store";
 import { LIVE_STUDENT_ID, PROVA, STUDENT, TURMA_ROSTER } from "@/lib/data";
 import { enviarProva, garantirVinculo, type Vinculo } from "@/lib/api";
 
@@ -33,8 +34,9 @@ export default function Capturar() {
   const [fase, setFase] = useState<Fase>("mirando");
   const [foto, setFoto] = useState<string | null>(null);
   const [erro, setErro] = useState("");
-  const [nomeLido, setNomeLido] = useState<string | null>(null);
-  const [pendente, setPendente] = useState(false);
+  /** páginas fotografadas desta prova, ainda não enviadas */
+  const [paginas, setPaginas] = useState<{ blob: Blob; url: string }[]>([]);
+  const [flash, setFlash] = useState(0);
   const [qr, setQr] = useState<ReturnType<typeof lerQr>>({ vinculo: null, aluno: null });
   useEffect(() => setQr(lerQr()), []);
   const slot = qr.aluno ?? LIVE_STUDENT_ID;
@@ -64,25 +66,38 @@ export default function Capturar() {
     return () => stream?.getTracks().forEach((t) => t.stop());
   }, []);
 
-  const enviar = async (blob: Blob) => {
-    if (enviandoRef.current || fase === "processando") return;
+  const guardarPagina = (blob: Blob) => {
+    setPaginas((p) => [...p, { blob, url: URL.createObjectURL(blob) }]);
+    setFlash((f) => f + 1);
+  };
+  const tirarPagina = (i: number) =>
+    setPaginas((p) => {
+      URL.revokeObjectURL(p[i].url);
+      return p.filter((_, j) => j !== i);
+    });
+  const recomecar = () => {
+    paginas.forEach((p) => URL.revokeObjectURL(p.url));
+    setPaginas([]);
+    setFoto(null);
+    setFase("mirando");
+  };
+
+  const enviar = async () => {
+    if (enviandoRef.current || fase === "processando" || !paginas.length) return;
     enviandoRef.current = true;
     const envioId = novoEnvioId();
-    setFoto(URL.createObjectURL(blob));
+    setFoto(paginas[0].url);
     setFase("processando");
     setErro("");
     postar({ tipo: "enviando", aluno: slot, envioId });
     try {
       // com o vínculo do QR a prova entra na mesma avaliação que o desktop está olhando
       const vinculo = qr.vinculo ?? (await garantirVinculo(AVALIACAO_DEMO));
-      const correcao = await enviarProva(blob, { vinculo, aluno: qr.aluno ? aluno.nome : undefined });
+      const correcao = await enviarProva(paginas.map((p) => p.blob), { vinculo, aluno: qr.aluno ? aluno.nome : undefined });
       postar({ tipo: "pronta", aluno: slot, envioId, correcao });
-      const id = alunoPeloNome(correcao.leitura.aluno);
-      setNomeLido((id && STUDENT[id]?.nome) || correcao.leitura.aluno?.trim() || null);
-      setPendente(Boolean(correcao.pendente));
       setFase("enviada");
     } catch (e) {
-      const mensagem = e instanceof Error ? e.message : "Não foi possível corrigir a prova.";
+      const mensagem = e instanceof Error ? e.message : "Não foi possível enviar a prova.";
       postar({ tipo: "erro", aluno: slot, envioId, erro: mensagem });
       setErro(mensagem);
       setFase("erro");
@@ -98,7 +113,7 @@ export default function Capturar() {
       c.width = v.videoWidth;
       c.height = v.videoHeight;
       c.getContext("2d")?.drawImage(v, 0, 0);
-      c.toBlob((b) => b && enviar(b), "image/jpeg", 0.85);
+      c.toBlob((b) => b && guardarPagina(b), "image/jpeg", 0.85);
     } else {
       file.current?.click();
     }
@@ -123,6 +138,12 @@ export default function Capturar() {
       <div className="relative mx-4 flex-1 overflow-hidden rounded-2xl bg-gradient-to-b from-[#1c2136] to-[#11141f]">
         <video ref={video} autoPlay playsInline muted className="absolute inset-0 h-full w-full object-cover" />
         {foto && <img src={foto} alt="" className="absolute inset-0 h-full w-full object-cover" />}
+        {/* clarão a cada página fotografada */}
+        <AnimatePresence>
+          {flash > 0 && (
+            <motion.div key={flash} className="pointer-events-none absolute inset-0 bg-white" initial={{ opacity: 0.7 }} animate={{ opacity: 0 }} transition={{ duration: 0.35 }} />
+          )}
+        </AnimatePresence>
 
         {/* guia da folha */}
         <motion.div
@@ -163,7 +184,7 @@ export default function Capturar() {
               exit={{ opacity: 0 }}
               className="absolute inset-x-0 top-[calc(8%-36px)] text-center text-xs text-white/75"
             >
-              Encaixe os 4 cantos pretos da prova
+              {paginas.length ? `Página ${paginas.length + 1}: encaixe os 4 cantos da folha` : "Encaixe os 4 cantos pretos da prova"}
             </motion.p>
           )}
         </AnimatePresence>
@@ -181,13 +202,13 @@ export default function Capturar() {
               <div className="flex-1">
                 {fase === "erro" ? (
                   <>
-                    <p className="text-sm font-semibold">Não deu para corrigir</p>
+                    <p className="text-sm font-semibold">Não deu para enviar</p>
                     <p className="text-xs text-ink-faint">{erro}</p>
                   </>
                 ) : (
                   <>
-                    <p className="text-sm font-semibold">Enviada · {nomeLido ?? aluno.nome}</p>
-                    <p className="text-xs text-ink-faint">{pendente ? "Foto salva, aguardando correção" : nomeLido ? "Nome lido no cabeçalho da prova" : "Sem nome legível no cabeçalho"}</p>
+                    <p className="text-sm font-semibold">Enviada{qr.aluno ? ` · ${aluno.nome}` : ""}{paginas.length > 1 ? ` · ${paginas.length} páginas` : ""}</p>
+                    <p className="text-xs text-ink-faint">O agente já está corrigindo. Acompanhe no computador.</p>
                   </>
                 )}
               </div>
@@ -196,32 +217,57 @@ export default function Capturar() {
         </AnimatePresence>
       </div>
 
+      {/* páginas desta prova */}
+      {paginas.length > 0 && fase !== "enviada" && (
+        <div className="scroll-thin flex gap-2 overflow-x-auto px-5 pt-4">
+          {paginas.map((p, i) => (
+            <motion.div key={p.url} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} className="relative shrink-0">
+              <img src={p.url} alt={`Página ${i + 1}`} className="h-16 w-12 rounded-md border border-white/20 object-cover" />
+              <span className="absolute bottom-0.5 left-0.5 rounded bg-black/60 px-1 text-[10px] font-semibold">{i + 1}</span>
+              {fase !== "processando" && (
+                <button type="button" onClick={() => tirarPagina(i)} aria-label={`Tirar página ${i + 1}`} className="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-white text-ink shadow">
+                  <X size={13} />
+                </button>
+              )}
+            </motion.div>
+          ))}
+        </div>
+      )}
+
       {/* controles */}
-      <div className="flex items-center justify-between px-10 pb-[max(env(safe-area-inset-bottom),24px)] pt-6">
-        <button disabled={fase === "processando"} onClick={() => file.current?.click()} className={`grid h-12 w-12 place-items-center rounded-2xl bg-white/10 ${fase === "processando" ? "opacity-50" : ""}`}>
+      <div className="flex items-center justify-between px-8 pb-[max(env(safe-area-inset-bottom),24px)] pt-5">
+        <button disabled={fase === "processando"} onClick={() => file.current?.click()} aria-label="Escolher fotos" className={`grid h-12 w-12 place-items-center rounded-2xl bg-white/10 ${fase === "processando" ? "opacity-50" : ""}`}>
           <ImageIcon size={20} />
         </button>
         <motion.button
           disabled={fase === "processando"}
           whileTap={{ scale: 0.9 }}
-          onClick={() => (["enviada", "erro"].includes(fase) ? (setFase("mirando"), setFoto(null)) : disparar())}
+          onClick={() => (["enviada", "erro"].includes(fase) ? (fase === "erro" ? (setFase("mirando"), setFoto(null)) : recomecar()) : disparar())}
+          aria-label={fase === "enviada" ? "Próxima prova" : "Fotografar página"}
           className={`grid h-[76px] w-[76px] place-items-center rounded-full border-4 border-white/90 ${fase === "processando" ? "opacity-50" : ""}`}
         >
           <span className={`h-[60px] w-[60px] rounded-full ${fase === "enviada" ? "bg-sage" : fase === "erro" ? "bg-pen" : "bg-white"}`} />
         </motion.button>
-        <span className="w-12 text-center text-xs text-white/60">16/16</span>
+        {paginas.length > 0 && (fase === "mirando" || fase === "erro") ? (
+          <button type="button" onClick={() => void enviar()} className="flex min-h-12 items-center gap-1.5 rounded-full bg-sage px-4 text-sm font-semibold text-white">
+            <Send size={15} /> Enviar{paginas.length > 1 ? ` (${paginas.length})` : ""}
+          </button>
+        ) : (
+          <span className="w-12 text-center text-xs text-white/60">{fase === "enviada" ? "próxima" : `${paginas.length} pág.`}</span>
+        )}
       </div>
 
       <input
         ref={file}
         type="file"
         accept="image/*"
-        capture="environment"
+        multiple
         className="hidden"
         onChange={(e) => {
-          const f = e.target.files?.[0];
+          const fotos = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
           e.target.value = "";
-          if (f) enviar(f);
+          if (fase === "enviada") recomecar();
+          fotos.forEach(guardarPagina);
         }}
       />
     </div>

@@ -3,6 +3,7 @@
  * É isto que alimenta o mapa da turma no front.
  */
 import { DEGRAUS, maisBaixo, type DegrauId } from "./escada.ts";
+import { diagnosticoDa } from "./etapas/roteiro.ts";
 import { montarTurma } from "./etapas/turma.ts";
 import type { AlunoCadastro, Avaliacao, CorrecaoProva, TurmaCadastro } from "./schemas.ts";
 
@@ -42,7 +43,7 @@ export interface DesempenhoProva {
 
 export function desempenhoProva(p: CorrecaoProva): DesempenhoProva {
   const questoes: QuestaoAluno[] = p.leitura.questoes.map((q, i) => {
-    const d = p.diagnosticos.find((x) => x.n === q.n) ?? p.diagnosticos[i];
+    const d = diagnosticoDa(q, p.diagnosticos) ?? p.diagnosticos[i];
     const branco = q.linhas.every((l) => !l.texto.trim());
     const resultado: ResultadoQuestao = branco ? "branco" : d?.resultado === "errada" ? "errada" : "certa";
     const errada = resultado === "errada";

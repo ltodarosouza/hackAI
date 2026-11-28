@@ -12,15 +12,15 @@ export const SKILL_DO_DEGRAU: Record<DegrauId, string | null> = {
 export function paraAluno(c: CorrecaoProva, base: Student): Student {
   const nome = c.leitura.aluno?.trim() || base.nome;
   const partes = nome.split(" ");
-  const respostas: Answer[] = c.leitura.questoes.map((q, indice) => {
-    const d = c.diagnosticos[indice];
+  const respostas: Answer[] = c.leitura.questoes.map((q) => {
+    const d = c.diagnosticos.find((x) => x.n === q.n && (x.pagina ?? 0) === (q.pagina ?? 0));
     const linhas = q.linhas.map((l) => l.texto);
     const status: Answer["status"] = linhas.every((linha) => !linha.trim())
       ? "branco"
       : d?.resultado === "errada"
         ? "errada"
         : "certa";
-    if (status !== "errada") return { q: q.n, enunciado: q.enunciado, questaoSkill: null, linhas, status };
+    if (status !== "errada" || !d) return { q: q.n, enunciado: q.enunciado, questaoSkill: null, linhas, status };
 
     const skill = d.degrau ? SKILL_DO_DEGRAU[d.degrau] ?? undefined : undefined;
     const resposta: Answer = {

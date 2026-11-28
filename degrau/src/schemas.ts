@@ -32,6 +32,7 @@ export const Linha = z.object({
 
 export const QuestaoLida = z.object({
   n: z.number().int(),
+  pagina: z.number().int().min(0).optional().describe("Página da prova (0 = primeira foto). Ausente = 0"),
   enunciado: z.string(),
   linhas: z.array(Linha),
 });
@@ -57,6 +58,7 @@ export const Conferencia = z.object({
 // ---------------------------------------------------------------------------
 export const Diagnostico = z.object({
   n: z.number().int(),
+  pagina: z.number().int().min(0).optional(),
   resultado: z.enum(["certa", "errada"]),
   erroLinha: z.number().int().nullable(),
   trecho: z.string().nullable().describe('Parte exata da linha que está errada, ex.: "− 15"'),
@@ -77,6 +79,7 @@ export const Passo = z.object({
   acao: z.enum(["cursor_ir", "marcar", "pausar", "reler", "circular", "escrever", "certo", "narrar", "nota"]),
   duracao: z.number(),
   questao: z.number().int().optional(),
+  pagina: z.number().int().min(0).optional(),
   linha: z.number().int().optional(),
   para: z.tuple([unidade, unidade]).optional().describe("Ponto (x, y) de 0 a 1, para cursor_ir"),
   caixa: Caixa.optional().describe("Área a marcar/circular, de 0 a 1"),
@@ -90,7 +93,8 @@ export const Passo = z.object({
 export const CorrecaoProva = z.object({
   id: z.string(),
   aluno: z.string(),
-  imagem: Imagem,
+  imagem: Imagem.describe("Primeira página (o mesmo que paginas[0])"),
+  paginas: z.array(Imagem).optional().describe("Todas as fotos da prova, na ordem. Ausente = só `imagem`"),
   leitura: Leitura,
   conferencias: z.array(Conferencia),
   diagnosticos: z.array(Diagnostico),
@@ -103,6 +107,8 @@ export const CorrecaoProva = z.object({
   alunoId: z.string().optional().describe("Ausente = prova ainda não atribuída a um aluno"),
   criadaEm: z.string().optional().describe("ISO 8601"),
   pendente: z.string().optional().describe("A foto chegou, mas a correção não rodou (motivo). Fica fora do desempenho."),
+  estado: z.enum(["corrigindo", "pronta", "erro"]).optional().describe("Ausente = pronta (provas antigas)"),
+  andamento: z.string().optional().describe('O que o agente está fazendo agora, ex.: "Lendo a página 2"'),
 });
 
 // ---------------------------------------------------------------------------

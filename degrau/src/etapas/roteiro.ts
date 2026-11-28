@@ -4,7 +4,11 @@
  * O front só executa estes passos. O comportamento "humano" (pausas, releituras,
  * hesitação antes de circular) mora aqui: ajuste os tempos em TEMPO.
  */
-import type { Caixa, Diagnostico, Leitura, Passo } from "../schemas.ts";
+import type { Caixa, Diagnostico, Leitura, Passo, QuestaoLida } from "../schemas.ts";
+
+/** O diagnóstico desta questão (o número pode repetir em páginas diferentes). */
+export const diagnosticoDa = (q: QuestaoLida, diagnosticos: Diagnostico[]) =>
+  diagnosticos.find((d) => d.n === q.n && (d.pagina ?? 0) === (q.pagina ?? 0));
 
 export const TEMPO = {
   irAteLinha: 0.5,
@@ -49,20 +53,21 @@ export function montarRoteiro(leitura: Leitura, diagnosticos: Diagnostico[], res
   add({ acao: "narrar", duracao: TEMPO.narrar, tom: "passo", texto: "Vou ler o raciocínio linha por linha, não só a resposta final." });
 
   for (const q of leitura.questoes) {
-    const d = diagnosticos.find((x) => x.n === q.n);
-    add({ acao: "nota", duracao: 0.3, questao: q.n, texto: `Lendo a questão ${q.n}…` });
+    const d = diagnosticoDa(q, diagnosticos);
+    const pagina = q.pagina ?? 0;
+    add({ acao: "nota", duracao: 0.3, questao: q.n, pagina, texto: `Lendo a questão ${q.n}…` });
 
     for (const l of q.linhas) {
-      add({ acao: "cursor_ir", duracao: TEMPO.irAteLinha, questao: q.n, linha: l.i, para: [l.caixa[0], (l.caixa[1] + l.caixa[3]) / 2] });
-      add({ acao: "marcar", duracao: TEMPO.marcarLinha, questao: q.n, linha: l.i, caixa: l.caixa });
+      add({ acao: "cursor_ir", duracao: TEMPO.irAteLinha, questao: q.n, pagina, linha: l.i, para: [l.caixa[0], (l.caixa[1] + l.caixa[3]) / 2] });
+      add({ acao: "marcar", duracao: TEMPO.marcarLinha, questao: q.n, pagina, linha: l.i, caixa: l.caixa });
 
       if (d?.resultado === "errada" && d.erroLinha === l.i) {
         const alvo = caixaDoTrecho(l.texto, d.trecho, l.caixa);
         add({ acao: "pausar", duracao: TEMPO.hesitarNoErro, questao: q.n, linha: l.i });
-        add({ acao: "reler", duracao: TEMPO.reler, questao: q.n, linha: l.i, caixa: l.caixa });
-        add({ acao: "circular", duracao: TEMPO.circular, questao: q.n, linha: l.i, caixa: alvo });
-        if (d.bilhete) add({ acao: "escrever", duracao: TEMPO.escrever, questao: q.n, linha: l.i, caixa: alvo, texto: d.bilhete });
-        add({ acao: "narrar", duracao: TEMPO.narrar, tom: "erro", questao: q.n, texto: d.explicacao });
+        add({ acao: "reler", duracao: TEMPO.reler, questao: q.n, pagina, linha: l.i, caixa: l.caixa });
+        add({ acao: "circular", duracao: TEMPO.circular, questao: q.n, pagina, linha: l.i, caixa: alvo });
+        if (d.bilhete) add({ acao: "escrever", duracao: TEMPO.escrever, questao: q.n, pagina, linha: l.i, caixa: alvo, texto: d.bilhete });
+        add({ acao: "narrar", duracao: TEMPO.narrar, tom: "erro", questao: q.n, pagina, texto: d.explicacao });
       } else {
         t += TEMPO.entreLinhas;
       }
@@ -70,8 +75,8 @@ export function montarRoteiro(leitura: Leitura, diagnosticos: Diagnostico[], res
 
     if (d?.resultado === "certa" && q.linhas.length) {
       const ultima = q.linhas[q.linhas.length - 1];
-      add({ acao: "certo", duracao: 0.5, questao: q.n, linha: ultima.i, caixa: ultima.caixa });
-      add({ acao: "narrar", duracao: TEMPO.narrar, tom: "ok", questao: q.n, texto: d.explicacao || `Questão ${q.n} está certa.` });
+      add({ acao: "certo", duracao: 0.5, questao: q.n, pagina, linha: ultima.i, caixa: ultima.caixa });
+      add({ acao: "narrar", duracao: TEMPO.narrar, tom: "ok", questao: q.n, pagina, texto: d.explicacao || `Questão ${q.n} está certa.` });
     }
   }
 

@@ -51,9 +51,10 @@ Regras:
 ### Provas
 | Método | Rota | |
 |---|---|---|
-| `POST` | `/api/provas` | `multipart/form-data`: `foto` (obrigatório) + `avaliacaoId` e, opcionalmente, `alunoId` ou `aluno` (nome). Devolve a `CorrecaoProva` completa com `turmaId`, `avaliacaoId`, `alunoId`. O vínculo é conferido **antes** de chamar a IA |
+| `POST` | `/api/provas` | `multipart/form-data`: `foto` (obrigatório; **repita o campo** para mandar várias páginas da mesma prova, na ordem, até 8 e 4 MB no total) + `avaliacaoId` e, opcionalmente, `alunoId` ou `aluno` (nome). **Responde na hora (202)** com a prova em `estado: "corrigindo"` e as `paginas` já preparadas; o agente corrige em segundo plano (uma prova por vez) e salva cada avanço. O vínculo é conferido **antes** |
+| `POST` | `/api/provas/:id/corrigir` | Corrige de novo uma prova que parou (`estado: "erro"`). 202 com a prova reiniciada |
 | `GET` | `/api/provas?turmaId=&avaliacaoId=&alunoId=&semAluno=1` | Lista curta, com filtros opcionais |
-| `GET` | `/api/provas/:id` | `CorrecaoProva` completa (leitura, diagnósticos, roteiro) |
+| `GET` | `/api/provas/:id` | `CorrecaoProva` completa (leitura, diagnósticos, roteiro). Durante a correção, consulte a cada ~1 s: `leitura` e `diagnosticos` crescem conforme o agente avança, `andamento` diz o que ele está fazendo ("Lendo a página 2", "Conferindo a questão 3") e `estado` vira `"pronta"` ou `"erro"` no fim. Só provas prontas entram no mapa e no desempenho |
 | `GET` | `/api/provas/:id/desempenho` | Só o desempenho dessa prova (mesmo formato de `mapa.alunos[i]`) |
 | `PATCH` | `/api/provas/:id` | Corrige o vínculo: `{ "alunoId": "2b--ana" }`, ou `{ "aluno": "Ana Beatriz" }` (cria o aluno se precisar), e/ou `{ "avaliacaoId": "..." }` |
 | `DELETE` | `/api/provas/:id` | Apaga a prova e a imagem. 204 |

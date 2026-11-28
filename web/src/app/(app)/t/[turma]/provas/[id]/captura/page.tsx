@@ -54,7 +54,8 @@ function Captura() {
 
   const selecionarFoto = (e: React.ChangeEvent<HTMLInputElement>, destinoId?: string | null) => {
     const arquivos = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
-    if (arquivos.length === 1 && destinoId && TURMA_ROSTER.some((aluno) => aluno.id === destinoId)) void enviarFoto(arquivos[0], destinoId);
+    // Com um aluno escolhido, todas as fotos são páginas da prova dele; sem aluno, cada foto é uma prova.
+    if (arquivos.length && destinoId && TURMA_ROSTER.some((aluno) => aluno.id === destinoId)) void enviarFoto(arquivos, destinoId);
     else if (arquivos.length) void enviarFotos(arquivos);
     e.target.value = "";
   };
@@ -100,7 +101,7 @@ function Captura() {
 
   // a foto que acabou de sair fica no cartão até o professor dizer se tem mais folhas:
   // abre na hora (prévia) e ganha o nome do aluno quando a correção volta
-  type Conferindo = { chave: string; foto?: string; aluno?: Student; pendente?: boolean };
+  type Conferindo = { chave: string; foto?: string; aluno?: Student; pendente?: boolean; envioId?: string };
   const [conferindo, setConferindo] = useState<Conferindo | null>(null);
   const [ultimoOk, setUltimoOk] = useState<{ nome?: string; outraFolha: boolean } | null>(null);
   const abrirConferencia = (c: Conferindo) => {
@@ -126,7 +127,7 @@ function Captura() {
     enviosVistos.current = envios.length;
     const novo = envios[envios.length - 1];
     if (!novo) return;
-    const dados = { aluno: novo.aluno, foto: novo.foto, pendente: !!novo.correcao.pendente };
+    const dados = { aluno: novo.aluno, foto: novo.foto, pendente: !!novo.correcao.pendente, envioId: novo.id };
     // a prévia que estava no cartão virou esta prova: só completa com o nome
     if (conferindo && !conferindo.aluno) setConferindo({ ...conferindo, ...dados });
     else abrirConferencia({ chave: novo.id, ...dados });
@@ -290,9 +291,17 @@ function Captura() {
                 {modo === "conferir" && conferindo && (
                   <Momento key={conferindo.chave} titulo={conferindo.aluno ? conferindo.aluno.nome : "Foto enviada"}>
                     <p className="mt-1 flex items-center gap-2 text-sm text-ink-soft">
-                      <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", falhou ? "bg-pen" : !conferindo.aluno ? "bg-brand" : conferindo.pendente ? "bg-amber" : "bg-sage")} />
-                      <span className={!conferindo.aluno && !falhou ? "shimmer" : undefined}>
-                        {falhou ? "O envio falhou" : !conferindo.aluno ? "A IA está corrigindo. Pode seguir." : conferindo.pendente ? "Foto salva; a correção fica na fila" : "Prova corrigida"}
+                      <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", falhou ? "bg-pen" : conferindo.pendente ? "bg-amber" : conferindo.envioId && status[conferindo.envioId] === "pronta" ? "bg-sage" : "bg-brand")} />
+                      <span className={!falhou && !conferindo.pendente && !(conferindo.envioId && status[conferindo.envioId] === "pronta") ? "shimmer" : undefined}>
+                        {falhou
+                          ? "O envio falhou"
+                          : !conferindo.aluno
+                            ? "Enviando. Pode seguir."
+                            : conferindo.pendente
+                              ? "A correção parou; a foto foi salva"
+                              : conferindo.envioId && status[conferindo.envioId] === "pronta"
+                                ? "Prova corrigida"
+                                : "O agente já está corrigindo. Veja ao vivo."}
                       </span>
                     </p>
                     {/* a pergunta que leva ao próximo passo */}
@@ -329,7 +338,7 @@ function Captura() {
           </div>
 
           <input type="file" accept="image/*" capture="environment" className="hidden" ref={inputCameraRef} onChange={(e) => selecionarFoto(e, alunoSelecionadoId)} />
-          <input type="file" accept="image/*" multiple={!alunoSelecionadoId} className="hidden" ref={inputFotoRef} onChange={(e) => selecionarFoto(e, alunoSelecionadoId)} />
+          <input type="file" accept="image/*" multiple className="hidden" ref={inputFotoRef} onChange={(e) => selecionarFoto(e, alunoSelecionadoId)} />
 
           {/* arrastando fotos do computador por cima do cartão */}
           <AnimatePresence>
@@ -541,8 +550,8 @@ function Pilha({
   const porAluno = new Map<string, { id: string; aluno: Student; fotos: (string | undefined)[]; s: string; pendente: boolean }>();
   for (const e of [...envios].reverse()) {
     const g = porAluno.get(e.aluno.id);
-    if (g) g.fotos.push(e.foto);
-    else porAluno.set(e.aluno.id, { id: e.id, aluno: e.aluno, fotos: [e.foto], s: status[e.id] ?? status[e.aluno.id] ?? "recebida", pendente: !!e.correcao.pendente });
+    if (g) g.fotos.push(...e.fotos);
+    else porAluno.set(e.aluno.id, { id: e.id, aluno: e.aluno, fotos: [...e.fotos], s: status[e.id] ?? status[e.aluno.id] ?? "recebida", pendente: !!e.correcao.pendente });
   }
   const folhas = [
     // as mais recentes primeiro
@@ -563,9 +572,9 @@ function Pilha({
         <div className="card grid place-items-center px-6 py-10 text-center text-sm text-ink-soft">Vazia por enquanto.</div>
       ) : (
         <div className="grid grid-cols-3 gap-x-7 gap-y-7 px-2 sm:grid-cols-5 lg:grid-cols-6">
-          {/* fotos que a IA ainda está corrigindo */}
+          {/* fotos que ainda estão subindo para o agente */}
           {corrigindo.map((p) => (
-            <div key={p.id} aria-label={p.estado === "enviando" ? "Corrigindo" : "Na fila"}>
+            <div key={p.id} aria-label={p.estado === "enviando" ? "Enviando" : "Na fila"}>
               <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} className="relative overflow-hidden rounded-[4px]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={p.foto} alt="Foto da prova enviada" className="aspect-[3/4] w-full rounded-[4px] border border-line object-cover opacity-80 shadow-card" />
@@ -580,12 +589,12 @@ function Pilha({
               </motion.div>
               <p className="mt-2 flex items-center gap-1.5 font-hand text-[19px] leading-none text-pencil">
                 <span className="h-2 w-2 shrink-0 rounded-full bg-brand" />
-                {p.estado === "enviando" ? "corrigindo" : "na fila"}
+                {p.estado === "enviando" ? "enviando" : "na fila"}
               </p>
             </div>
           ))}
           {folhas.map((f) => (
-            <Link key={f.id} href={`${rotaProvaDemo("correcao")}?aluno=${encodeURIComponent(f.id)}`} className="group block" aria-label={`${f.aluno.nome}${f.fotos.length > 1 ? `, ${f.fotos.length} folhas` : ""}: ${f.pendente ? "aguardando correção" : etapa(f.s)}`}>
+            <Link key={f.id} href={`${rotaProvaDemo("correcao")}?aluno=${encodeURIComponent(f.id)}`} className="group block" aria-label={`${f.aluno.nome}${f.fotos.length > 1 ? `, ${f.fotos.length} folhas` : ""}: ${f.pendente ? "correção parou" : etapa(f.s)}`}>
               <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 200, damping: 22 }}>
                 <Leque aluno={f.aluno} fotos={f.fotos} corrigida={f.s === "pronta"} />
               </motion.div>

@@ -4,14 +4,21 @@ export type DegrauId = "fracoes" | "sinais" | "distrib" | "equacoes" | "funcoes"
 
 export type Caixa = [number, number, number, number];
 
+export type ImagemProva = { arquivo: string; largura: number; altura: number };
+
 export type CorrecaoProva = {
   id: string;
   aluno: string;
-  imagem: { arquivo: string; largura: number; altura: number };
+  /** primeira página (o mesmo que paginas[0]) */
+  imagem: ImagemProva;
+  /** todas as fotos da prova, na ordem; ausente = só `imagem` */
+  paginas?: ImagemProva[];
   leitura: {
     aluno: string | null;
     questoes: {
       n: number;
+      /** página da prova (0 = primeira foto); ausente = 0 */
+      pagina?: number;
       enunciado: string;
       linhas: { i: number; texto: string; caixa: Caixa; confianca: number }[];
     }[];
@@ -25,6 +32,7 @@ export type CorrecaoProva = {
   }[];
   diagnosticos: {
     n: number;
+    pagina?: number;
     resultado: "certa" | "errada";
     erroLinha: number | null;
     trecho: string | null;
@@ -41,7 +49,14 @@ export type CorrecaoProva = {
   roteiro: unknown[];
   /** A foto chegou, mas a correção não rodou (motivo). */
   pendente?: string;
+  /** ausente = pronta (provas antigas) */
+  estado?: "corrigindo" | "pronta" | "erro";
+  /** o que o agente está fazendo agora, ex.: "Conferindo a questão 2" */
+  andamento?: string;
 };
+
+export const estadoDa = (c: CorrecaoProva) => c.estado ?? (c.pendente ? "erro" : "pronta");
+export const paginasDa = (c: CorrecaoProva) => (c.paginas?.length ? c.paginas : [c.imagem]);
 
 /** Reduz fotos grandes antes do envio para caber no limite de requisição. */
 export async function reduzirFoto(foto: Blob): Promise<Blob> {
@@ -160,28 +175,8 @@ export const retirarFotosPendentes = () => {
   return f;
 };
 
-export async function enviarProva(foto: Blob, opcoes: { aluno?: string; vinculo?: Vinculo | null } = {}): Promise<CorrecaoProva> {
-  const { aluno, vinculo } = opcoes;
-  foto = await reduzirFoto(foto);
-  const form = new FormData();
-  if (typeof File !== "undefined" && foto instanceof File) {
-    form.append("foto", foto);
-  } else {
-    form.append("foto", foto, "prova.jpg");
-  }
-  if (aluno?.trim()) form.append("aluno", aluno);
-  if (vinculo) {
-    form.append("turmaId", vinculo.turmaId);
-    form.append("avaliacaoId", vinculo.avaliacaoId);
-  }
-
-  let res: Response;
-  try {
-    res = await fetch("/api/provas", { method: "POST", body: form });
-  } catch {
-    throw new Error("Não consegui falar com o servidor do Degrau. Ele está rodando?");
-  }
-
+/** Lê o JSON da resposta e transforma erro em mensagem para o professor. */
+async function respostaDaProva(res: Response, falhou: string): Promise<CorrecaoProva> {
   let json: Record<string, unknown> = {};
   try {
     json = await res.json();
@@ -192,9 +187,60 @@ export async function enviarProva(foto: Blob, opcoes: { aluno?: string; vinculo?
     if (typeof json.erro === "string" && json.erro) throw new Error(json.erro);
     // O backend sempre responde { erro }; sem isso, quem respondeu foi o proxy do Next (backend fora do ar).
     if (res.status >= 500) throw new Error("Não consegui falar com o servidor do Degrau. Ele está rodando?");
-    throw new Error(`A correção falhou (erro ${res.status}).`);
+    throw new Error(`${falhou} (erro ${res.status}).`);
   }
   return json as CorrecaoProva;
+}
+
+const semServidor = () => new Error("Não consegui falar com o servidor do Degrau. Ele está rodando?");
+
+/**
+ * Envia a prova (uma foto por página). O backend responde logo, com a prova em
+ * `estado: "corrigindo"`; o agente segue corrigindo e cada avanço aparece em `buscarProva`.
+ */
+export async function enviarProva(fotos: Blob | Blob[], opcoes: { aluno?: string; vinculo?: Vinculo | null } = {}): Promise<CorrecaoProva> {
+  const { aluno, vinculo } = opcoes;
+  const paginas = await Promise.all((Array.isArray(fotos) ? fotos : [fotos]).map(reduzirFoto));
+  const form = new FormData();
+  paginas.forEach((foto, k) => {
+    if (typeof File !== "undefined" && foto instanceof File) form.append("foto", foto);
+    else form.append("foto", foto, `pagina-${k + 1}.jpg`);
+  });
+  if (aluno?.trim()) form.append("aluno", aluno);
+  if (vinculo) {
+    form.append("turmaId", vinculo.turmaId);
+    form.append("avaliacaoId", vinculo.avaliacaoId);
+  }
+
+  let res: Response;
+  try {
+    res = await fetch("/api/provas", { method: "POST", body: form });
+  } catch {
+    throw semServidor();
+  }
+  return respostaDaProva(res, "O envio falhou");
+}
+
+/** Estado atual da prova (o agente vai preenchendo enquanto corrige). */
+export async function buscarProva(id: string): Promise<CorrecaoProva> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/provas/${encodeURIComponent(id)}`, { cache: "no-store" });
+  } catch {
+    throw semServidor();
+  }
+  return respostaDaProva(res, "Não consegui abrir a prova");
+}
+
+/** Pede ao agente para corrigir de novo uma prova que parou. */
+export async function recorrigirProva(id: string): Promise<CorrecaoProva> {
+  let res: Response;
+  try {
+    res = await fetch(`/api/provas/${encodeURIComponent(id)}/corrigir`, { method: "POST" });
+  } catch {
+    throw semServidor();
+  }
+  return respostaDaProva(res, "Não consegui reiniciar a correção");
 }
 
 export const urlResultado = (arquivo: string) => "/resultados/" + encodeURIComponent(arquivo);

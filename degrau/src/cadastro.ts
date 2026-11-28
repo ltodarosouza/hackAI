@@ -88,8 +88,10 @@ export const listarProvas = () => listarJson("resultados", CorrecaoProva);
 export const lerProva = (id: string) => (idSeguro(id) ? lerJson(chave.prova(id), CorrecaoProva) : Promise.resolve(null));
 export const salvarProva = (p: CorrecaoProva) => salvarJson(chave.prova(p.id), CorrecaoProva.parse(p));
 export const apagarProva = async (id: string) => {
+  const prova = await lerProva(id);
   await apagar(chave.prova(id));
-  await apagar(`resultados/${id}.jpg`);
+  const fotos = prova?.paginas?.map((p) => p.arquivo) ?? [`${id}.jpg`];
+  await Promise.all(fotos.map((f) => apagar(`resultados/${f}`)));
 };
 
 /**
