@@ -10,6 +10,7 @@ import { PROVA, SKILL, STUDENT, TURMA_ROSTER, serieLabel, type Student } from "@
 import { CorrecaoFotoAnimada } from "@/components/correcao-foto-animada";
 import { ExamPaper } from "@/components/exam-paper";
 import { StackTrace } from "@/components/stack-trace";
+import { rotaProvaDemo } from "@/lib/rotas";
 import { Avatar, Button, StatusRing, cx, spring } from "@/components/ui";
 
 export default function Page() {
@@ -41,7 +42,7 @@ function Correcao() {
   const statusEnvio = (id: string, alunoId: string) => status[id] ?? status[alunoId] ?? "recebida";
   const faseAtual = selecionado ? statusEnvio(selecionado.id, selecionado.aluno.id) : undefined;
 
-  const selecionar = useCallback((id: string) => router.replace(`/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(id)}`, { scroll: false }), [router]);
+  const selecionar = useCallback((id: string) => router.replace(`${rotaProvaDemo("correcao")}?aluno=${encodeURIComponent(id)}`, { scroll: false }), [router]);
   const total = envios.length + simulados.length;
   const progresso = envios.filter((e) => statusEnvio(e.id, e.aluno.id) === "pronta").length
     + simulados.filter((d) => status[d.id] === "pronta").length;
@@ -96,7 +97,7 @@ function Correcao() {
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
             <p className="text-sm text-ink-soft">Nenhuma foto foi enviada ainda.</p>
-            <Link href={`/avaliacao/${PROVA.id}/captura`}><Button><Camera size={16} /> Ir para Captura</Button></Link>
+            <Link href={rotaProvaDemo("captura")}><Button><Camera size={16} /> Ir para Captura</Button></Link>
           </div>
         )}
       </section>
@@ -137,7 +138,7 @@ function Correcao() {
                 <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-surface text-ink-faint shadow-card"><CircleSlash size={24} /></span>
                 <h2 className="mt-4 font-display text-2xl font-medium tracking-tight">Ainda sem foto</h2>
                 <p className="mt-1.5 text-sm leading-relaxed text-ink-soft">Nenhuma foto de {alunoSelecionado.nome.split(" ")[0]} foi enviada. Você pode enviar a prova pela Captura.</p>
-                <Link className="mt-4 inline-block" href={`/avaliacao/${PROVA.id}/captura?aluno=${encodeURIComponent(alunoSelecionadoId)}`}><Button><Camera size={16} /> Ir para Captura</Button></Link>
+                <Link className="mt-4 inline-block" href={`${rotaProvaDemo("captura")}?aluno=${encodeURIComponent(alunoSelecionadoId)}`}><Button><Camera size={16} /> Ir para Captura</Button></Link>
               </div>
             </div>
           )}
