@@ -145,10 +145,11 @@ function Correcao() {
         </section>
 
         <aside className="h-fit">
-          {selecionado && faseAtual === "recebida" && selecionado.correcao.pendente && (
-            <div role="status" className="card mb-4 flex flex-col gap-2 p-5">
-              <p className="text-sm font-semibold text-ink">Aguardando correção</p>
-              <p className="text-sm leading-relaxed text-ink-soft">A correção automática não ficou disponível agora. A foto foi salva na fila; você pode continuar revisando as outras provas.</p>
+          {selecionado?.correcao.pendente && (
+            <div role="status" className="card mb-4 flex flex-col gap-3 p-5">
+              <p className="text-sm font-semibold text-ink">Não consegui corrigir esta prova: <span className="font-normal text-ink-soft">{selecionado.correcao.pendente}</span></p>
+              <p className="text-sm leading-relaxed text-ink-soft">A foto continua salva aqui. Você pode tirar outra foto desta prova.</p>
+              <Link className="self-start" href={`${rotaProvaDemo("captura")}?aluno=${encodeURIComponent(selecionado.aluno.id)}`}><Button><Camera size={16} /> Tentar de novo</Button></Link>
             </div>
           )}
           {selecionado && faseAtual === "recebida" && !selecionado.correcao.pendente && (
@@ -244,7 +245,7 @@ function AgenteTrabalhando({ inicioEm }: { inicioEm?: number }) {
 /** Rótulo do item na fila de provas. */
 function rotulo(st: ExamStatus, pendente: boolean) {
   if (st === "pronta") return "Pronta";
-  if (pendente) return "Aguardando correção";
+  if (pendente) return "Não corrigida";
   return st === "corrigindo" || st === "lendo" ? "Em correção" : "Recebida";
 }
 

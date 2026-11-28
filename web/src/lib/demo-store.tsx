@@ -180,8 +180,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setPodeReenviar(false);
   }, []);
 
-  const registrar = useCallback((slot: string, c: CorrecaoProva, envioId: string, alunoExplicito?: string) => {
-    if (ultimoEnvio.current[slot] !== envioId) return;
+  /** `obrigatorio`: resposta do próprio envio da Captura (200 ou 202); nunca é descartada em silêncio */
+  const registrar = useCallback((slot: string, c: CorrecaoProva, envioId: string, alunoExplicito?: string, obrigatorio = false) => {
+    if (!obrigatorio && ultimoEnvio.current[slot] !== envioId) return;
     // a consulta periódica pode ter trazido esta prova antes da resposta do envio
     if (envioId !== c.id && enviosRef.current.some((e) => e.correcao.id === c.id)) {
       const volta = antesDoEnvio.current[slot] ?? "aguardando";
@@ -245,10 +246,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const enviarFoto = useCallback(async (foto: Blob, alunoExplicito?: string, previaId?: string) => {
     const slot = alunoExplicito ?? LIVE_STUDENT_ID;
-    if (emEnvio.current.has(slot)) {
-      if (previaId) mudarPrevias((p) => p.filter((x) => x.id !== previaId));
-      return;
-    }
+    // o mesmo aluno já tem envio em curso: espera o anterior terminar (a foto não é descartada)
+    while (emEnvio.current.has(slot)) await new Promise((r) => setTimeout(r, 300));
     const previa = previaId ?? novaPrevia(foto, "enviando");
     mudarPrevias((p) => p.map((x) => (x.id === previa ? { ...x, estado: "enviando" } : x)));
     selecaoExplicitaPorSlot.current[slot] = alunoExplicito;
@@ -265,7 +264,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       const nome = alunoExplicito
         ? STUDENT[alunoExplicito]?.nome ?? TURMA_ROSTER.find((a) => a.id === alunoExplicito)?.nome
         : undefined;
-      registrar(slot, await enviarProva(foto, { vinculo, aluno: nome }), envioId, alunoExplicito);
+      // 200 ou 202 (correção pendente): a prova entra na Correção com a foto
+      registrar(slot, await enviarProva(foto, { vinculo, aluno: nome }), envioId, alunoExplicito, true);
       mudarPrevias((p) => p.filter((x) => x.id !== previa));
     } catch (e) {
       const erro = e instanceof Error ? e.message : String(e);
