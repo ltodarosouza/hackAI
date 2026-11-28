@@ -1,7 +1,11 @@
 /* ==================================================================
    Correção MOCADA da demo.
 
-   Qualquer foto enviada vira a prova do João Pedro (public/demo/prova-joao.jpg)
+   SÓ PARA GRAVAR O VÍDEO DA DEMO: ligue com NEXT_PUBLIC_PROVA_MOCADA=1.
+   Por padrão fica DESLIGADO e toda foto enviada é corrigida de verdade
+   pelo backend.
+
+   Com a flag ligada, qualquer foto enviada vira a prova do João Pedro (public/demo/prova-joao.jpg)
    e a correção segue o ROTEIRO abaixo, sempre igual: a caneta lê cada
    questão, dá ✓ nas certas, circula o erro e escreve o bilhete na margem,
    e no fim circula a nota.
@@ -10,12 +14,11 @@
    qualquer aba que pergunte pela prova vê o mesmo momento da animação.
 
    Caixas (0 a 1) medidas na imagem por demo-prova/gerar.mjs → caixas.json.
-   Para a correção real (backend), rode com NEXT_PUBLIC_CORRECAO_REAL=1.
    ================================================================== */
 
 import type { Anotacao, Caixa, CorrecaoProva } from "./api";
 
-export const PROVA_MOCADA = process.env.NEXT_PUBLIC_CORRECAO_REAL !== "1";
+export const PROVA_MOCADA = process.env.NEXT_PUBLIC_PROVA_MOCADA === "1";
 
 const IMAGEM = { arquivo: "/demo/prova-joao.jpg", largura: 1240, altura: 1754 };
 const ALUNO = "João Pedro Santos";
