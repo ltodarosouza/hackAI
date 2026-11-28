@@ -77,10 +77,11 @@ export default function Inicio() {
               <span className="font-display text-4xl font-medium tabular-nums">{PROGRESSO.revisadas}</span>
             </ProgressRing>
             <div>
-              <p className="font-display text-3xl font-medium">provas revisadas</p>
-              <p className="mt-1 text-base text-ink-soft">
-                {PROGRESSO.revisadas} de {PROGRESSO.capturadas} fotos tiradas
+              <p className="font-display text-3xl font-medium tabular-nums">
+                {PROGRESSO.revisadas} <span className="text-ink-faint">de {PROGRESSO.capturadas}</span>
               </p>
+              <p className="mt-1 text-base text-ink-soft">provas revisadas</p>
+              <p className="mt-3 text-base text-ink-faint">{PROGRESSO.capturadas} fotos tiradas</p>
             </div>
           </div>
 

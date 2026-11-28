@@ -229,7 +229,7 @@ Esta é a régua mais forte do produto. Quando ela conflitar com qualquer outra 
 - **Sem steppers, badges de estado ou barras de pipeline na tela inicial.** O botão já leva ao passo certo; o professor não precisa entender as etapas.
 
 #### Cartão "Continuar de onde parou"
-Contém **apenas**: turma, nome da prova, data da prova, um `ProgressRing` das provas revisadas (“N de M provas revisadas”, M = fotos tiradas) e “N de M fotos tiradas” ao lado, e um botão "Continuar revisão". Nada além disso (sem total de alunos, sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
+Contém **apenas**: turma, nome da prova, data da prova, um `ProgressRing` das provas revisadas (“N de M provas revisadas”, M = fotos tiradas) e “N fotos tiradas” ao lado, e um botão "Continuar revisão". Nada além disso (sem total de alunos, sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
 
 ---
 
