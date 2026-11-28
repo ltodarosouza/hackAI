@@ -1,27 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useRef } from "react";
+import { Suspense, useRef } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import { ArrowRight, Camera, CircleSlash, Sparkles } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
-import { PROVA, STUDENT, TURMA_ROSTER } from "@/lib/data";
+import { LIVE_STUDENT_ID, PROVA, STUDENT, TURMA_ROSTER } from "@/lib/data";
 import { useCaptureUrl } from "@/lib/use-mobile";
 import { ExamThumb } from "@/components/exam-paper";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 import { Avatar, Button, StatusRing, cx, softSpring, spring, statusMeta } from "@/components/ui";
 
-export default function Captura() {
-  const { status, chegou, corrigirTurma, turmaIniciada, enviarFotos, naFila, erroEnvio, podeReenviar, tentarDeNovo } = useDemo();
+export default function Page() {
+  return (
+    <Suspense>
+      <Captura />
+    </Suspense>
+  );
+}
+
+function Captura() {
+  const { status, chegou, corrigirTurma, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
   const router = useRouter();
+  const params = useSearchParams();
+  const alunoSelecionado = TURMA_ROSTER.find((aluno) => aluno.id === params.get("aluno"));
   const url = useCaptureUrl(PROVA.id);
   const inputFotoRef = useRef<HTMLInputElement>(null);
+  const inputCameraRef = useRef<HTMLInputElement>(null);
 
   const selecionarFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const arquivos = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
-    if (arquivos.length) void enviarFotos(arquivos);
+    if (alunoSelecionado && arquivos[0]) void enviarFoto(arquivos[0], alunoSelecionado.id);
+    else if (arquivos.length) void enviarFotos(arquivos);
     e.target.value = "";
   };
 
@@ -48,17 +60,26 @@ export default function Captura() {
 
           <Passo n={2} titulo="Fotografe as provas" texto="Uma foto por prova. Ela é endireitada e lida na hora.">
             {/* celular: abre a câmera direto */}
-            <Link
-              href={`/capturar/${PROVA.id}`}
-              className="mt-2 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lift md:hidden"
-            >
-              <Camera size={16} /> Abrir câmera
-            </Link>
+            {alunoSelecionado ? (
+              <button
+                onClick={() => inputCameraRef.current?.click()}
+                className="mt-2 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lift md:hidden"
+              >
+                <Camera size={16} /> Abrir câmera
+              </button>
+            ) : (
+              <Link
+                href={`/capturar/${PROVA.id}`}
+                className="mt-2 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lift md:hidden"
+              >
+                <Camera size={16} /> Abrir câmera
+              </Link>
+            )}
             <button
               onClick={() => inputFotoRef.current?.click()}
               className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-ink-faint hover:text-ink-soft md:hidden"
             >
-              ou escolher fotos
+              ou escolher {alunoSelecionado ? "uma foto" : "fotos"}
             </button>
             {/* computador: QR para continuar no celular */}
             <div className="mt-3 hidden items-center gap-4 rounded-2xl bg-paper-deep p-3 md:flex">
@@ -73,12 +94,16 @@ export default function Captura() {
               onClick={() => inputFotoRef.current?.click()}
               className="mt-2 hidden items-center gap-1.5 text-[11px] text-ink-faint hover:text-ink-soft md:inline-flex"
             >
-              enviar fotos das provas
+              {alunoSelecionado ? "enviar foto da prova" : "enviar fotos das provas"}
             </button>
-            <input type="file" accept="image/*" multiple className="hidden" ref={inputFotoRef} onChange={selecionarFoto} />
-            {naFila > 0 && <p className="mt-2 text-xs text-ink-faint">+{naFila} {naFila === 1 ? "foto" : "fotos"} na fila</p>}
+            <input type="file" accept="image/*" multiple={!alunoSelecionado} className="hidden" ref={inputFotoRef} onChange={selecionarFoto} />
+            {alunoSelecionado && <input type="file" accept="image/*" capture="environment" className="hidden" ref={inputCameraRef} onChange={selecionarFoto} />}
+            {alunoSelecionado && <p className="mt-1 text-xs text-ink-soft">Foto para {alunoSelecionado.nome}</p>}
+            {!alunoSelecionado && naFila > 0 && <p className="mt-2 text-xs text-ink-faint">+{naFila} {naFila === 1 ? "foto" : "fotos"} na fila</p>}
             {erroEnvio && <p className="mt-2 text-xs text-pen">{erroEnvio}</p>}
-            {podeReenviar && <button onClick={tentarDeNovo} className="mt-1 text-xs font-semibold text-ink underline">Tentar de novo</button>}
+            {podeReenviar && idParaReenviar === (alunoSelecionado?.id ?? LIVE_STUDENT_ID) && (
+              <button onClick={() => tentarDeNovo(alunoSelecionado?.id)} className="mt-1 text-xs font-semibold text-ink underline">Tentar de novo</button>
+            )}
           </Passo>
 
           <Passo n={3} titulo="Confirme o aluno" texto="Lemos o nome no cabeçalho. Aluno novo entra na turma na hora; você só confirma se houver dúvida." />
