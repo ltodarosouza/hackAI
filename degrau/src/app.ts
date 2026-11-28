@@ -1,10 +1,9 @@
 /** API do Degrau, exportada para a Vercel e para o servidor local. Contrato em docs/api.md. */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { list } from "@vercel/blob";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono, type Context } from "hono";
-import { salvar, usaBlob } from "./armazem.ts";
+import { salvar, urlAssinada, usaNuvem } from "./armazem.ts";
 import {
   apagarProva,
   criarAvaliacao,
@@ -161,7 +160,7 @@ app.post("/api/provas", async (c) => {
   const buffer = Buffer.from(await foto.arrayBuffer());
   try {
     const correcao = await corrigirProva(buffer, id, alvo.nome, (e, d) => console.log(`[${id}] ${e} ${d ?? ""}`));
-    if (usaBlob()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
+    if (usaNuvem()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
     return c.json(await vincularProva(correcao, alvo));
   } catch (e) {
     if (e instanceof ErroCadastro) throw e;
@@ -171,7 +170,7 @@ app.post("/api/provas", async (c) => {
     // A foto entra na plataforma mesmo assim, como prova pendente.
     try {
       const pendente = await provaPendente(buffer, id, alvo.nome, mensagem);
-      if (usaBlob()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
+      if (usaNuvem()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
       return c.json(await vincularProva(pendente, alvo), 202);
     } catch (e2) {
       if (e2 instanceof ErroCadastro) throw e2;
@@ -261,12 +260,10 @@ app.post("/api/plano", async (c) => {
 // ===========================================================================
 // Imagens tratadas
 // ===========================================================================
-if (usaBlob()) {
+if (usaNuvem()) {
   async function urlResultado(arquivo: string) {
     if (path.basename(arquivo) !== arquivo) return null;
-    const { blobs } = await list({ prefix: `resultados/${arquivo}`, limit: 100 });
-    const blob = blobs.find((item) => item.pathname === `resultados/${arquivo}`);
-    return blob?.url ?? null;
+    return urlAssinada(`resultados/${arquivo}`);
   }
 
   app.get("/resultados/:arquivo", async (c) => {

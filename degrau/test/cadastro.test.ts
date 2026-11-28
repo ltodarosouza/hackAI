@@ -9,7 +9,7 @@ import { diagnosticosAna, leituraAna } from "./fixtures.ts";
 
 const pasta = await fs.mkdtemp(path.join(os.tmpdir(), "degrau-teste-"));
 process.env.DEGRAU_PASTA_DADOS = pasta;
-delete process.env.BLOB_READ_WRITE_TOKEN;
+delete process.env.SUPABASE_URL;
 const { default: app } = await import("../src/app.ts");
 const { salvarProva } = await import("../src/cadastro.ts");
 const { desempenhoProva } = await import("../src/desempenho.ts");

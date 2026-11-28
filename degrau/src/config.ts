@@ -46,10 +46,10 @@ export const CANDIDATOS_VISAO = [
 /** Etapa 0: tamanho da imagem usada pelo modelo E pela tela. */
 export const LADO_MAIOR_PX = 2000;
 export const PASTA_PROVAS = path.join(RAIZ, "data", "provas"); //       fotos originais
-/** Raiz dos dados salvos (local). Na Vercel sem Blob, cai em /tmp. Os testes trocam com DEGRAU_PASTA_DADOS. */
+/** Raiz dos dados salvos (local). Na Vercel sem Supabase, cai em /tmp. Os testes trocam com DEGRAU_PASTA_DADOS. */
 export const PASTA_DADOS = process.env.DEGRAU_PASTA_DADOS
   ?? (process.env.VERCEL ? path.join(os.tmpdir(), "degrau-dados") : path.join(RAIZ, "data"));
 export const PASTA_RESULTADOS = path.join(PASTA_DADOS, "resultados"); // imagens tratadas + JSON das provas
-// Cadastro (turmas, alunos, avaliações) fica em PASTA_DADOS/cadastro, ou no Blob com o mesmo caminho.
+// Cadastro (turmas, alunos, avaliações) fica em PASTA_DADOS/cadastro, ou no bucket do Supabase com o mesmo caminho.
 export const PASTA_EXEMPLOS = path.join(RAIZ, "data", "exemplos"); //     JSON de exemplo para o front
 export const PORTA = Number(process.env.PORT ?? 8787);

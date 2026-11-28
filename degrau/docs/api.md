@@ -154,5 +154,5 @@ Escreve o roteiro de cada aula do plano de aulas (só para o professor). **A ord
 ## Onde os dados ficam
 
 - Local: `degrau/data/cadastro/{turmas,alunos,avaliacoes}/<id>.json` e `degrau/data/resultados/<prova>.json|.jpg`. Para zerar, apague essas pastas.
-- Vercel: os mesmos caminhos no Blob store (`BLOB_READ_WRITE_TOKEN`).
+- Vercel/nuvem: os mesmos caminhos no bucket privado do Supabase Storage (`SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`; bucket `DEGRAU_BUCKET`, padrão `degrau`, criado sozinho). As imagens saem por URL assinada de 1 hora.
 - Os tipos estão em `src/schemas.ts` (cadastro) e `src/desempenho.ts` (respostas de desempenho).
