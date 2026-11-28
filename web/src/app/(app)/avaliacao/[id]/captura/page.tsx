@@ -14,7 +14,7 @@ import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 import { Avatar, StatusRing, cx, softSpring, spring, statusMeta } from "@/components/ui";
 
 export default function Captura() {
-  const { status, chegou, envios, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
+  const { status, chegou, envios, demos, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
   const searchParams = useSearchParams();
   const alunoAtalho = searchParams.get("aluno");
   const alunoSelecionadoId = alunoAtalho && TURMA_ROSTER.some((aluno) => aluno.id === alunoAtalho) ? alunoAtalho : null;
@@ -29,9 +29,9 @@ export default function Captura() {
     e.target.value = "";
   };
 
-  const recebidas = envios.length;
   const liveEnvio = envios.find((envio) => envio.id === chegou || envio.aluno.id === chegou);
-  const correcaoHref = `/avaliacao/${PROVA.id}/correcao${alunoAtalho ? `?aluno=${encodeURIComponent(alunoAtalho)}` : ""}`;
+  const alunoCorrecao = alunoAtalho ?? liveEnvio?.aluno.id ?? envios[envios.length - 1]?.aluno.id;
+  const correcaoHref = `/avaliacao/${PROVA.id}/correcao${alunoCorrecao ? `?aluno=${encodeURIComponent(alunoCorrecao)}` : ""}`;
   const capturaUrl = url && alunoSelecionadoId
     ? (() => {
         const destino = new URL(url);
@@ -44,9 +44,13 @@ export default function Captura() {
   const idParaMostrarErro = alunoSelecionadoId ?? idParaReenviar ?? undefined;
   const nomeDoErro = idParaMostrarErro ? TURMA_ROSTER.find((aluno) => aluno.id === idParaMostrarErro)?.nome : undefined;
   const enviadosPorAluno = new Map(envios.map((envio) => [envio.aluno.id, envio]));
-  const rosterSemEnvio = TURMA_ROSTER.filter((a) => !enviadosPorAluno.has(a.id));
+  // provas simuladas já contam como anexadas (não aparecem como "aguardando foto")
+  const simulados = demos.filter((d) => !enviadosPorAluno.has(d.id));
+  const recebidas = envios.length + simulados.length;
+  const rosterSemEnvio = TURMA_ROSTER.filter((a) => !enviadosPorAluno.has(a.id) && !simulados.some((d) => d.id === a.id));
   const cards = [
     ...envios.map((envio) => ({ kind: "envio" as const, envio })),
+    ...simulados.map((aluno) => ({ kind: "simulado" as const, aluno })),
     ...rosterSemEnvio.map((aluno) => ({ kind: "roster" as const, aluno })),
   ];
 
@@ -141,10 +145,12 @@ export default function Captura() {
           {cards.map((card, i) => {
             const enviado = card.kind === "envio" ? card.envio : null;
             const a = card.kind === "envio" ? card.envio.aluno : card.aluno;
+            /** ficha da prova (real ou simulada) para desenhar a miniatura */
+            const ficha = card.kind === "envio" ? card.envio.aluno : card.kind === "simulado" ? card.aluno : null;
             const envioId = enviado?.id;
             const statusId = envioId && status[envioId] ? envioId : a.id;
-            const s = envioId ? status[statusId] ?? "recebida" : "aguardando";
-            const semProva = !enviado;
+            const s = envioId ? status[statusId] ?? "recebida" : card.kind === "simulado" ? status[a.id] ?? "pronta" : "aguardando";
+            const semProva = card.kind === "roster";
             const naoRealizada = semProva && turmaIniciada;
             const isLive = chegou === envioId || chegou === a.id;
             return (
@@ -188,8 +194,8 @@ export default function Captura() {
                       >
                         {enviado?.foto ? (
                           <img src={enviado.foto} alt={`Foto da prova de ${a.nome}`} className="aspect-[3/4] w-full rounded-[6px] border border-line object-cover shadow-card" />
-                        ) : enviado ? (
-                          <ExamThumb st={enviado.aluno} corrigida={s === "pronta"} />
+                        ) : ficha ? (
+                          <ExamThumb st={ficha} corrigida={s === "pronta"} />
                         ) : null}
                       </motion.div>
                     )}

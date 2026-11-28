@@ -5,9 +5,10 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { Camera, Check, CircleSlash, Loader2, Minus, X } from "lucide-react";
-import { useDemo } from "@/lib/demo-store";
+import { useDemo, type ExamStatus } from "@/lib/demo-store";
 import { PROVA, SKILL, STUDENT, TURMA_ROSTER, serieLabel, type Student } from "@/lib/data";
 import { CorrecaoFotoAnimada } from "@/components/correcao-foto-animada";
+import { ExamPaper } from "@/components/exam-paper";
 import { StackTrace } from "@/components/stack-trace";
 import { Avatar, Button, StatusRing, cx, spring } from "@/components/ui";
 
@@ -18,23 +19,32 @@ export default function Page() {
 function Correcao() {
   const params = useSearchParams();
   const router = useRouter();
-  const { envios, status, reais, corrigindoId, inicioEm, loteAtivo, corrigirProva, corrigirTurma, prontos } = useDemo();
+  const { envios, status, reais, demos, corrigindoId, inicioEm, loteAtivo, corrigirProva, corrigirTurma, prontos } = useDemo();
   const [hoverQ, setHoverQ] = useState<number | null>(null);
   const loteAnterior = useRef(loteAtivo);
   const query = params.get("aluno");
   const envioPorQuery = envios.find((e) => e.id === query || e.aluno.id === query);
+  /** simulados que ainda não ganharam uma prova real */
+  const simulados = demos.filter((d) => !envios.some((e) => e.aluno.id === d.id));
+  const simuladoPorQuery = simulados.find((d) => d.id === query);
   const conhecidoSemEnvio = !!query && !!(STUDENT[query] || TURMA_ROSTER.some((a) => a.id === query)) && !envioPorQuery;
   const atualId = corrigindoId;
   const selecionado = envioPorQuery
     ?? (atualId ? envios.find((e) => e.id === atualId || e.aluno.id === atualId) : undefined)
-    ?? (!conhecidoSemEnvio ? envios[0] : undefined);
-  const alunoSelecionadoId = selecionado?.aluno.id ?? (conhecidoSemEnvio ? query! : TURMA_ROSTER[0].id);
+    ?? (!conhecidoSemEnvio && !simuladoPorQuery ? envios[envios.length - 1] : undefined);
+  /** prova simulada em exibição (sem envio selecionado) */
+  const simuladoAtivo = selecionado
+    ? undefined
+    : simuladoPorQuery ?? (!query && !envios.length ? simulados[0] : undefined);
+  const alunoSelecionadoId = selecionado?.aluno.id ?? simuladoAtivo?.id ?? (conhecidoSemEnvio ? query! : TURMA_ROSTER[0].id);
   const alunoSelecionado = selecionado?.aluno ?? STUDENT[alunoSelecionadoId] ?? TURMA_ROSTER.find((a) => a.id === alunoSelecionadoId) ?? TURMA_ROSTER[0];
   const statusEnvio = (id: string, alunoId: string) => status[id] ?? status[alunoId] ?? "recebida";
   const faseAtual = selecionado ? statusEnvio(selecionado.id, selecionado.aluno.id) : undefined;
 
   const selecionar = useCallback((id: string) => router.replace(`/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(id)}`, { scroll: false }), [router]);
-  const progresso = envios.filter((e) => statusEnvio(e.id, e.aluno.id) === "pronta").length;
+  const total = envios.length + simulados.length;
+  const progresso = envios.filter((e) => statusEnvio(e.id, e.aluno.id) === "pronta").length
+    + simulados.filter((d) => status[d.id] === "pronta").length;
   const pendentes = envios.filter((e) => !e.correcao.pendente && statusEnvio(e.id, e.aluno.id) !== "pronta").length;
 
   // Durante o lote, acompanhe a prova em andamento e deixe a última pronta selecionada.
@@ -54,9 +64,9 @@ function Correcao() {
   }, [loteAtivo, prontos, envios, query, selecionar]);
 
   const statusLabel = useMemo(() => {
-    if (loteAtivo) return `Corrigindo ${progresso + 1} de ${envios.length}`;
-    return `${progresso} de ${envios.length} prontas`;
-  }, [loteAtivo, progresso, envios.length]);
+    if (loteAtivo) return `Corrigindo ${progresso + 1} de ${total}`;
+    return `${progresso} de ${total} prontas`;
+  }, [loteAtivo, progresso, total]);
 
   return (
     <div className="flex flex-col gap-5 px-4 py-6 pb-28 md:px-8">
@@ -65,28 +75,23 @@ function Correcao() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Fila de correção</p>
             <h1 className="mt-0.5 font-display text-2xl font-medium tracking-tight">Provas enviadas</h1>
-            {envios.length > 0 && <p className="mt-1 text-sm text-ink-soft">{statusLabel}</p>}
+            {total > 0 && <p className="mt-1 text-sm text-ink-soft">{statusLabel}</p>}
           </div>
-          {envios.length > 0 && <Button onClick={corrigirTurma} disabled={!pendentes || loteAtivo || !!corrigindoId}>Corrigir todas</Button>}
+          {total > 0 && <Button onClick={corrigirTurma} disabled={!pendentes || loteAtivo || !!corrigindoId}>Corrigir todas</Button>}
         </div>
-        {envios.length ? (
+        {total ? (
           <div className="scroll-thin flex gap-1 overflow-x-auto px-3 py-2">
             {envios.map((envio) => {
               const st = statusEnvio(envio.id, envio.aluno.id);
-              const active = selecionado?.id === envio.id;
-              const ready = st === "pronta";
               return (
-                <button key={envio.id} onClick={() => selecionar(envio.aluno.id)} title={envio.aluno.nome} aria-current={active ? "true" : undefined}
-                  className={cx("relative flex min-h-16 shrink-0 items-center gap-2 rounded-2xl px-3 py-2 text-left", !active && "hover:bg-surface/70")}>
-                  {active && <motion.span layoutId="envio-pill" className="absolute inset-0 rounded-2xl bg-surface shadow-card" transition={spring} />}
-                  <span className="relative"><StatusRing status={st} size={40}><Avatar st={envio.aluno} size={31} /></StatusRing></span>
-                  <span className="relative max-w-[130px]">
-                    <span className="block truncate text-sm font-medium">{envio.aluno.nome}</span>
-                    <span className="block text-xs text-ink-faint">{ready ? "Pronta" : envio.correcao.pendente ? "Aguardando correção" : st === "corrigindo" || st === "lendo" ? "Em correção" : "Recebida"}</span>
-                  </span>
-                </button>
+                <ItemFila key={envio.id} aluno={envio.aluno} st={st} active={selecionado?.id === envio.id}
+                  texto={rotulo(st, !!envio.correcao.pendente)} onSelect={() => selecionar(envio.aluno.id)} />
               );
             })}
+            {simulados.map((aluno) => (
+              <ItemFila key={aluno.id} aluno={aluno} st={status[aluno.id] ?? "pronta"} active={!selecionado && simuladoAtivo?.id === aluno.id}
+                texto={rotulo(status[aluno.id] ?? "pronta", false)} onSelect={() => selecionar(aluno.id)} />
+            ))}
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
@@ -115,6 +120,16 @@ function Correcao() {
                 highlightQ={hoverQ}
                 onHoverQ={setHoverQ}
               />
+            </>
+          ) : simuladoAtivo ? (
+            <>
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Prova de demonstração</p>
+                  <h2 className="font-display text-2xl font-medium tracking-tight">{simuladoAtivo.nome}</h2>
+                </div>
+              </div>
+              <ExamPaper st={simuladoAtivo} annotated highlightQ={hoverQ} onHoverQ={setHoverQ} />
             </>
           ) : (
             <div className="grid min-h-[360px] place-items-center rounded-2xl border-2 border-dashed border-line-strong bg-paper-deep/40 p-8 text-center">
@@ -154,6 +169,11 @@ function Correcao() {
                 <CorrecaoModelo st={reais[selecionado.aluno.id]} hoverQ={hoverQ} onHoverQ={setHoverQ} />
                 {reais[selecionado.aluno.id].respostas.some((r) => r.status === "errada") && <div><p className="mb-3 text-sm font-semibold text-ink">Por que errou</p><StackTrace st={reais[selecionado.aluno.id]} highlightQ={hoverQ} onHoverQ={setHoverQ} /></div>}
               </motion.div>
+            ) : simuladoAtivo ? (
+              <motion.div key={`sim-${simuladoAtivo.id}`} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={spring} className="flex flex-col gap-6">
+                <CorrecaoModelo st={reais[simuladoAtivo.id] ?? simuladoAtivo} hoverQ={hoverQ} onHoverQ={setHoverQ} />
+                {(reais[simuladoAtivo.id] ?? simuladoAtivo).respostas.some((r) => r.status === "errada") && <div><p className="mb-3 text-sm font-semibold text-ink">Por que errou</p><StackTrace st={reais[simuladoAtivo.id] ?? simuladoAtivo} highlightQ={hoverQ} onHoverQ={setHoverQ} /></div>}
+              </motion.div>
             ) : selecionado && faseAtual !== "pronta" && faseAtual !== "recebida" && faseAtual !== "lendo" && faseAtual !== "corrigindo" ? (
               <motion.div key="wait" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="card flex flex-col gap-3 p-5">
                 <p className="text-sm font-semibold text-ink">Correção do modelo</p>
@@ -164,6 +184,27 @@ function Correcao() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** Rótulo do item na fila de provas. */
+function rotulo(st: ExamStatus, pendente: boolean) {
+  if (st === "pronta") return "Pronta";
+  if (pendente) return "Aguardando correção";
+  return st === "corrigindo" || st === "lendo" ? "Em correção" : "Recebida";
+}
+
+function ItemFila({ aluno, st, active, texto, onSelect }: { aluno: Student; st: ExamStatus; active: boolean; texto: string; onSelect: () => void }) {
+  return (
+    <button onClick={onSelect} title={aluno.nome} aria-current={active ? "true" : undefined}
+      className={cx("relative flex min-h-16 shrink-0 items-center gap-2 rounded-2xl px-3 py-2 text-left", !active && "hover:bg-surface/70")}>
+      {active && <motion.span layoutId="envio-pill" className="absolute inset-0 rounded-2xl bg-surface shadow-card" transition={spring} />}
+      <span className="relative"><StatusRing status={st} size={40}><Avatar st={aluno} size={31} /></StatusRing></span>
+      <span className="relative max-w-[130px]">
+        <span className="block truncate text-sm font-medium">{aluno.nome}</span>
+        <span className="block text-xs text-ink-faint">{texto}</span>
+      </span>
+    </button>
   );
 }
 
