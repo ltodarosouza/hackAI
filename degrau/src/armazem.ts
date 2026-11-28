@@ -1,16 +1,56 @@
 /**
  * Único ponto de armazenamento: tudo passa por aqui (JSON do cadastro, provas e imagens).
- * - Com SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY: Supabase Storage (bucket SUPABASE_BUCKET,
- *   padrão "degrau"). É o que vale na Vercel: o /tmp é de cada instância, e uma prova salva
- *   numa instância sumia quando a próxima chamada caía em outra.
- * - Sem elas: arquivo em PASTA_DADOS/<chave> (dev local e testes).
+ * - Supabase (SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY definidos): objeto <chave> no bucket privado
+ *   DEGRAU_BUCKET (padrão "degrau"), criado sozinho no primeiro uso. É o modo da Vercel.
+ * - Sem essas variáveis: arquivo em PASTA_DADOS/<chave> (dev local e testes).
  *
- * Ex.: "resultados/prova-123.json", "cadastro/turmas/2b.json".
+ * Ex.: "resultados/prova-123.json", "resultados/prova-123.jpg", "cadastro/turmas/2b.json".
  */
 import fs from "node:fs/promises";
 import path from "node:path";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { z } from "zod";
 import { PASTA_DADOS } from "./config.ts";
+
+export const usaNuvem = () => Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY);
+
+const BUCKET = () => process.env.DEGRAU_BUCKET || "degrau";
+
+let cliente: SupabaseClient | undefined;
+let bucketPronto: Promise<void> | undefined;
+
+const supabase = () =>
+  (cliente ??= createClient(process.env.SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false, autoRefreshToken: false } }));
+
+/** Usuário do Supabase Auth dono do token (o access_token da sessão do front), ou null se inválido. */
+export async function usuarioDoToken(token: string): Promise<{ id: string; email: string } | null> {
+  if (!usaNuvem() || !token) return null;
+  const { data, error } = await supabase().auth.getUser(token);
+  if (error || !data.user) return null;
+  return { id: data.user.id, email: data.user.email ?? "" };
+}
+
+/** Bucket do Storage, garantindo que ele existe (uma vez por instância). */
+async function storage() {
+  const sb = supabase();
+  bucketPronto ??= (async () => {
+    const { error } = await sb.storage.getBucket(BUCKET());
+    if (!error) return;
+    const criado = await sb.storage.createBucket(BUCKET(), { public: false });
+    // Outra instância pode ter criado ao mesmo tempo.
+    if (criado.error && !/exist/i.test(criado.error.message)) throw new Error(`Não consegui criar o bucket "${BUCKET()}" no Supabase: ${criado.error.message}`);
+  })().catch((e) => {
+    bucketPronto = undefined;
+    throw e;
+  });
+  await bucketPronto;
+  return sb.storage.from(BUCKET());
+}
+
+const naoExiste = (e: unknown) => {
+  const x = e as { status?: number; statusCode?: string; code?: string; message?: string };
+  return x.code === "NoSuchKey" || x.status === 404 || x.statusCode === "404" || /not.?found/i.test(x.message ?? "");
+};
 
 const caminhoLocal = (chave: string) => {
   const p = path.resolve(PASTA_DADOS, chave);
@@ -18,90 +58,12 @@ const caminhoLocal = (chave: string) => {
   return p;
 };
 
-// ---------------------------------------------------------------- Supabase Storage
-const SUPA_URL = process.env.SUPABASE_URL?.replace(/\/+$/, "");
-const SUPA_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const BUCKET = process.env.SUPABASE_BUCKET || "degrau";
-const usaSupabase = () => Boolean(SUPA_URL && SUPA_KEY);
-
-const cabecalhos = (extra: Record<string, string> = {}) => ({ Authorization: `Bearer ${SUPA_KEY}`, apikey: SUPA_KEY!, ...extra });
-const caminhoRemoto = (chave: string) => {
-  if (chave.split("/").some((p) => p === ".." || p === "")) throw new Error(`Chave inválida: ${chave}`);
-  return chave.split("/").map(encodeURIComponent).join("/");
-};
-
-/** cria o bucket (privado) na primeira escrita; se já existir, segue */
-let bucketPronto: Promise<void> | null = null;
-function garantirBucket() {
-  bucketPronto ??= fetch(`${SUPA_URL}/storage/v1/bucket`, {
-    method: "POST",
-    headers: cabecalhos({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ id: BUCKET, name: BUCKET, public: false }),
-    cache: "no-store",
-  }).then(async (r) => {
-    if (r.ok) return;
-    const t = await r.text();
-    if (!/already exists|Duplicate|409/i.test(t)) {
-      bucketPronto = null;
-      throw new Error(`Supabase: não consegui criar o bucket ${BUCKET}: ${r.status} ${t.slice(0, 200)}`);
-    }
-  });
-  return bucketPronto;
-}
-
-async function supaSalvar(chave: string, conteudo: string | Buffer, contentType: string) {
-  await garantirBucket();
-  const r = await fetch(`${SUPA_URL}/storage/v1/object/${BUCKET}/${caminhoRemoto(chave)}`, {
-    method: "POST",
-    headers: cabecalhos({ "Content-Type": contentType, "x-upsert": "true", "cache-control": "no-cache" }),
-    body: typeof conteudo === "string" ? conteudo : new Uint8Array(conteudo),
-    cache: "no-store",
-  });
-  if (!r.ok) throw new Error(`Supabase: falha ao salvar ${chave}: ${r.status} ${(await r.text()).slice(0, 200)}`);
-}
-
-async function supaLer(chave: string): Promise<Buffer | null> {
-  const r = await fetch(`${SUPA_URL}/storage/v1/object/authenticated/${BUCKET}/${caminhoRemoto(chave)}`, {
-    headers: cabecalhos(),
-    cache: "no-store",
-  });
-  if (r.ok) return Buffer.from(await r.arrayBuffer());
-  // objeto (ou bucket) inexistente: o Storage responde 400 ou 404 com "not_found"
-  if (r.status === 404 || r.status === 400) return null;
-  throw new Error(`Supabase: falha ao ler ${chave}: ${r.status} ${(await r.text()).slice(0, 200)}`);
-}
-
-/** nomes dos arquivos diretamente dentro de `pasta` (sem a barra final) */
-async function supaListar(pasta: string): Promise<string[]> {
-  const nomes: string[] = [];
-  for (let offset = 0; ; offset += 1000) {
-    const r = await fetch(`${SUPA_URL}/storage/v1/object/list/${BUCKET}`, {
-      method: "POST",
-      headers: cabecalhos({ "Content-Type": "application/json" }),
-      body: JSON.stringify({ prefix: pasta, limit: 1000, offset, sortBy: { column: "name", order: "asc" } }),
-      cache: "no-store",
-    });
-    if (r.status === 404 || r.status === 400) return nomes;
-    if (!r.ok) throw new Error(`Supabase: falha ao listar ${pasta}: ${r.status} ${(await r.text()).slice(0, 200)}`);
-    const itens = (await r.json()) as { name: string; id: string | null }[];
-    nomes.push(...itens.filter((i) => i.id).map((i) => i.name)); // id null = subpasta
-    if (itens.length < 1000) return nomes;
-  }
-}
-
-async function supaApagar(chave: string) {
-  const r = await fetch(`${SUPA_URL}/storage/v1/object/${BUCKET}`, {
-    method: "DELETE",
-    headers: cabecalhos({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ prefixes: [chave] }),
-    cache: "no-store",
-  });
-  if (!r.ok && r.status !== 404 && r.status !== 400) throw new Error(`Supabase: falha ao apagar ${chave}: ${r.status}`);
-}
-
-// ---------------------------------------------------------------- API pública
 export async function salvar(chave: string, conteudo: string | Buffer, contentType: string) {
-  if (usaSupabase()) return supaSalvar(chave, conteudo, contentType);
+  if (usaNuvem()) {
+    const { error } = await (await storage()).upload(chave, conteudo, { contentType, upsert: true, cacheControl: "0" });
+    if (error) throw new Error(`Falha ao salvar ${chave}: ${error.message}`);
+    return;
+  }
   const destino = caminhoLocal(chave);
   await fs.mkdir(path.dirname(destino), { recursive: true });
   await fs.writeFile(destino, conteudo);
@@ -109,38 +71,63 @@ export async function salvar(chave: string, conteudo: string | Buffer, contentTy
 
 export const salvarJson = (chave: string, valor: unknown) => salvar(chave, JSON.stringify(valor, null, 2), "application/json");
 
+/** Conteúdo bruto de uma chave (ex.: "resultados/prova-123.jpg"), ou null se não existir. */
+export async function lerArquivo(chave: string): Promise<Buffer | null> {
+  if (usaNuvem()) {
+    const { data, error } = await (await storage()).download(chave, {}, { cache: "no-store" });
+    if (error) {
+      if (naoExiste(error)) return null;
+      throw new Error(`Falha ao ler ${chave}: ${error.message}`);
+    }
+    return Buffer.from(await data.arrayBuffer());
+  }
+  try {
+    return await fs.readFile(caminhoLocal(chave));
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw e;
+  }
+}
+
 export async function lerJson<S extends z.ZodType>(chave: string, schema: S): Promise<z.infer<S> | null> {
   const dados = await lerArquivo(chave);
   if (!dados) return null;
-  const texto = dados.toString("utf8");
-  const r = schema.safeParse(JSON.parse(texto));
+  const r = schema.safeParse(JSON.parse(dados.toString("utf8")));
   return r.success ? r.data : null;
+}
+
+/** Nomes dos .json diretamente dentro de `pasta` (sem subpastas). */
+async function nomesJson(prefixo: string): Promise<string[]> {
+  if (usaNuvem()) {
+    const s = await storage();
+    const nomes: string[] = [];
+    const POR_PAGINA = 1000;
+    for (let offset = 0; ; offset += POR_PAGINA) {
+      const { data, error } = await s.list(prefixo.slice(0, -1), { limit: POR_PAGINA, offset, sortBy: { column: "name", order: "asc" } });
+      if (error) throw new Error(`Falha ao listar ${prefixo}: ${error.message}`);
+      // Subpastas vêm com id null.
+      nomes.push(...data.filter((o) => o.id && o.name.endsWith(".json")).map((o) => o.name));
+      if (data.length < POR_PAGINA) return nomes;
+    }
+  }
+  const dir = caminhoLocal(prefixo + "x").slice(0, -1);
+  try {
+    return (await fs.readdir(dir)).filter((f) => f.endsWith(".json")).sort();
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "ENOENT") return [];
+    throw e;
+  }
 }
 
 /** Todos os JSON diretamente dentro de `pasta` que passam no schema (os inválidos são ignorados). */
 export async function listarJson<S extends z.ZodType>(pasta: string, schema: S): Promise<z.infer<S>[]> {
   const prefixo = pasta.endsWith("/") ? pasta : pasta + "/";
-  if (usaSupabase()) {
-    const nomes = (await supaListar(prefixo.slice(0, -1))).filter((f) => f.endsWith(".json")).sort();
-    const buffers = await Promise.all(nomes.map((f) => supaLer(prefixo + f)));
-    return filtrarValidos(buffers.filter((b): b is Buffer => b !== null).map((b) => b.toString("utf8")), schema);
-  }
-  const dir = caminhoLocal(prefixo + "x").slice(0, -1);
-  let arquivos: string[] = [];
-  try {
-    arquivos = (await fs.readdir(dir)).filter((f) => f.endsWith(".json")).sort();
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
-  }
-  const textos = await Promise.all(arquivos.map((f) => fs.readFile(path.join(dir, f), "utf8")));
-  return filtrarValidos(textos, schema);
-}
-
-function filtrarValidos<S extends z.ZodType>(textos: string[], schema: S): z.infer<S>[] {
+  const dados = await Promise.all((await nomesJson(prefixo)).map((n) => lerArquivo(prefixo + n)));
   const itens: z.infer<S>[] = [];
-  for (const t of textos) {
+  for (const d of dados) {
+    if (!d) continue; // apagado entre a listagem e a leitura
     try {
-      const r = schema.safeParse(JSON.parse(t));
+      const r = schema.safeParse(JSON.parse(d.toString("utf8")));
       if (r.success) itens.push(r.data);
     } catch {
       // JSON quebrado: ignora
@@ -150,17 +137,10 @@ function filtrarValidos<S extends z.ZodType>(textos: string[], schema: S): z.inf
 }
 
 export async function apagar(chave: string) {
-  if (usaSupabase()) return supaApagar(chave);
-  await fs.rm(caminhoLocal(chave), { force: true });
-}
-
-/** Conteúdo bruto de uma chave (ex.: "resultados/prova-123.jpg"), ou null se não existir. */
-export async function lerArquivo(chave: string): Promise<Buffer | null> {
-  if (usaSupabase()) return supaLer(chave);
-  try {
-    return await fs.readFile(caminhoLocal(chave));
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === "ENOENT") return null;
-    throw e;
+  if (usaNuvem()) {
+    const { error } = await (await storage()).remove([chave]);
+    if (error && !naoExiste(error)) throw new Error(`Falha ao apagar ${chave}: ${error.message}`);
+    return;
   }
+  await fs.rm(caminhoLocal(chave), { force: true });
 }

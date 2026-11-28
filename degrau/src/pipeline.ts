@@ -1,7 +1,6 @@
 /** Junta as etapas: foto → CorrecaoProva (salva em data/resultados/<id>.json). */
 import fs from "node:fs/promises";
 import path from "node:path";
-import { salvar, salvarJson } from "./armazem.ts";
 import { PASTA_RESULTADOS } from "./config.ts";
 import { maisBaixo, tituloDegrau, type DegrauId } from "./escada.ts";
 import { conferir } from "./etapas/conferirConta.ts";
@@ -70,13 +69,11 @@ export async function corrigirProva(foto: string | Buffer, id: string, aluno?: s
   const { caminho, imagem } = await preparar(foto, PASTA_RESULTADOS, id);
 
   return comLimpeza(caminho, async () => {
-    // a imagem tratada vai para o armazenamento compartilhado (na Vercel, o disco é de cada instância)
-    await salvar(`resultados/${imagem.arquivo}`, await fs.readFile(caminho), "image/jpeg");
     progresso("ler");
     const leitura = await ler(caminho, imagem.largura, imagem.altura);
 
     const correcao = await analisarLeitura(id, leitura, imagem, aluno, progresso);
-    await salvarJson(`resultados/${id}.json`, correcao);
+    await fs.writeFile(path.join(PASTA_RESULTADOS, `${id}.json`), JSON.stringify(correcao, null, 2));
     progresso("pronto");
     return correcao;
   });
@@ -87,8 +84,7 @@ export async function corrigirProva(foto: string | Buffer, id: string, aluno?: s
  * salva a imagem preparada e uma prova vazia marcada como pendente, para corrigir depois.
  */
 export async function provaPendente(foto: string | Buffer, id: string, aluno: string | undefined, motivo: string) {
-  const { caminho, imagem } = await preparar(foto, PASTA_RESULTADOS, id);
-  await salvar(`resultados/${imagem.arquivo}`, await fs.readFile(caminho), "image/jpeg");
+  const { imagem } = await preparar(foto, PASTA_RESULTADOS, id);
   return CorrecaoProva.parse({
     id,
     aluno: aluno ?? id,
