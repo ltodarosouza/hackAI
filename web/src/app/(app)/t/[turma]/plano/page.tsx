@@ -59,7 +59,7 @@ export default function PlanoDaTurma() {
       </div>
 
       <DemoProvider>
-        <TelaMapa modoInicial="plano" />
+        <TelaMapa modo="plano" />
       </DemoProvider>
     </>
   );
