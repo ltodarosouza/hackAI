@@ -1,0 +1,152 @@
+<!doctype html>
+<!--
+  Prova fictícia do João Pedro (2º B) usada na demo.
+  Gerar a imagem e as caixas:  node demo-prova/gerar.mjs
+  Cada linha manuscrita tem data-q / data-i; o trecho errado tem data-trecho.
+-->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Reenie+Beanie&family=Gochi+Hand&family=Tinos:wght@400;700&display=block" rel="stylesheet">
+<style>
+  html, body { margin: 0; padding: 0; }
+  body { width: 1240px; height: 1754px; overflow: hidden; background: #f7f4ec; }
+  .folha {
+    position: relative; width: 1240px; height: 1754px; overflow: hidden;
+    background:
+      radial-gradient(ellipse at 50% 40%, rgba(255,255,255,.55), rgba(0,0,0,0) 70%),
+      linear-gradient(180deg, #f8f5ee 0%, #f3efe5 100%);
+    font-family: "Tinos", "Times New Roman", serif; color: #232323;
+  }
+  .grao { position: absolute; inset: 0; opacity: .22; mix-blend-mode: multiply; pointer-events: none; }
+  .sombra { position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(90deg, rgba(0,0,0,.05), transparent 6%, transparent 94%, rgba(0,0,0,.06)); }
+  .dobra { position: absolute; left: 0; right: 0; top: 52%; height: 2px;
+    background: linear-gradient(180deg, rgba(0,0,0,.035), rgba(255,255,255,.5)); pointer-events: none; }
+
+  .cab { position: absolute; left: 90px; right: 90px; top: 60px; }
+  .escola { font-size: 25px; font-weight: 700; letter-spacing: .3px; }
+  .sub { font-size: 21px; margin-top: 4px; color: #333; }
+  .campos { margin-top: 30px; font-size: 22px; line-height: 64px; }
+  .campo { display: inline-block; position: relative; }
+  .risco { display: inline-block; border-bottom: 1.5px solid #444; vertical-align: baseline; height: 22px; }
+  .nota-caixa { position: absolute; right: 50px; top: 44px; width: 172px; height: 124px;
+    border: 2px solid #333; border-radius: 4px; }
+  .nota-caixa span { position: absolute; left: 10px; top: 6px; font-size: 17px; font-weight: 700; letter-spacing: 1px; }
+  .instr { position: absolute; left: 90px; right: 90px; top: 300px; font-size: 19px; font-style: italic; color: #444;
+    border-top: 1.5px solid #555; padding-top: 12px; }
+
+  .q { position: absolute; left: 90px; right: 90px; }
+  .enun { font-size: 24px; }
+  .enun b { margin-right: 8px; }
+  .mao { font-family: "Reenie Beanie", "Gochi Hand", cursive; color: #1f2c6e; font-size: 50px; line-height: 1;
+    position: absolute; white-space: nowrap; text-shadow: 0 0 .6px rgba(31,44,110,.6); }
+  .mao.cab-mao { font-size: 46px; }
+  .sym { font-family: "Gochi Hand", cursive; font-size: .78em; }
+  sup { font-size: .62em; line-height: 0; position: relative; top: -.05em; }
+  .riscado { position: relative; color: #1f2c6e; }
+  .riscado::after { content: ""; position: absolute; left: -6px; right: -8px; top: 52%; height: 3px;
+    background: #1f2c6e; transform: rotate(-4deg); border-radius: 2px; }
+  .riscado::before { content: ""; position: absolute; left: -4px; right: -6px; top: 42%; height: 3px;
+    background: #1f2c6e; transform: rotate(3deg); border-radius: 2px; }
+</style>
+</head>
+<body>
+<div class="folha">
+  <svg class="grao" width="1240" height="1754" aria-hidden="true">
+    <filter id="n"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .37  0 0 0 0 .3  0 0 0 .9 0"/></filter>
+    <rect width="100%" height="100%" filter="url(#n)"/>
+  </svg>
+  <div class="sombra"></div>
+  <div class="dobra"></div>
+
+  <div class="nota-caixa"><span>NOTA</span></div>
+
+  <div class="cab">
+    <div class="escola">E.E. PROF.ª MARIA CÂNDIDA</div>
+    <div class="sub">Matemática · Prova 3 — Equações e funções · Prof.ª Helena Duarte</div>
+    <div class="campos">
+      <div class="campo">Nome: <span class="risco" style="width:560px"></span></div><br>
+      <div class="campo">Turma: <span class="risco" style="width:150px"></span></div>
+      <div class="campo" style="margin-left:40px">Data: <span class="risco" style="width:220px"></span></div>
+      <div class="campo" style="margin-left:40px">Nº: <span class="risco" style="width:80px"></span></div>
+    </div>
+  </div>
+  <!-- cabeçalho preenchido à mão -->
+  <div class="mao cab-mao" style="left:178px; top:150px; transform:rotate(-1.6deg)">João Pedro Santos</div>
+  <div class="mao cab-mao" style="left:180px; top:214px; transform:rotate(-.8deg)">2º B</div>
+  <div class="mao cab-mao" style="left:418px; top:213px; transform:rotate(1deg)">26/11/26</div>
+  <div class="mao cab-mao" style="left:706px; top:214px; transform:rotate(-2deg)">12</div>
+
+  <div class="instr">Mostre todos os cálculos. Cada questão vale 2,0 pontos. Boa prova!</div>
+
+  <!-- Questão 1 (certa) -->
+  <div class="q" style="top:372px"><div class="enun"><b>1)</b> Resolva a equação: 3x − 7 = −2x + 8</div></div>
+  <div class="mao" data-q="1" data-i="0" style="left:128px; top:418px; transform:rotate(-1deg)">3x + 2x = 8 + 7</div>
+  <div class="mao" data-q="1" data-i="1" style="left:140px; top:470px; transform:rotate(-.4deg)">5x = 15</div>
+  <div class="mao" data-q="1" data-i="2" style="left:136px; top:522px; transform:rotate(-1.4deg)">x = 3</div>
+
+  <!-- Questão 2 (errada na linha 0: −2·(−3) virou −6) -->
+  <div class="q" style="top:610px"><div class="enun"><b>2)</b> Simplifique a expressão: −2(x − 3) + 4x</div></div>
+  <div class="mao" data-q="2" data-i="0" style="left:124px; top:656px; transform:rotate(-.6deg)">-2x <span data-trecho="2">- 6</span> + 4x</div>
+  <div class="mao" data-q="2" data-i="1" style="left:150px; top:710px; transform:rotate(-1.2deg)">= 2x - 6</div>
+
+  <!-- Questão 3 (errada na linha 1: −4·1·(−6) virou −24) -->
+  <div class="q" style="top:798px"><div class="enun"><b>3)</b> Resolva: x² + 5x − 6 = 0</div></div>
+  <div class="mao" data-q="3" data-i="0" style="left:126px; top:844px; transform:rotate(-.8deg)"><span class="sym">Δ</span> = 25 - 4 · 1 · (-6)</div>
+  <div class="mao" data-q="3" data-i="1" style="left:130px; top:898px; transform:rotate(-1.5deg)"><span class="sym">Δ</span> = <span data-trecho="3">25 - 24</span> = 1</div>
+  <div class="mao" data-q="3" data-i="2" style="left:136px; top:952px; transform:rotate(-.3deg)">x = (-5 <span class="sym">±</span> 1) / 2</div>
+  <div class="mao" data-q="3" data-i="3" style="left:132px; top:1006px; transform:rotate(-1.1deg)">x' = -2 &nbsp;&nbsp; x'' = -3</div>
+
+  <!-- Questão 4 (errada na linha 0: −(−4) virou −4) -->
+  <div class="q" style="top:1100px"><div class="enun"><b>4)</b> Encontre o vértice da parábola f(x) = x² − 4x + 3</div></div>
+  <div class="mao" data-q="4" data-i="0" style="left:126px; top:1146px; transform:rotate(-1deg)">xv = <span data-trecho="4">-(-4) / 2 = -2</span></div>
+  <div class="mao" data-q="4" data-i="1" style="left:132px; top:1200px; transform:rotate(-.5deg)">yv = 4 + 8 + 3 = 15</div>
+  <div class="mao" data-q="4" data-i="2" style="left:138px; top:1254px; transform:rotate(-1.7deg)">V = (-2, 15)</div>
+
+  <!-- Questão 5 (certa, com um rabisco) -->
+  <div class="q" style="top:1348px"><div class="enun"><b>5)</b> Resolva: x/2 + 1/3 = 5/6</div></div>
+  <div class="mao" data-q="5" data-i="0" style="left:124px; top:1394px; transform:rotate(-.9deg)"><span class="riscado">x+1/5</span> &nbsp; mmc = 6</div>
+  <div class="mao" data-q="5" data-i="1" style="left:136px; top:1448px; transform:rotate(-.4deg)">3x + 2 = 5</div>
+  <div class="mao" data-q="5" data-i="2" style="left:140px; top:1502px; transform:rotate(-1.3deg)">3x = 3 &nbsp;→&nbsp; x = 1</div>
+</div>
+
+<pre id="caixas" style="display:none"></pre>
+<script>
+  // Letra de aluno: cada caractere sai um pouco torto, subindo/descendo e de tamanho diferente.
+  let h = 9157;
+  const sorte = () => ((h = (h * 16807) % 2147483647) / 2147483647);
+  for (const linha of document.querySelectorAll(".mao")) {
+    const nos = [];
+    const andar = (n) => n.nodeType === 3 ? nos.push(n) : n.classList?.contains("riscado") ? null : n.childNodes.forEach(andar);
+    andar(linha);
+    let deriva = 0;
+    for (const no of nos) {
+      const frag = document.createDocumentFragment();
+      for (const ch of no.textContent) {
+        if (ch === " " || ch === " ") { frag.append(ch); continue; }
+        deriva += (sorte() - 0.5) * 1.6;
+        deriva *= 0.85;
+        const s = document.createElement("span");
+        s.textContent = ch;
+        s.style.display = "inline-block";
+        s.style.transform = `translateY(${(deriva + (sorte() - 0.5) * 3).toFixed(1)}px) rotate(${((sorte() - 0.5) * 12).toFixed(1)}deg) scale(${(0.9 + sorte() * 0.2).toFixed(2)})`;
+        s.style.marginRight = `${((sorte() - 0.6) * 5).toFixed(1)}px`;
+        frag.append(s);
+      }
+      no.replaceWith(frag);
+    }
+  }
+
+  // Caixas de 0 a 1 de cada linha manuscrita e de cada trecho errado.
+  document.fonts.ready.then(() => {
+    const W = 1240, H = 1754, r = (v) => Math.round(v * 10000) / 10000;
+    const caixa = (el) => { const b = el.getBoundingClientRect(); return [r(b.left / W), r(b.top / H), r(b.right / W), r(b.bottom / H)]; };
+    const linhas = [...document.querySelectorAll("[data-q]")].map((el) => ({ q: +el.dataset.q, i: +el.dataset.i, caixa: caixa(el) }));
+    const trechos = [...document.querySelectorAll("[data-trecho]")].map((el) => ({ q: +el.dataset.trecho, caixa: caixa(el) }));
+    document.getElementById("caixas").textContent = JSON.stringify({ linhas, trechos });
+    document.body.dataset.pronto = "1";
+  });
+</script>
+</body>
+</html>

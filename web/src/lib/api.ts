@@ -1,4 +1,5 @@
 import type { ConteudoAula } from "./plano";
+import { PROVA_MOCADA, correcaoMocada, ehMocada, novaCorrecaoMocada } from "./correcao-mocada";
 
 export type DegrauId = "fracoes" | "sinais" | "distrib" | "equacoes" | "funcoes";
 
@@ -36,6 +37,10 @@ export type CorrecaoProva = {
     resultado: "certa" | "errada";
     erroLinha: number | null;
     trecho: string | null;
+    /** caixa exata do trecho errado (demo mocada); ausente = estimada pelo texto */
+    caixaTrecho?: Caixa;
+    /** observações extras na folha, além do bilhete (demo mocada) */
+    anotacoes?: Anotacao[];
     escreveu: string | null;
     certo: string | null;
     tipo: string | null;
@@ -53,6 +58,18 @@ export type CorrecaoProva = {
   estado?: "corrigindo" | "pronta" | "erro";
   /** o que o agente está fazendo agora, ex.: "Conferindo a questão 2" */
   andamento?: string;
+  /** texto da nota circulada no topo (ex.: "4,0"); ausente = acertos/total */
+  notaTexto?: string;
+  /** recado do agente no pé da folha, escrito depois da nota */
+  comentarioFinal?: { texto: string; em: [number, number] };
+};
+
+/** Texto à mão na folha: `em` = canto superior esquerdo (0 a 1). */
+export type Anotacao = {
+  texto: string;
+  em: [number, number];
+  /** sublinhado ondulado embaixo desta caixa antes de escrever */
+  sublinha?: Caixa;
 };
 
 export const estadoDa = (c: CorrecaoProva) => c.estado ?? (c.pendente ? "erro" : "pronta");
@@ -143,6 +160,7 @@ async function criarVinculo(av: AvaliacaoDemo): Promise<Vinculo | null> {
 
 /** Garante que a avaliação da demo existe no backend. Nunca lança. */
 export function garantirVinculo(av: AvaliacaoDemo): Promise<Vinculo | null> {
+  if (PROVA_MOCADA) return Promise.resolve(null);
   const confirmado = vinculosConfirmados.get(av.chave);
   if (confirmado) return Promise.resolve(confirmado);
   vinculoEmAndamento ??= criarVinculo(av).finally(() => {
@@ -199,6 +217,11 @@ const semServidor = () => new Error("Não consegui falar com o servidor do Degra
  * `estado: "corrigindo"`; o agente segue corrigindo e cada avanço aparece em `buscarProva`.
  */
 export async function enviarProva(fotos: Blob | Blob[], opcoes: { aluno?: string; vinculo?: Vinculo | null } = {}): Promise<CorrecaoProva> {
+  if (PROVA_MOCADA) {
+    // demo: a foto nem sai do aparelho; o "envio" só leva um instante
+    await new Promise((r) => setTimeout(r, 900));
+    return novaCorrecaoMocada();
+  }
   const { aluno, vinculo } = opcoes;
   const paginas = await Promise.all((Array.isArray(fotos) ? fotos : [fotos]).map(reduzirFoto));
   const form = new FormData();
@@ -223,6 +246,7 @@ export async function enviarProva(fotos: Blob | Blob[], opcoes: { aluno?: string
 
 /** Estado atual da prova (o agente vai preenchendo enquanto corrige). */
 export async function buscarProva(id: string): Promise<CorrecaoProva> {
+  if (ehMocada(id)) return correcaoMocada(id);
   let res: Response;
   try {
     res = await fetch(`/api/provas/${encodeURIComponent(id)}`, { cache: "no-store" });
@@ -234,6 +258,7 @@ export async function buscarProva(id: string): Promise<CorrecaoProva> {
 
 /** Pede ao agente para corrigir de novo uma prova que parou. */
 export async function recorrigirProva(id: string): Promise<CorrecaoProva> {
+  if (ehMocada(id)) return correcaoMocada(id); // a demo mocada nunca para
   let res: Response;
   try {
     res = await fetch(`/api/provas/${encodeURIComponent(id)}/corrigir`, { method: "POST" });
@@ -243,7 +268,7 @@ export async function recorrigirProva(id: string): Promise<CorrecaoProva> {
   return respostaDaProva(res, "Não consegui reiniciar a correção");
 }
 
-export const urlResultado = (arquivo: string) => "/resultados/" + encodeURIComponent(arquivo);
+export const urlResultado = (arquivo: string) => arquivo.startsWith("/") ? arquivo : "/resultados/" + encodeURIComponent(arquivo);
 
 /* ----------------------------- Plano de aulas ----------------------------- */
 /* Mesmo contrato de degrau/src/schemas.ts (PedidoPlano / RespostaPlano).

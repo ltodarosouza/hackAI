@@ -6,6 +6,12 @@
    vermelho, amarelo, verde). O mapa de calor é o centro visual.
 ------------------------------------------------------------------- */
 
+/* Fontes à mão: "inline" para ler as variáveis do next/font (que ficam no <body>), não do :root. */
+@theme inline {
+  --font-hand: var(--font-caveat);
+  --font-caneta: var(--font-shadows), var(--font-caveat), cursive;
+}
+
 @theme {
   --color-paper: #fafafa;
   --color-paper-deep: #f2f2f2;
@@ -50,7 +56,6 @@
   --font-sans: var(--font-inter);
   --font-display: var(--font-fraunces);
   --font-mono: var(--font-jetbrains);
-  --font-hand: var(--font-caveat);
 
   --radius-card: 16px;
 

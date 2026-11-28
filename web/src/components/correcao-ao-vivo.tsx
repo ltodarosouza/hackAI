@@ -14,8 +14,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { Loader2, PenLine } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { estadoDa, paginasDa, type Caixa, type CorrecaoProva } from "@/lib/api";
+
+/** Nome que aparece ao lado da caneta enquanto ela corrige. */
+export const NOME_DO_AGENTE = "Raiz";
 
 const VERMELHO = "#d9412f";
 const MARCA_TEXTO = "rgba(255, 208, 0, 0.34)";
@@ -27,10 +30,22 @@ type Marca =
   | (Base & { tipo: "xis"; caixa: Caixa })
   | (Base & { tipo: "certo"; caixa: Caixa })
   | (Base & { tipo: "bilhete"; linha: Caixa; alvo: Caixa; texto: string })
-  | (Base & { tipo: "nota"; texto: string });
+  | (Base & { tipo: "anotacao"; em: [number, number]; texto: string; sublinha?: Caixa })
+  | (Base & { tipo: "nota"; texto: string })
+  | (Base & { tipo: "final"; em: [number, number]; texto: string });
 
 /** Quanto a caneta "demora" em cada tipo de marcação antes de passar para a próxima (ms). */
-const RITMO: Record<Marca["tipo"], number> = { leitura: 170, circulo: 900, xis: 600, certo: 520, bilhete: 950, nota: 900 };
+const RITMO: Record<Marca["tipo"], number> = { leitura: 170, circulo: 1000, xis: 650, certo: 650, bilhete: 1300, anotacao: 1250, nota: 1100, final: 2600 };
+/** A caneta viaja até o ponto antes de começar o traço (s). */
+const ATRASO = 0.28;
+/** Tamanho da letra (cqw) e largura média de um caractere (fração da folha). */
+const LETRA = { bilhete: 3.6, anotacao: 3.2, final: 3.3 } as const;
+const larguraDoTexto = (texto: string, cqw: number) => texto.length * cqw * 0.0042;
+/** O que o agente está fazendo, escrito ao lado do nome dele. */
+const ACAO: Record<Marca["tipo"], string> = {
+  leitura: "lendo", circulo: "achou um erro", xis: "marcando", certo: "conferindo",
+  bilhete: "anotando", anotacao: "comentando", nota: "dando a nota", final: "deixando um recado",
+};
 
 /** Mesma estimativa do backend (etapas/roteiro.ts): o trecho errado pela proporção de caracteres. */
 function caixaDoTrecho(texto: string, trecho: string | null, caixa: Caixa): Caixa {
@@ -59,35 +74,87 @@ function marcasDa(c: CorrecaoProva): Marca[] {
       continue;
     }
     const ultima = linhas[linhas.length - 1];
+    const anotacoes = () =>
+      (d.anotacoes ?? []).forEach((a, j) => marcas.push({ ...base, k: `anot-${id}-${j}`, tipo: "anotacao", em: a.em, texto: a.texto, sublinha: a.sublinha }));
     if (d.resultado === "certa") {
       if (ultima) marcas.push({ ...base, k: `certo-${id}`, tipo: "certo", caixa: ultima.caixa });
+      anotacoes();
       continue;
     }
     const errada = q.linhas.find((l) => l.i === d.erroLinha) ?? null;
     if (errada) {
-      const alvo = caixaDoTrecho(errada.texto, d.trecho, errada.caixa);
+      const alvo = d.caixaTrecho ?? caixaDoTrecho(errada.texto, d.trecho, errada.caixa);
       marcas.push({ ...base, k: `circulo-${id}`, tipo: "circulo", caixa: alvo });
       if (d.bilhete) marcas.push({ ...base, k: `bilhete-${id}`, tipo: "bilhete", linha: errada.caixa, alvo, texto: d.bilhete });
     } else if (ultima) {
       marcas.push({ ...base, k: `xis-${id}`, tipo: "xis", caixa: ultima.caixa });
       if (d.bilhete) marcas.push({ ...base, k: `bilhete-${id}`, tipo: "bilhete", linha: ultima.caixa, alvo: ultima.caixa, texto: d.bilhete });
     }
+    anotacoes();
   }
   if (estadoDa(c) === "pronta" && c.leitura.questoes.length) {
     const certas = c.diagnosticos.filter((d) => d.resultado === "certa").length;
-    marcas.push({ k: "nota", q: -1, pagina: 0, tipo: "nota", texto: `${certas}/${c.leitura.questoes.length}` });
+    marcas.push({ k: "nota", q: -1, pagina: 0, tipo: "nota", texto: c.notaTexto ?? `${certas}/${c.leitura.questoes.length}` });
+    if (c.comentarioFinal) marcas.push({ k: "final", q: -1, pagina: 0, tipo: "final", ...c.comentarioFinal });
   }
   return marcas;
 }
 
-/** Onde a ponta da caneta fica para cada marcação (0 a 1). */
-function pontaDa(m: Marca): [number, number] {
-  if (m.tipo === "nota") return [0.86, 0.07];
-  const c = m.tipo === "bilhete" ? m.alvo : m.caixa;
-  const meioY = (c[1] + c[3]) / 2;
-  if (m.tipo === "leitura") return [c[2], meioY];
-  if (m.tipo === "certo" || m.tipo === "xis") return [Math.min(0.97, c[2] + 0.04), meioY];
-  return [c[2], c[1]];
+/** Onde o bilhete fica: à direita da linha errada ou, sem espaço, logo abaixo. */
+function lugarDoBilhete(m: { linha: Caixa; alvo: Caixa }) {
+  const naDireita = m.linha[2] < 0.66;
+  const left = naDireita ? m.linha[2] + 0.025 : Math.min(m.alvo[0], 0.6);
+  const top = naDireita ? m.linha[1] - 0.005 : m.linha[3] + 0.006;
+  return { left, top, largura: naDireita ? 0.97 - left : 0.38 };
+}
+
+/** Caminho da ponta da caneta enquanto faz a marcação (pontos de 0 a 1, na ordem). `proporcao` = largura/altura da folha. */
+function trajetoDa(m: Marca, proporcao: number): [number, number][] {
+  if (m.tipo === "nota") {
+    return [0, 1, 2, 3, 4, 5, 6].map((i) => {
+      const t = -Math.PI * 0.75 + (i / 6) * Math.PI * 2.1;
+      return [0.89 + 0.065 * Math.cos(t), 0.06 + 0.032 * Math.sin(t)];
+    });
+  }
+  if (m.tipo === "final") {
+    const w = Math.min(0.82, larguraDoTexto(m.texto, LETRA.final));
+    const linhas = Math.ceil(larguraDoTexto(m.texto, LETRA.final) / 0.82);
+    return Array.from({ length: linhas }, (_, i) => [
+      [m.em[0], m.em[1] + 0.018 + i * 0.024] as [number, number],
+      [m.em[0] + (i === linhas - 1 ? w * 0.6 : w), m.em[1] + 0.018 + i * 0.024] as [number, number],
+    ]).flat();
+  }
+  if (m.tipo === "anotacao") {
+    const y = m.em[1] + 0.017;
+    const texto: [number, number][] = [[m.em[0], y], [m.em[0] + Math.min(0.55, larguraDoTexto(m.texto, LETRA.anotacao)), y]];
+    if (!m.sublinha) return texto;
+    const [x0, , x1, y1] = m.sublinha;
+    return [[x0, y1], [x1, y1], ...texto];
+  }
+  if (m.tipo === "bilhete") {
+    const b = lugarDoBilhete(m);
+    const y = b.top + 0.02;
+    return [[m.alvo[2], m.alvo[1]], [b.left, y], [b.left + Math.min(b.largura, larguraDoTexto(m.texto, LETRA.bilhete)), y]];
+  }
+  const [x0, y0, x1, y1] = m.caixa;
+  const meioY = (y0 + y1) / 2;
+  if (m.tipo === "leitura") return [[x0, meioY], [x1, meioY]];
+  if (m.tipo === "circulo") {
+    const cx = (x0 + x1) / 2;
+    const rx = (x1 - x0) / 2 + 0.012;
+    const ry = (y1 - y0) / 2 + 0.008;
+    return [0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+      const t = -Math.PI * 0.75 + (i / 7) * Math.PI * 2.1;
+      return [cx + rx * Math.cos(t), meioY + ry * Math.sin(t)];
+    });
+  }
+  // ✓ ou ✗ logo depois da última linha
+  const s = Math.max(0.022, (y1 - y0) * 1.1);
+  const x = Math.min(0.97, x1 + 0.02);
+  const sx = s / proporcao;
+  return m.tipo === "certo"
+    ? [[x, meioY], [x + sx * 0.35, meioY + s * 0.4], [x + sx, meioY - s * 0.55]]
+    : [[x, meioY - s * 0.45], [x + sx * 0.8, meioY + s * 0.45], [x + sx * 0.8, meioY - s * 0.45], [x, meioY + s * 0.45]];
 }
 
 // ------------------------------------------------------------------ traços à mão
@@ -133,6 +200,134 @@ function circuloAMao(cx: number, cy: number, rx: number, ry: number, semente: st
   return curva(pontos);
 }
 
+/** Sublinhado ondulado de caneta embaixo da caixa. */
+function ondulado(x0: number, x1: number, y: number, amp: number, semente: string) {
+  const r = sorteio(semente);
+  const n = Math.max(6, Math.round((x1 - x0) / (amp * 3)));
+  const pontos: [number, number][] = [];
+  for (let i = 0; i <= n; i++) pontos.push([x0 + ((x1 - x0) * i) / n, y + (i % 2 ? amp : -amp) * (0.7 + r() * 0.5)]);
+  return curva(pontos);
+}
+
+/** Seta curva do erro circulado até o bilhete. */
+function seta(de: [number, number], para: [number, number]) {
+  const meio: [number, number] = [(de[0] + para[0]) / 2, Math.min(de[1], para[1]) - Math.abs(para[0] - de[0]) * 0.25];
+  const ang = Math.atan2(para[1] - meio[1], para[0] - meio[0]);
+  const a = 14;
+  const ponta = (d: number) => `${(para[0] - a * Math.cos(ang + d)).toFixed(1)},${(para[1] - a * Math.sin(ang + d)).toFixed(1)}`;
+  return `M${de[0].toFixed(1)},${de[1].toFixed(1)} Q${meio[0].toFixed(1)},${meio[1].toFixed(1)} ${para[0].toFixed(1)},${para[1].toFixed(1)} M${ponta(0.45)} L${para[0].toFixed(1)},${para[1].toFixed(1)} L${ponta(-0.45)}`;
+}
+
+/** Letra de professor: cada caractere um pouco torto, palavras sem quebrar no meio. */
+function Letra({ texto, semente }: { texto: string; semente: string }) {
+  const r = sorteio(semente);
+  return (
+    <>
+      {texto.split(" ").map((palavra, i) => (
+        <span key={i} className="inline-block whitespace-nowrap">
+          {[...palavra].map((ch, j) => (
+            <span
+              key={j}
+              className="inline-block"
+              style={{ transform: `translateY(${((r() - 0.5) * 0.12).toFixed(3)}em) rotate(${((r() - 0.5) * 7).toFixed(1)}deg)` }}
+            >
+              {ch}
+            </span>
+          ))}
+          {"\u00a0"}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** Caneta moderna (ponta embaixo à esquerda). */
+function IconeCaneta() {
+  return (
+    <svg viewBox="0 0 100 100" className="h-full w-full overflow-visible" aria-hidden>
+      <g transform="translate(4 96) rotate(-45)">
+        <ellipse cx="62" cy="13" rx="52" ry="5" fill="rgba(0,0,0,.18)" />
+        <path d="M0,0 L13,-4.5 L13,4.5 Z" fill={VERMELHO} />
+        <path d="M13,-4.5 L27,-8.5 L27,8.5 L13,4.5 Z" fill="#cfd5df" />
+        <path d="M13,-4.5 L27,-8.5 L27,-3 L13,-1 Z" fill="#eef1f6" />
+        <rect x="27" y="-9" width="78" height="18" rx="4" fill="#1b2030" />
+        <rect x="31" y="-6.5" width="70" height="3.2" rx="1.6" fill="#fff" opacity=".22" />
+        <rect x="92" y="-9" width="6" height="18" fill={VERMELHO} />
+        <rect x="62" y="-12.5" width="34" height="4.5" rx="2.2" fill="#a3acbd" />
+        <rect x="103" y="-9" width="16" height="18" rx="8" fill="#1b2030" />
+      </g>
+    </svg>
+  );
+}
+
+/** Quanto tempo a ponta leva percorrendo o traço, depois de chegar (s). */
+function duracaoDoTraco(m: Marca) {
+  switch (m.tipo) {
+    case "leitura": return 0.17;
+    case "circulo": return 0.75;
+    case "certo": case "xis": return 0.42;
+    case "bilhete": return 0.3 + Math.min(1.1, 0.35 + m.texto.length * 0.022);
+    case "anotacao": return (m.sublinha ? 0.4 : 0) + Math.min(1.1, 0.35 + m.texto.length * 0.022);
+    case "nota": return 0.95;
+    case "final": return 2;
+  }
+}
+
+/** A caneta que se move pela folha, com o nome do agente e o que ele está fazendo. */
+function Caneta({ marca, proporcao, reduzido }: { marca?: Marca; proporcao: number; reduzido: boolean }) {
+  const pontos = marca ? trajetoDa(marca, proporcao) : [[0.5, 0.12] as [number, number]];
+  const chegada = marca && marca.tipo !== "leitura" ? ATRASO : 0;
+  const traco = marca ? duracaoDoTraco(marca) : 0.6;
+  const total = chegada + traco;
+  // chega ao primeiro ponto e depois percorre o resto em velocidade constante
+  const times = [0, ...pontos.map((_, i) => (chegada + (pontos.length > 1 ? (traco * i) / (pontos.length - 1) : traco)) / total)];
+  times[1] = Math.max(times[1], 0.0001);
+  const pct = (v: number) => `${(v * 100).toFixed(3)}%`;
+  // perto da borda direita o nome vai para o outro lado da caneta
+  const aEsquerda = Math.max(...pontos.map((p) => p[0])) > 0.7;
+  return (
+    <motion.div
+      aria-hidden
+      className="pointer-events-none absolute z-10 -translate-y-full"
+      style={{ width: "5.2cqw", height: "5.2cqw" }}
+      initial={false}
+      animate={
+        reduzido
+          ? { left: pct(pontos.at(-1)![0]), top: pct(pontos.at(-1)![1]) }
+          : { left: [null, ...pontos.map((p) => pct(p[0]))], top: [null, ...pontos.map((p) => pct(p[1]))] }
+      }
+      transition={{ duration: reduzido ? 0 : total, times, ease: "easeInOut" }}
+    >
+      <motion.div
+        className="h-full w-full origin-bottom-left drop-shadow-[0_3px_4px_rgba(0,0,0,.28)]"
+        animate={marca ? { rotate: [0, -3, 1.5, 0] } : { rotate: [0, -7, 0], y: [0, -4, 0] }}
+        transition={{ duration: marca ? 0.45 : 1.4, repeat: Infinity, ease: "easeInOut" }}
+      >
+        <IconeCaneta />
+      </motion.div>
+      <div className={`absolute bottom-[78%] ${aEsquerda ? "right-[30%]" : "left-[86%]"} flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#1b2030] py-1 pl-2 pr-2.5 text-[11px] font-semibold leading-none text-white shadow-lg sm:text-xs`}>
+        <span className="relative flex h-1.5 w-1.5">
+          <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-75" style={{ background: VERMELHO }} />
+          <span className="relative inline-flex h-1.5 w-1.5 rounded-full" style={{ background: VERMELHO }} />
+        </span>
+        {NOME_DO_AGENTE}
+        <AnimatePresence mode="popLayout" initial={false}>
+          <motion.span
+            key={marca ? ACAO[marca.tipo] : "lendo"}
+            className="font-normal text-white/60"
+            initial={{ opacity: 0, y: 4 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18 }}
+          >
+            {marca ? ACAO[marca.tipo] : "lendo a prova"}
+          </motion.span>
+        </AnimatePresence>
+      </div>
+    </motion.div>
+  );
+}
+
 // ------------------------------------------------------------------ componente
 
 type Props = {
@@ -161,16 +356,19 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
     return undefined;
   }, [vistas, marcas]);
 
+  // Depende só das chaves: a consulta a cada ~1 s traz objetos novos e não pode reiniciar o relógio.
+  const proxima = naFila?.k;
+  const esperar = ultimaVista ? RITMO[ultimaVista.tipo] : 250;
+  const todas = marcas.map((m) => m.k).join("|");
   useEffect(() => {
-    if (!naFila) return;
+    if (!proxima) return;
     if (reduzido) {
-      setVistas(marcas.map((m) => m.k));
+      setVistas(todas.split("|"));
       return;
     }
-    const anterior = ultimaVista ? RITMO[ultimaVista.tipo] : 250;
-    const t = setTimeout(() => setVistas((v) => (v.includes(naFila.k) ? v : [...v, naFila.k])), anterior);
+    const t = setTimeout(() => setVistas((v) => (v.includes(proxima) ? v : [...v, proxima])), esperar);
     return () => clearTimeout(t);
-  }, [naFila, ultimaVista, marcas, reduzido]);
+  }, [proxima, esperar, reduzido, todas]);
 
   // Página que o agente está lendo agora ("Lendo a página 2" → 1).
   const lendo = estado === "corrigindo" && /^Lendo/.test(correcao.andamento ?? "")
@@ -245,7 +443,7 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
                           fill="none" stroke={VERMELHO} strokeWidth={traco} strokeLinecap="round" strokeLinejoin="round"
                           initial={anima(m) ? { pathLength: 0 } : false}
                           animate={{ pathLength: 1, opacity: apagada(m.q) ? 0.25 : 1 }}
-                          transition={{ pathLength: { duration: 0.75, ease: [0.4, 0, 0.3, 1] }, opacity: { duration: 0.2 } }}
+                          transition={{ pathLength: { duration: 0.75, ease: [0.4, 0, 0.3, 1], delay: ATRASO }, opacity: { duration: 0.2 } }}
                         />
                       );
                     }
@@ -263,7 +461,33 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
                           d={d} fill="none" stroke={m.tipo === "certo" ? "#2f9e63" : VERMELHO} strokeWidth={traco * 1.15} strokeLinecap="round" strokeLinejoin="round"
                           initial={anima(m) ? { pathLength: 0 } : false}
                           animate={{ pathLength: 1, opacity: apagada(m.q) ? 0.25 : 1 }}
-                          transition={{ pathLength: { duration: 0.42, ease: "easeOut" }, opacity: { duration: 0.2 } }}
+                          transition={{ pathLength: { duration: 0.42, ease: "easeOut", delay: ATRASO }, opacity: { duration: 0.2 } }}
+                        />
+                      );
+                    }
+                    if (m.tipo === "bilhete" && m.alvo !== m.linha) {
+                      const b = lugarDoBilhete(m);
+                      return (
+                        <motion.path
+                          key={`seta-${m.k}`}
+                          d={seta([m.alvo[2] * W + W * 0.008, m.alvo[1] * H - H * 0.004], [b.left * W - W * 0.006, (b.top + 0.014) * H])}
+                          fill="none" stroke={VERMELHO} strokeWidth={traco * 0.8} strokeLinecap="round" strokeLinejoin="round"
+                          initial={anima(m) ? { pathLength: 0 } : false}
+                          animate={{ pathLength: 1, opacity: apagada(m.q) ? 0.25 : 1 }}
+                          transition={{ pathLength: { duration: 0.35, ease: "easeOut", delay: ATRASO }, opacity: { duration: 0.2 } }}
+                        />
+                      );
+                    }
+                    if (m.tipo === "anotacao" && m.sublinha) {
+                      const [x0, , x1, y1] = m.sublinha;
+                      return (
+                        <motion.path
+                          key={`sub-${m.k}`}
+                          d={ondulado(x0 * W, x1 * W, y1 * H + H * 0.003, H * 0.0035, m.k)}
+                          fill="none" stroke={VERMELHO} strokeWidth={traco * 0.75} strokeLinecap="round" strokeLinejoin="round"
+                          initial={anima(m) ? { pathLength: 0 } : false}
+                          animate={{ pathLength: 1, opacity: apagada(m.q) ? 0.25 : 1 }}
+                          transition={{ pathLength: { duration: 0.4, ease: "easeInOut", delay: ATRASO }, opacity: { duration: 0.2 } }}
                         />
                       );
                     }
@@ -292,20 +516,30 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
 
               {/* bilhetes e nota: texto à mão, escrito da esquerda para a direita */}
               {daPagina.map((m) => {
-                if (m.tipo === "bilhete") {
-                  const naDireita = m.linha[2] < 0.66;
-                  const left = naDireita ? m.linha[2] + 0.025 : Math.min(m.alvo[0], 0.6);
-                  const top = naDireita ? m.linha[1] - 0.005 : m.linha[3] + 0.006;
+                if (m.tipo === "bilhete" || m.tipo === "anotacao" || m.tipo === "final") {
+                  const b = m.tipo === "bilhete"
+                    ? lugarDoBilhete(m)
+                    : { left: m.em[0], top: m.em[1], largura: m.tipo === "final" ? 0.82 : 0.97 - m.em[0] };
+                  const tam = LETRA[m.tipo];
+                  // o sublinhado vem antes do texto
+                  const espera = ATRASO + (m.tipo === "bilhete" && m.alvo !== m.linha ? 0.3 : m.tipo === "anotacao" && m.sublinha ? 0.4 : 0);
                   return (
                     <motion.p
                       key={m.k}
-                      className="pointer-events-none absolute font-hand leading-[1.05]"
-                      style={{ left: `${left * 100}%`, top: `${top * 100}%`, maxWidth: `${(naDireita ? 0.97 - left : 0.38) * 100}%`, fontSize: "3.1cqw", color: VERMELHO, rotate: "-2deg" }}
+                      className="pointer-events-none absolute font-caneta leading-[1.15]"
+                      style={{
+                        left: `${b.left * 100}%`, top: `${b.top * 100}%`, maxWidth: `${b.largura * 100}%`,
+                        fontSize: `${tam}cqw`, color: VERMELHO, rotate: m.tipo === "final" ? "-1deg" : "-2deg",
+                        WebkitTextStroke: `0.025em ${VERMELHO}`, letterSpacing: "0.01em",
+                      }}
                       initial={anima(m) ? { clipPath: "inset(0 100% 0 0)" } : false}
                       animate={{ clipPath: "inset(0 0% 0 0)", opacity: apagada(m.q) ? 0.3 : 1 }}
-                      transition={{ clipPath: { duration: 0.85, ease: "linear" }, opacity: { duration: 0.2 } }}
+                      transition={{
+                        clipPath: { duration: m.tipo === "final" ? 2 : Math.min(1.1, 0.35 + m.texto.length * 0.022), ease: "linear", delay: espera },
+                        opacity: { duration: 0.2 },
+                      }}
                     >
-                      {m.texto}
+                      <Letra texto={m.texto} semente={m.k} />
                     </motion.p>
                   );
                 }
@@ -313,11 +547,11 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
                   return (
                     <motion.div
                       key={m.k}
-                      className="pointer-events-none absolute right-[4%] top-[2.5%] grid place-items-center font-hand font-bold"
+                      className="pointer-events-none absolute right-[4%] top-[2.5%] grid place-items-center font-caneta"
                       style={{ fontSize: "6.5cqw", color: VERMELHO, rotate: "-8deg", width: "14cqw", height: "10cqw" }}
                       initial={anima(m) ? { opacity: 0, scale: 1.4 } : false}
                       animate={{ opacity: 1, scale: 1 }}
-                      transition={{ type: "spring", stiffness: 260, damping: 18 }}
+                      transition={{ type: "spring", stiffness: 260, damping: 18, delay: ATRASO }}
                     >
                       <svg className="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 140 100" aria-hidden>
                         <motion.path
@@ -325,7 +559,7 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
                           fill="none" stroke={VERMELHO} strokeWidth="3.5" strokeLinecap="round"
                           initial={anima(m) ? { pathLength: 0 } : false}
                           animate={{ pathLength: 1 }}
-                          transition={{ duration: 0.7, delay: 0.25 }}
+                          transition={{ duration: 0.7, delay: ATRASO + 0.25 }}
                         />
                       </svg>
                       <span className="relative">{m.texto}</span>
@@ -346,22 +580,9 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
                 />
               )}
 
-              {/* a caneta do agente */}
+              {/* a caneta do agente, com o nome dele ao lado */}
               {desenhando && paginaDaCaneta === k && (
-                <motion.div
-                  aria-hidden
-                  className="pointer-events-none absolute z-10 -translate-y-full text-ink drop-shadow-[0_2px_3px_rgba(0,0,0,.25)]"
-                  style={{ width: "4.2cqw", height: "4.2cqw" }}
-                  initial={false}
-                  animate={{
-                    left: `${(caneta ? pontaDa(caneta)[0] : 0.5) * 100}%`,
-                    top: `${(caneta ? pontaDa(caneta)[1] : 0.12) * 100}%`,
-                    rotate: caneta ? 0 : [0, -8, 0],
-                  }}
-                  transition={{ left: { type: "spring", stiffness: 140, damping: 20 }, top: { type: "spring", stiffness: 140, damping: 20 }, rotate: { duration: 1.2, repeat: Infinity } }}
-                >
-                  <PenLine className="h-full w-full" strokeWidth={2.2} />
-                </motion.div>
+                <Caneta marca={caneta} proporcao={W / H} reduzido={!!reduzido} />
               )}
             </div>
           );

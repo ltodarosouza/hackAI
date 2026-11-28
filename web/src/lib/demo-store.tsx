@@ -10,6 +10,7 @@ import { LIVE_STUDENT_ID, PROVA, STUDENTS, TURMA_ROSTER } from "./data";
 import { STUDENT, type RosterEntry, type Student } from "./data";
 import { aoGuardarFotos, buscarProva, enviarProva, estadoDa, garantirVinculo, paginasDa, recorrigirProva, retirarFotosPendentes, urlResultado, type AvaliacaoDemo, type CorrecaoProva } from "./api";
 import { paraAluno } from "./adaptar";
+import { PROVA_MOCADA } from "./correcao-mocada";
 
 export type ExamStatus = "aguardando" | "recebida" | "lendo" | "corrigindo" | "pronta";
 
@@ -342,6 +343,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   // Provas enviadas por outro aparelho (celular pelo QR) não passam por aqui: o backend é a fonte,
   // então a avaliação é consultada a cada 3 s.
   useEffect(() => {
+    if (PROVA_MOCADA) return; // demo mocada: não há backend para consultar
     let parar = false;
     const abertaEm = Date.now();
     let espera: ReturnType<typeof setTimeout> | undefined;
