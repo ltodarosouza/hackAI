@@ -5,7 +5,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
-import { Camera, Check, Clock } from "lucide-react";
+import { Camera, Check, Clock, FileText, Loader2 } from "lucide-react";
 import { Fita, POSTIT, etapa } from "@/components/mesa";
 import { useDemo, type EnvioReal, type PreviaEnvio } from "@/lib/demo-store";
 import { FOLHAS_DA_TURMA, PENDENTES, PROVA, TURMA_ROSTER, type Pendente, type Student } from "@/lib/data";
@@ -14,7 +14,7 @@ import { rotaProvaDemo } from "@/lib/rotas";
 import { ExamThumb } from "@/components/exam-paper";
 import { Modal } from "@/components/modal";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
-import { ProvasExemplo } from "@/components/provas-exemplo";
+import { ProvasExemplo, fotoDeExemplo, temProvaExemplo } from "@/components/provas-exemplo";
 import { Button, Counter, cx, softSpring } from "@/components/ui";
 
 export default function Page() {
@@ -89,6 +89,30 @@ function Captura() {
   const prova = PENDENTES.find((p) => p.id === provaId) ?? null;
   const [escolhendo, setEscolhendo] = useState(false);
   const [exemplos, setExemplos] = useState(false);
+  // Com um aluno escolhido, a prova de exemplo dele vai num clique; sem aluno, abre a lista.
+  const [enviandoExemplo, setEnviandoExemplo] = useState(false);
+  const usarExemplo = async () => {
+    if (!alunoSelecionadoId || !temProvaExemplo(alunoSelecionadoId)) {
+      setExemplos(true);
+      return;
+    }
+    setEnviandoExemplo(true);
+    try {
+      const foto = await fotoDeExemplo(alunoSelecionadoId);
+      if (!provaId) setProvaId(PROVA.id);
+      await enviarFoto(foto, alunoSelecionadoId);
+    } catch {
+      setExemplos(true); // não deu para baixar: deixa escolher na lista
+    } finally {
+      setEnviandoExemplo(false);
+    }
+  };
+  const botaoExemplo = (
+    <Button variant="primary" onClick={() => void usarExemplo()} disabled={enviandoExemplo} className="min-h-12 whitespace-nowrap px-6 text-base">
+      {enviandoExemplo ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
+      {alunoSelecionadoId && temProvaExemplo(alunoSelecionadoId) ? "Usar prova de exemplo" : "Provas de exemplo"}
+    </Button>
+  );
   const [depoisDeEscolher, setDepoisDeEscolher] = useState<"arquivo" | null>(null);
   const pedirProva = (depois: "arquivo" | null = null) => {
     setDepoisDeEscolher(depois);
@@ -103,9 +127,12 @@ function Captura() {
 
   // a foto que acabou de sair fica no cartão até o professor dizer se tem mais folhas:
   // abre na hora (prévia) e ganha o nome do aluno quando a correção volta
-  type Conferindo = { chave: string; foto?: string; aluno?: Student; pendente?: boolean; envioId?: string };
-  const [conferindo, setConferindo] = useState<Conferindo | null>(null);
-  const [ultimoOk, setUltimoOk] = useState<{ nome?: string; outraFolha: boolean } | null>(null);
+  // `paraAluno`: a tela do aluno onde a foto foi enviada (null = tela geral). Cada aluno só vê a própria foto.
+  type Conferindo = { chave: string; paraAluno: string | null; foto?: string; aluno?: Student; pendente?: boolean; envioId?: string };
+  const [conferindoQualquer, setConferindo] = useState<Conferindo | null>(null);
+  const conferindo = conferindoQualquer && conferindoQualquer.paraAluno === alunoSelecionadoId ? conferindoQualquer : null;
+  const [ultimoOkQualquer, setUltimoOk] = useState<{ nome?: string; outraFolha: boolean; paraAluno: string | null } | null>(null);
+  const ultimoOk = ultimoOkQualquer && ultimoOkQualquer.paraAluno === alunoSelecionadoId ? ultimoOkQualquer : null;
   const abrirConferencia = (c: Conferindo) => {
     if (!provaId) setProvaId(PROVA.id);
     setConferindo(c);
@@ -116,7 +143,7 @@ function Captura() {
   useEffect(() => {
     const nova = previas.find((p) => !previasVistas.current.has(p.id) && p.estado !== "erro");
     previas.forEach((p) => previasVistas.current.add(p.id));
-    if (nova) abrirConferencia({ chave: nova.id, foto: nova.foto });
+    if (nova) abrirConferencia({ chave: nova.id, paraAluno: alunoSelecionadoId, foto: nova.foto });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previas]);
 
@@ -131,14 +158,14 @@ function Captura() {
     if (!novo) return;
     const dados = { aluno: novo.aluno, foto: novo.foto, pendente: !!novo.correcao.pendente, envioId: novo.id };
     // a prévia que estava no cartão virou esta prova: só completa com o nome
-    if (conferindo && !conferindo.aluno) setConferindo({ ...conferindo, ...dados });
-    else abrirConferencia({ chave: novo.id, ...dados });
+    if (conferindoQualquer && !conferindoQualquer.aluno) setConferindo({ ...conferindoQualquer, ...dados });
+    else abrirConferencia({ chave: novo.id, paraAluno: alunoSelecionadoId ? novo.aluno.id : null, ...dados });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [envios.length]);
 
   const falhou = !!conferindo && !conferindo.aluno && previas.some((p) => p.id === conferindo.chave && p.estado === "erro");
   const responder = (outraFolha: boolean) => {
-    setUltimoOk({ nome: conferindo?.aluno?.nome.split(" ")[0], outraFolha });
+    setUltimoOk({ nome: conferindo?.aluno?.nome.split(" ")[0], outraFolha, paraAluno: alunoSelecionadoId });
     setConferindo(null);
   };
 
@@ -239,15 +266,13 @@ function Captura() {
               <AnimatePresence mode="wait" initial={false}>
                 {modo === "escolher" && (
                   <Momento key="escolher" titulo="Escolha a prova">
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Button variant="primary" onClick={() => pedirProva()} className="min-h-11 px-5">
-                        <Camera size={16} /> Fotografar provas
-                      </Button>
-                      <Button variant="ghost" onClick={() => pedirProva("arquivo")} className="min-h-11 px-4">
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      {botaoExemplo}
+                      <Button variant="soft" onClick={() => pedirProva("arquivo")} className="min-h-11 px-4">
                         Enviar do computador
                       </Button>
-                      <Button variant="ghost" onClick={() => setExemplos(true)} className="min-h-11 px-4">
-                        Provas de exemplo
+                      <Button variant="ghost" onClick={() => pedirProva()} className="min-h-11 px-4">
+                        <Camera size={16} /> Fotografar
                       </Button>
                     </div>
                   </Momento>
@@ -268,29 +293,27 @@ function Captura() {
                     ) : (
                       <p className="mt-1 text-sm text-ink-soft">Aponte o celular para o código.</p>
                     )}
-                    <div className="mt-4 flex flex-wrap gap-2">
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
+                      {/* a prova de exemplo vem primeiro e em destaque */}
+                      {botaoExemplo}
                       {/* celular: abre a câmera direto */}
                       {alunoSelecionadoId ? (
-                        <Button variant="primary" onClick={() => inputCameraRef.current?.click()} className="min-h-11 px-5 md:hidden">
+                        <Button variant="soft" onClick={() => inputCameraRef.current?.click()} className="min-h-11 px-5 md:hidden">
                           <Camera size={16} /> Abrir câmera
                         </Button>
                       ) : (
                         <Link
                           href={`/capturar/${PROVA.id}`}
-                          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white shadow-lift hover:bg-[#2a2a2a] md:hidden"
+                          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-paper-deep px-5 text-sm font-semibold text-ink hover:bg-line md:hidden"
                         >
                           <Camera size={16} /> Abrir câmera
                         </Link>
                       )}
-                      {/* no computador é a ação principal; no celular, a câmera */}
-                      <Button variant="primary" onClick={() => inputFotoRef.current?.click()} className="hidden min-h-11 whitespace-nowrap px-5 md:inline-flex">
+                      <Button variant="soft" onClick={() => inputFotoRef.current?.click()} className="hidden min-h-11 whitespace-nowrap px-5 md:inline-flex">
                         Enviar do computador
                       </Button>
-                      <Button variant="soft" onClick={() => inputFotoRef.current?.click()} className="min-h-11 whitespace-nowrap px-5 md:hidden">
+                      <Button variant="ghost" onClick={() => inputFotoRef.current?.click()} className="min-h-11 whitespace-nowrap px-4 md:hidden">
                         Escolher fotos
-                      </Button>
-                      <Button variant="ghost" onClick={() => setExemplos(true)} className="min-h-11 whitespace-nowrap px-4">
-                        Provas de exemplo
                       </Button>
                     </div>
                   </Momento>
