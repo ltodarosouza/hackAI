@@ -59,7 +59,7 @@ export default function DiagnosticoDaTurma() {
       </div>
 
       <DemoProvider>
-        <TelaMapa modoInicial="diagnostico" />
+        <TelaMapa modo="diagnostico" />
       </DemoProvider>
     </>
   );

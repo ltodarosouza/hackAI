@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Sparkles, X } from "lucide-react";
@@ -11,20 +13,22 @@ import { diagnosticoParaPlano, pedidoDoDiagnostico } from "@/lib/diagnostico";
 import { useDiagnosticoAgente, usePlanoAgente } from "@/lib/use-agente";
 import { SkillMap } from "@/components/skill-map";
 import { CascataPlano, RoteiroAula, lista } from "@/components/cascata";
+import { TURMA_DA_PROVA, rotaPlano } from "@/lib/rotas";
 import { Avatar, Bncc, Button, Counter, cx, spring } from "@/components/ui";
 
 type Modo = "diagnostico" | "plano";
 
 /**
- * Tela "Onde a turma travou" (grafo) + "Plano de aulas" (cascata, sem o grafo).
- * Usada pela página da prova e pelas seções Diagnóstico e Plano de aulas da turma.
+ * Duas telas separadas, cada uma na sua seção da turma (sem seletor entre elas):
+ * - "diagnostico": onde a turma travou, no grafo de habilidades;
+ * - "plano": a ordem das aulas (cascata), sem o grafo.
  * Fica em components/ porque arquivos de página do Next só podem exportar a página.
  */
-export function TelaMapa({ modoInicial = "diagnostico" }: { modoInicial?: Modo }) {
+export function TelaMapa({ modo = "diagnostico" }: { modo?: Modo }) {
+  const { turma } = useParams<{ turma?: string }>();
   const { envios, demos, status, ultimo, corrigirTurma, loteAtivo } = useDemo();
   const [node, setNode] = useState<string | null>(null);
   const [aluno, setAluno] = useState<Student | null>(null);
-  const [filtro, setFiltro] = useState<"tudo" | "antigos" | "atual">("tudo");
 
   // provas corrigidas = simuladas já prontas + fotos enviadas e corrigidas (sem contar ninguém duas vezes),
   // a mesma conta do "corrigidas" do cabeçalho
@@ -44,7 +48,6 @@ export function TelaMapa({ modoInicial = "diagnostico" }: { modoInicial?: Modo }
   const agenteDiagnostico = useDiagnosticoAgente(corrigindo ? null : baseDiagnostico);
 
   /* ---- plano de aulas: calculado só com as provas já corrigidas ---- */
-  const [modo, setModo] = useState<Modo>(modoInicial);
   const exemplo = useMemo(() => planoExemplo(done), [done]);
   // o plano espera o diagnóstico (que explica de onde vem cada erro) e o leva junto para o agente
   const esperandoDiagnostico = agenteDiagnostico.estado === "escrevendo";
@@ -82,12 +85,10 @@ export function TelaMapa({ modoInicial = "diagnostico" }: { modoInicial?: Modo }
     return () => clearTimeout(t);
   }, [rodando, passo]);
 
-  const abrirPlano = () => {
-    setModo("plano");
+  // "Ver de novo": o marcador volta ao começo e percorre a cascata de novo
+  const reiniciar = () => {
     setPasso(-1);
     setAutomatico(true);
-    setNode(null);
-    setAluno(null);
   };
   const irPara = (i: number) => {
     setAutomatico(false);
@@ -163,41 +164,13 @@ export function TelaMapa({ modoInicial = "diagnostico" }: { modoInicial?: Modo }
               </motion.h2>
             ) : (
               <motion.h2 key="v" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="font-display text-[34px] font-medium leading-tight tracking-tight text-ink-soft">
-                Onde a turma travou? Corrija as provas para o mapa esquentar.
+                Corrija as provas para o mapa esquentar.
               </motion.h2>
             )}
           </AnimatePresence>
         </div>
         )}
 
-        <div className="flex shrink-0 flex-col items-start gap-2 md:items-end">
-        <div className="flex rounded-full border border-line bg-surface p-1 text-sm">
-          {(["diagnostico", "plano"] as const).map((m) => (
-            <button
-              key={m}
-              onClick={() => (m === "plano" ? modo !== "plano" && abrirPlano() : setModo("diagnostico"))}
-              className="relative min-h-11 rounded-full px-4 font-medium"
-            >
-              {modo === m && <motion.span layoutId="modo" className="absolute inset-0 rounded-full bg-ink" transition={spring} />}
-              <span className={cx("relative", modo === m ? "text-white" : "text-ink-soft")}>
-                {m === "diagnostico" ? "Onde a turma travou" : "Plano de aulas"}
-              </span>
-            </button>
-          ))}
-        </div>
-        {modo === "diagnostico" && (
-        <div className="flex rounded-full border border-line bg-surface p-1 text-sm">
-          {(["tudo", "antigos", "atual"] as const).map((f) => (
-            <button key={f} onClick={() => setFiltro(f)} className="relative rounded-full px-3.5 py-1.5 font-medium">
-              {filtro === f && <motion.span layoutId="filtro" className="absolute inset-0 rounded-full bg-ink" transition={spring} />}
-              <span className={cx("relative", filtro === f ? "text-white" : "text-ink-soft")}>
-                {f === "tudo" ? "Tudo" : f === "antigos" ? "Conteúdos antigos" : "Conteúdo atual"}
-              </span>
-            </button>
-          ))}
-        </div>
-        )}
-        </div>
       </div>
 
       <div className={cx("grid gap-6", modo === "plano" ? "grid-cols-1" : "grid-cols-[1fr_340px]")}>
@@ -212,7 +185,7 @@ export function TelaMapa({ modoInicial = "diagnostico" }: { modoInicial?: Modo }
             pulse={modo === "plano" ? null : (done.find((st) => st.id === ultimo) ?? null)}
             selectedNode={node}
             selectedStudent={modo === "plano" ? null : aluno}
-            filtro={modo === "plano" ? "tudo" : filtro}
+            filtro="tudo"
             plano={
               modo === "plano"
                 ? {
@@ -283,7 +256,7 @@ export function TelaMapa({ modoInicial = "diagnostico" }: { modoInicial?: Modo }
                 <Button
                   variant="soft"
                   className="min-h-11 shrink-0"
-                  onClick={() => (passo < passos.length - 1 ? irPara(passo + 1) : abrirPlano())}
+                  onClick={() => (passo < passos.length - 1 ? irPara(passo + 1) : reiniciar())}
                 >
                   {passo < passos.length - 1 ? "Próxima aula" : "Ver de novo"}
                 </Button>
@@ -318,15 +291,15 @@ export function TelaMapa({ modoInicial = "diagnostico" }: { modoInicial?: Modo }
 
           {completo && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
-              <button
-                onClick={abrirPlano}
+              <Link
+                href={rotaPlano(turma ?? TURMA_DA_PROVA)}
                 className="flex w-full items-center justify-between rounded-2xl bg-ink p-5 text-left text-white shadow-lift"
               >
                 <div>
                   <p className="font-semibold">Ver plano de aulas</p>
                   <p className="text-sm text-white/60">Onde retomar cada lacuna dentro do conteúdo atual</p>
                 </div>
-              </button>
+              </Link>
             </motion.div>
           )}
         </aside>
