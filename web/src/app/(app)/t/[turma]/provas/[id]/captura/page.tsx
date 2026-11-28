@@ -45,6 +45,8 @@ function useSessao<T>(chave: string, inicial: T) {
 
 function Captura() {
   /* ---------------- mecânica do envio (igual à da main; não mexer) ---------------- */
+  // TODO: remover o cast quando DemoProvider expuser sincronizado tipado.
+  const { sincronizado = true } = useDemo() as ReturnType<typeof useDemo> & { sincronizado?: boolean };
   const { status, chegou, envios, previas, demos, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
   const searchParams = useSearchParams();
   const params = useParams<{ turma: string }>();
@@ -170,6 +172,11 @@ function Captura() {
       ?? TURMA_ROSTER.find((aluno) => !enviadosIds.has(aluno.id))
     : undefined;
   const provaDoSelecionado = alunoSelecionadoId ? envios.find((envio) => envio.aluno.id === alunoSelecionadoId) : undefined;
+  const previaDoSelecionado = alunoSelecionadoId
+    ? previas.find((previa) => previa.alunoId === alunoSelecionadoId && previa.estado !== "erro")
+    : undefined;
+  const provaJaEnviadaDoSelecionado = !!provaDoSelecionado || !!previaDoSelecionado;
+  const aguardandoSincronizacao = !!alunoSelecionadoId && !sincronizado && !provaJaEnviadaDoSelecionado;
   const trocarAluno = () => router.replace(`/t/${encodeURIComponent(params.turma)}`);
   const responder = (outraFolha: boolean) => {
     setUltimoOk({ nome: conferindo?.aluno?.nome.split(" ")[0], outraFolha, paraAluno: alunoSelecionadoId });
@@ -184,7 +191,7 @@ function Captura() {
     ? "conferir"
     : ultimoOk?.outraFolha && prova
       ? "fotografar"
-      : provaDoSelecionado || todosEnviados || !prova
+      : provaJaEnviadaDoSelecionado || todosEnviados || !prova
         ? "escolher"
         : "fotografar";
   const irPara = (alunoId: string) => router.replace(`${window.location.pathname}?aluno=${encodeURIComponent(alunoId)}`);
@@ -290,9 +297,9 @@ function Captura() {
                         <p className="text-sm text-ink-soft" role="status">O agente está corrigindo. Acompanhe na correção.</p>
                         <Link href={correcaoHref} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-sm font-semibold text-white">Ir para correção</Link>
                       </div>
-                    ) : provaDoSelecionado ? (
+                    ) : provaJaEnviadaDoSelecionado ? (
                       <div className="mt-3">
-                        <p className="text-sm text-ink-soft" role="status">O agente já está corrigindo.</p>
+                        <p className="text-sm text-ink-soft" role="status">{previaDoSelecionado && !provaDoSelecionado ? "Enviando prova…" : "O agente já está corrigindo."}</p>
                         <div className="mt-4 flex flex-wrap items-center gap-2">
                           {proximoAluno && (
                             <Button variant="primary" onClick={() => irPara(proximoAluno.id)} className="min-h-12 px-6 text-base">Próximo: {proximoAluno.nome}</Button>
@@ -302,9 +309,15 @@ function Captura() {
                       </div>
                     ) : (
                       <div className="mt-4 flex flex-wrap items-center gap-2">
-                        {botaoExemplo}
-                        <Button variant="soft" onClick={() => pedirProva("arquivo")} className="min-h-11 px-4">Enviar do computador</Button>
-                        <Button variant="ghost" onClick={() => pedirProva()} className="min-h-11 px-4"><Camera size={16} /> Fotografar</Button>
+                        {aguardandoSincronizacao ? (
+                          <p className="inline-flex min-h-11 items-center gap-2 text-sm text-ink-faint" role="status"><Loader2 size={16} className="animate-spin" />Carregando provas enviadas…</p>
+                        ) : (
+                          <>
+                            {botaoExemplo}
+                            <Button variant="soft" onClick={() => pedirProva("arquivo")} className="min-h-11 px-4">Enviar do computador</Button>
+                            <Button variant="ghost" onClick={() => pedirProva()} className="min-h-11 px-4"><Camera size={16} /> Fotografar</Button>
+                          </>
+                        )}
                       </div>
                     )}
                   </Momento>
@@ -327,26 +340,28 @@ function Captura() {
                     )}
                     <div className="mt-4 flex flex-wrap items-center gap-2">
                       {/* a prova de exemplo vem primeiro e em destaque */}
-                      {botaoExemplo}
+                      {aguardandoSincronizacao ? (
+                        <p className="inline-flex min-h-11 items-center gap-2 text-sm text-ink-faint" role="status"><Loader2 size={16} className="animate-spin" />Carregando provas enviadas…</p>
+                      ) : botaoExemplo}
                       {/* celular: abre a câmera direto */}
-                      {alunoSelecionadoId ? (
+                      {!aguardandoSincronizacao && alunoSelecionadoId ? (
                         <Button variant="soft" onClick={() => inputCameraRef.current?.click()} className="min-h-11 px-5 md:hidden">
                           <Camera size={16} /> Abrir câmera
                         </Button>
-                      ) : (
+                      ) : !aguardandoSincronizacao ? (
                         <Link
                           href={`/capturar/${PROVA.id}`}
                           className="inline-flex min-h-11 items-center gap-2 rounded-full bg-paper-deep px-5 text-sm font-semibold text-ink hover:bg-line md:hidden"
                         >
                           <Camera size={16} /> Abrir câmera
                         </Link>
-                      )}
-                      <Button variant="soft" onClick={() => inputFotoRef.current?.click()} className="hidden min-h-11 whitespace-nowrap px-5 md:inline-flex">
+                      ) : null}
+                      {!aguardandoSincronizacao && <Button variant="soft" onClick={() => inputFotoRef.current?.click()} className="hidden min-h-11 whitespace-nowrap px-5 md:inline-flex">
                         Enviar do computador
-                      </Button>
-                      <Button variant="ghost" onClick={() => inputFotoRef.current?.click()} className="min-h-11 whitespace-nowrap px-4 md:hidden">
+                      </Button>}
+                      {!aguardandoSincronizacao && <Button variant="ghost" onClick={() => inputFotoRef.current?.click()} className="min-h-11 whitespace-nowrap px-4 md:hidden">
                         Escolher fotos
-                      </Button>
+                      </Button>}
                     </div>
                   </Momento>
                 )}
