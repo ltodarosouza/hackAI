@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
-import { ArrowRight, Camera, CircleSlash } from "lucide-react";
+import { AlertCircle, ArrowRight, Camera, CircleSlash, Loader2 } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
 import { PROVA, TURMA_ROSTER } from "@/lib/data";
 import { useCaptureUrl } from "@/lib/use-mobile";
@@ -14,7 +14,7 @@ import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 import { Avatar, StatusRing, cx, softSpring, spring, statusMeta } from "@/components/ui";
 
 export default function Captura() {
-  const { status, chegou, envios, demos, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
+  const { status, chegou, envios, previas, demos, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
   const searchParams = useSearchParams();
   const alunoAtalho = searchParams.get("aluno");
   const alunoSelecionadoId = alunoAtalho && TURMA_ROSTER.some((aluno) => aluno.id === alunoAtalho) ? alunoAtalho : null;
@@ -139,9 +139,52 @@ export default function Captura() {
             </motion.span>{" "}
             provas anexadas
           </h2>
+          {previas.some((p) => p.estado !== "erro") && (
+            <p className="mt-1 text-sm text-ink-soft">
+              {previas.filter((p) => p.estado !== "erro").length} sendo corrigidas pela IA.
+            </p>
+          )}
         </div>
 
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:gap-4 xl:grid-cols-4">
+          {previas.map((previa) => (
+            <motion.div
+              key={previa.id}
+              layout
+              initial={{ opacity: 0, y: 20, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={softSpring}
+              className="card relative p-3"
+            >
+              <div className="relative">
+                <img src={previa.foto} alt="Foto da prova enviada" className={cx("aspect-[3/4] w-full rounded-[6px] border border-line object-cover shadow-card", previa.estado !== "erro" && "opacity-80")} />
+                {previa.estado === "enviando" && (
+                  <motion.span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0 h-10 bg-gradient-to-b from-transparent via-brand/25 to-transparent"
+                    animate={{ top: ["0%", "88%", "0%"] }}
+                    transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }}
+                  />
+                )}
+              </div>
+              <div className="mt-3 flex items-center gap-2.5">
+                <span className={cx("grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full", previa.estado === "erro" ? "bg-pen/10 text-pen" : "bg-paper-deep text-ink-soft")}>
+                  {previa.estado === "erro" ? <AlertCircle size={16} /> : previa.estado === "enviando" ? <Loader2 size={16} className="animate-spin" /> : <Camera size={15} />}
+                </span>
+                <div className="min-w-0 leading-tight" role="status">
+                  <p className="truncate text-sm font-semibold">
+                    {previa.estado === "erro" ? "Envio falhou" : previa.estado === "enviando" ? "Corrigindo com IA…" : "Na fila"}
+                  </p>
+                  <p className="text-[11px] text-ink-faint">
+                    {previa.estado === "erro" ? "Veja o aviso ao lado" : previa.estado === "enviando" ? "Leva cerca de 1 minuto" : "Começa quando a anterior terminar"}
+                  </p>
+                </div>
+              </div>
+              {previa.estado === "erro" && previa.erro && (
+                <p className="mt-2 rounded-xl bg-amber-soft px-3 py-2 text-xs leading-relaxed text-ink-soft">{previa.erro}</p>
+              )}
+            </motion.div>
+          ))}
           {cards.map((card, i) => {
             const enviado = card.kind === "envio" ? card.envio : null;
             const a = card.kind === "envio" ? card.envio.aluno : card.aluno;
