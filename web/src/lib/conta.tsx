@@ -30,6 +30,10 @@ type ContaState = {
 const KEY = "raiz-conta";
 const Ctx = createContext<ContaState | null>(null);
 
+/** Todo usuário vê uma única turma (a da demo, com os 5 alunos das provas de exemplo). */
+export const TURMA_DA_DEMO: Turma = { id: "2b", nome: PROVA.turma };
+const comTurmaDaDemo = (c: Conta): Conta => ({ ...c, turmas: [TURMA_DA_DEMO] });
+
 export const turmaId = (nome: string) =>
   nome
     .normalize("NFD")
@@ -54,7 +58,7 @@ function contaLocal(email?: string): Conta | null {
   try {
     const raw = localStorage.getItem(KEY);
     const c = raw ? (JSON.parse(raw) as Conta) : null;
-    return c && (!email || c.email === email) ? c : null;
+    return c && (!email || c.email === email) ? comTurmaDaDemo(c) : null;
   } catch {
     return null;
   }
@@ -72,15 +76,15 @@ async function enviarConta(c: Conta) {
 async function carregarConta(email: string): Promise<Conta> {
   try {
     const res = await fetch("/api/conta", { cache: "no-store", headers: await cabecalhoAuth() });
-    if (res.ok) return (await res.json()) as Conta;
+    if (res.ok) return comTurmaDaDemo((await res.json()) as Conta);
     if (res.status === 404) {
-      const nova: Conta = { email, nome: nomeDoEmail(email), turmas: contaLocal(email)?.turmas ?? [] };
+      const nova: Conta = comTurmaDaDemo({ email, nome: nomeDoEmail(email), turmas: [] });
       await enviarConta(nova);
       return nova;
     }
   } catch {}
   // API fora do ar: segue com a cópia local para não travar o login
-  return contaLocal(email) ?? { email, nome: nomeDoEmail(email), turmas: [] };
+  return contaLocal(email) ?? comTurmaDaDemo({ email, nome: nomeDoEmail(email), turmas: [] });
 }
 
 const traduzirErro = (msg: string) =>
@@ -142,8 +146,7 @@ export function ContaProvider({ children }: { children: React.ReactNode }) {
     async (email: string, senha: string, criar = false) => {
       if (!supabase) {
         // demo: qualquer e-mail/senha válidos entram; mesma conta de antes mantém as turmas
-        const anterior = conta?.email === email ? conta : null;
-        salvar({ email, nome: nomeDoEmail(email), turmas: anterior?.turmas ?? [] });
+        salvar(comTurmaDaDemo({ email, nome: nomeDoEmail(email), turmas: [] }));
         return null;
       }
       const r = criar
@@ -156,7 +159,7 @@ export function ContaProvider({ children }: { children: React.ReactNode }) {
       guardarLocal(c);
       return null;
     },
-    [conta, salvar],
+    [salvar],
   );
 
   const sair = useCallback(() => {
@@ -165,24 +168,12 @@ export function ContaProvider({ children }: { children: React.ReactNode }) {
     guardarLocal(null);
   }, []);
 
-  const definirTurmas = useCallback(
-    (nomes: string[]) => {
-      if (!conta) return;
-      salvar({ ...conta, turmas: nomes.map((nome) => ({ id: turmaId(nome), nome })) });
-    },
-    [conta, salvar],
-  );
+  // a turma é fixa: não se define nem se cria outra
+  const definirTurmas = useCallback(() => {
+    if (conta) salvar(comTurmaDaDemo(conta));
+  }, [conta, salvar]);
 
-  const adicionarTurma = useCallback(
-    (nome: string) => {
-      if (!conta) return null;
-      const t = { id: turmaId(nome), nome: nome.trim() };
-      if (!t.id || conta.turmas.some((x) => x.id === t.id)) return null;
-      salvar({ ...conta, turmas: [...conta.turmas, t] });
-      return t;
-    },
-    [conta, salvar],
-  );
+  const adicionarTurma = useCallback(() => null, []);
 
   const value = useMemo(
     () => ({ conta, pronto, entrar, sair, definirTurmas, adicionarTurma }),

@@ -8,7 +8,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Camera, Check, Clock } from "lucide-react";
 import { Fita, POSTIT, etapa } from "@/components/mesa";
 import { useDemo, type EnvioReal, type PreviaEnvio } from "@/lib/demo-store";
-import { PENDENTES, PROVA, STUDENTS, TURMA_ROSTER, type Pendente, type Student } from "@/lib/data";
+import { FOLHAS_DA_TURMA, PENDENTES, PROVA, TURMA_ROSTER, type Pendente, type Student } from "@/lib/data";
 import { useCaptureUrl } from "@/lib/use-mobile";
 import { rotaProvaDemo } from "@/lib/rotas";
 import { ExamThumb } from "@/components/exam-paper";
@@ -383,6 +383,7 @@ function Captura() {
       {/* provas respondidas prontas: um clique envia para o aluno */}
       <ProvasExemplo
         open={exemplos}
+        somente={alunoSelecionadoId}
         onClose={() => setExemplos(false)}
         enviados={new Set([...envios.map((e) => e.aluno.id), ...simulados.map((d) => d.id)])}
         onEnviar={(foto, alunoId) => {
@@ -467,7 +468,7 @@ function Momento({ titulo, children }: { titulo: string; children?: React.ReactN
 function PilhaReta() {
   return (
     <div className="relative h-[132px] w-[100px]">
-      {STUDENTS.slice(0, 3).map((st, i) => (
+      {FOLHAS_DA_TURMA.map((st, i) => (
         <motion.div
           key={st.id}
           className="absolute inset-0"

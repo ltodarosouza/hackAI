@@ -106,8 +106,8 @@ export function novoEnvioId() {
     : `${Date.now()}-${Math.random()}`;
 }
 
-/** Provas simuladas: 4 alunos já aparecem corrigidos (dados de exemplo). Os demais esperam foto. */
-const DEMOS: Student[] = STUDENTS.filter((s) => s.id !== LIVE_STUDENT_ID).slice(0, 4);
+/** Provas simuladas: nenhuma. Todos os alunos da turma esperam foto (ou uma prova de exemplo). */
+const DEMOS: Student[] = [];
 const DEMO_IDS = new Set(DEMOS.map((s) => s.id));
 
 const initialStatus = () =>
