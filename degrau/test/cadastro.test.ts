@@ -98,6 +98,19 @@ test("provas viram alunos da turma e aparecem no mapa", async () => {
   assert.match(mapa.destaque, /^2 de 3 alunos travaram em Números negativos/);
 });
 
+test("alunoId explícito prevalece sobre um nome diferente na leitura da prova", async () => {
+  const { vincularProva, apagarProva } = await import("../src/cadastro.ts");
+  const alunoId = `${turmaId}--ana-beatriz`;
+  const vinculada = await vincularProva(prova("prova-aluno-explicito", "Outra Pessoa"), {
+    avaliacaoId,
+    alunoId,
+    nome: "Outra Pessoa",
+  });
+  assert.equal(vinculada.alunoId, alunoId);
+  assert.equal(vinculada.aluno, "Ana Beatriz");
+  await apagarProva("prova-aluno-explicito");
+});
+
 test("PATCH atribui a prova sem aluno; a mais recente do aluno vale", async () => {
   const anaId = `${turmaId}--ana-beatriz`;
   const r = await req("PATCH", "/api/provas/prova-3", { alunoId: anaId });

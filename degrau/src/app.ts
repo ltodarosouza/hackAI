@@ -237,6 +237,8 @@ async function corrigirESalvar(base: CorrecaoProva, paginas: Pagina[]) {
         const atual = (await lerProva(id)) ?? ultima;
         const nova: CorrecaoProva = { ...atual, ...avanco };
         // sem aluno escolhido, vale o nome que o agente leu no cabeçalho
+        // Uma prova com aluno explícito já tem vínculo definitivo; o texto lido
+        // só pode identificar provas que chegaram sem aluno.
         const nomeLido = !atual.alunoId && atual.turmaId && nova.leitura.aluno?.trim();
         ultima = nomeLido ? await vincularProva(nova, {}) : nova;
         if (!nomeLido) await salvarProva(nova);

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import { Camera, Check, Clock, FileText, Loader2 } from "lucide-react";
@@ -47,6 +47,8 @@ function Captura() {
   /* ---------------- mecânica do envio (igual à da main; não mexer) ---------------- */
   const { status, chegou, envios, previas, demos, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
   const searchParams = useSearchParams();
+  const params = useParams<{ turma: string }>();
+  const router = useRouter();
   const alunoAtalho = searchParams.get("aluno");
   const alunoSelecionadoId = alunoAtalho && TURMA_ROSTER.some((aluno) => aluno.id === alunoAtalho) ? alunoAtalho : null;
   const url = useCaptureUrl(PROVA.id, alunoSelecionadoId ?? undefined);
@@ -143,33 +145,49 @@ function Captura() {
   useEffect(() => {
     const nova = previas.find((p) => !previasVistas.current.has(p.id) && p.estado !== "erro");
     previas.forEach((p) => previasVistas.current.add(p.id));
-    if (nova) abrirConferencia({ chave: nova.id, paraAluno: alunoSelecionadoId, foto: nova.foto });
+    if (nova) abrirConferencia({ chave: nova.id, paraAluno: nova.alunoId ?? alunoSelecionadoId, foto: nova.foto });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [previas]);
 
-  const enviosVistos = useRef(envios.length);
+  const enviosVistos = useRef(new Set(envios.map((e) => e.id)));
   useEffect(() => {
-    if (envios.length <= enviosVistos.current) {
-      enviosVistos.current = envios.length;
-      return;
-    }
-    enviosVistos.current = envios.length;
-    const novo = envios[envios.length - 1];
-    if (!novo) return;
-    const dados = { aluno: novo.aluno, foto: novo.foto, pendente: !!novo.correcao.pendente, envioId: novo.id };
-    // a prévia que estava no cartão virou esta prova: só completa com o nome
-    if (conferindoQualquer && !conferindoQualquer.aluno) setConferindo({ ...conferindoQualquer, ...dados });
-    else abrirConferencia({ chave: novo.id, paraAluno: alunoSelecionadoId ? novo.aluno.id : null, ...dados });
+    const novos = envios.filter((envio) => !enviosVistos.current.has(envio.id));
+    novos.forEach((novo) => {
+      enviosVistos.current.add(novo.id);
+      const dados = { aluno: novo.aluno, foto: novo.foto, pendente: !!novo.correcao.pendente, envioId: novo.id };
+      const previa = previas.find((p) => p.envioId === novo.id);
+      if (previa && conferindoQualquer?.chave === previa.id) setConferindo({ ...conferindoQualquer, ...dados });
+      else if (novo.aluno.id === alunoSelecionadoId || !alunoSelecionadoId) abrirConferencia({ chave: novo.id, paraAluno: alunoSelecionadoId ? novo.aluno.id : null, ...dados });
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [envios.length]);
+  }, [envios, previas, conferindoQualquer, alunoSelecionadoId]);
 
   const falhou = !!conferindo && !conferindo.aluno && previas.some((p) => p.id === conferindo.chave && p.estado === "erro");
+  const enviadosIds = new Set([...envios.map((envio) => envio.aluno.id), ...simulados.map((aluno) => aluno.id)]);
+  const todosEnviados = TURMA_ROSTER.every((aluno) => enviadosIds.has(aluno.id));
+  const proximoAluno = alunoSelecionadoId
+    ? TURMA_ROSTER.slice(TURMA_ROSTER.findIndex((aluno) => aluno.id === alunoSelecionadoId) + 1).find((aluno) => !enviadosIds.has(aluno.id))
+      ?? TURMA_ROSTER.find((aluno) => !enviadosIds.has(aluno.id))
+    : undefined;
+  const provaDoSelecionado = alunoSelecionadoId ? envios.find((envio) => envio.aluno.id === alunoSelecionadoId) : undefined;
+  const trocarAluno = () => router.replace(`/t/${encodeURIComponent(params.turma)}`);
   const responder = (outraFolha: boolean) => {
     setUltimoOk({ nome: conferindo?.aluno?.nome.split(" ")[0], outraFolha, paraAluno: alunoSelecionadoId });
     setConferindo(null);
+    if (!outraFolha && alunoSelecionadoId) {
+      if (proximoAluno) irPara(proximoAluno.id);
+    }
   };
 
-  const modo: "escolher" | "fotografar" | "conferir" = !prova ? "escolher" : conferindo ? "conferir" : "fotografar";
+  // "Sim, outra folha" continua fotografando o mesmo aluno, mesmo que ele já tenha prova
+  const modo: "escolher" | "fotografar" | "conferir" = conferindo
+    ? "conferir"
+    : ultimoOk?.outraFolha && prova
+      ? "fotografar"
+      : provaDoSelecionado || todosEnviados || !prova
+        ? "escolher"
+        : "fotografar";
+  const irPara = (alunoId: string) => router.replace(`${window.location.pathname}?aluno=${encodeURIComponent(alunoId)}`);
   const total = prova && prova.id !== PROVA.id ? prova.alunos : TURMA_ROSTER.length;
   const faltam = Math.max(total - recebidas, 0);
 
@@ -186,7 +204,8 @@ function Captura() {
     const arquivos = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith("image/"));
     if (!arquivos.length) return;
     if (!provaId) setProvaId(PROVA.id);
-    void enviarFotos(arquivos);
+    if (alunoSelecionadoId) void enviarFoto(arquivos, alunoSelecionadoId);
+    else void enviarFotos(arquivos);
   };
 
   return (
@@ -265,16 +284,29 @@ function Captura() {
             <div className="min-w-0 flex-1" aria-live="polite">
               <AnimatePresence mode="wait" initial={false}>
                 {modo === "escolher" && (
-                  <Momento key="escolher" titulo="Escolha a prova">
-                    <div className="mt-4 flex flex-wrap items-center gap-2">
-                      {botaoExemplo}
-                      <Button variant="soft" onClick={() => pedirProva("arquivo")} className="min-h-11 px-4">
-                        Enviar do computador
-                      </Button>
-                      <Button variant="ghost" onClick={() => pedirProva()} className="min-h-11 px-4">
-                        <Camera size={16} /> Fotografar
-                      </Button>
-                    </div>
+                  <Momento key={`escolher-${alunoSelecionadoId ?? ""}`} titulo={todosEnviados ? "Todas as provas enviadas" : provaDoSelecionado ? `Prova de ${provaDoSelecionado.aluno.nome} enviada` : "Escolha a prova"}>
+                    {todosEnviados ? (
+                      <div className="mt-3">
+                        <p className="text-sm text-ink-soft" role="status">O agente está corrigindo. Acompanhe na correção.</p>
+                        <Link href={correcaoHref} className="mt-4 inline-flex min-h-11 items-center rounded-full bg-ink px-5 text-sm font-semibold text-white">Ir para correção</Link>
+                      </div>
+                    ) : provaDoSelecionado ? (
+                      <div className="mt-3">
+                        <p className="text-sm text-ink-soft" role="status">O agente já está corrigindo.</p>
+                        <div className="mt-4 flex flex-wrap items-center gap-2">
+                          {proximoAluno && (
+                            <Button variant="primary" onClick={() => irPara(proximoAluno.id)} className="min-h-12 px-6 text-base">Próximo: {proximoAluno.nome}</Button>
+                          )}
+                          <Button variant={proximoAluno ? "soft" : "primary"} onClick={trocarAluno} className="min-h-11 px-5">Escolher outro aluno</Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mt-4 flex flex-wrap items-center gap-2">
+                        {botaoExemplo}
+                        <Button variant="soft" onClick={() => pedirProva("arquivo")} className="min-h-11 px-4">Enviar do computador</Button>
+                        <Button variant="ghost" onClick={() => pedirProva()} className="min-h-11 px-4"><Camera size={16} /> Fotografar</Button>
+                      </div>
+                    )}
                   </Momento>
                 )}
 
@@ -367,6 +399,12 @@ function Captura() {
               )}
             </div>
           </div>
+
+          {alunoSelecionadoId && modo !== "escolher" && (
+            <button type="button" onClick={trocarAluno} className="mt-5 min-h-11 text-sm font-semibold text-ink-soft underline underline-offset-4 hover:text-ink">
+              Escolher outro aluno
+            </button>
+          )}
 
           <input type="file" accept="image/*" capture="environment" className="hidden" ref={inputCameraRef} onChange={(e) => selecionarFoto(e, alunoSelecionadoId)} />
           <input type="file" accept="image/*" multiple className="hidden" ref={inputFotoRef} onChange={(e) => selecionarFoto(e, alunoSelecionadoId)} />

@@ -9,6 +9,8 @@ export type ImagemProva = { arquivo: string; largura: number; altura: number };
 
 export type CorrecaoProva = {
   id: string;
+  /** vínculo fixado no backend, quando a prova pertence a um aluno cadastrado */
+  alunoId?: string;
   aluno: string;
   /** primeira página (o mesmo que paginas[0]) */
   imagem: ImagemProva;

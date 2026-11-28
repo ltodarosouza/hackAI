@@ -23,7 +23,7 @@ export type MensagemCaptura =
 export type EnvioReal = { id: string; aluno: Student; foto: string; fotos: string[]; correcao: CorrecaoProva };
 
 /** Foto escolhida que ainda não chegou ao backend (o envio leva poucos segundos). */
-export type PreviaEnvio = { id: string; foto: string; paginas: number; estado: "na-fila" | "enviando" | "erro"; erro?: string };
+export type PreviaEnvio = { id: string; foto: string; paginas: number; alunoId?: string; envioId?: string; estado: "na-fila" | "enviando" | "erro"; erro?: string };
 
 /** Fase da prova na tela, a partir do que o agente já fez. */
 export function faseDaCorrecao(c: CorrecaoProva): ExamStatus {
@@ -157,9 +157,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     previasRef.current = depois;
     setPrevias(depois);
   }, []);
-  const novaPrevia = useCallback((fotos: Blob | Blob[], estado: PreviaEnvio["estado"]) => {
+  const novaPrevia = useCallback((fotos: Blob | Blob[], estado: PreviaEnvio["estado"], alunoId?: string) => {
     const lista = Array.isArray(fotos) ? fotos : [fotos];
-    const previa: PreviaEnvio = { id: novoEnvioId(), foto: URL.createObjectURL(lista[0]), paginas: lista.length, estado };
+    const previa: PreviaEnvio = { id: novoEnvioId(), foto: URL.createObjectURL(lista[0]), paginas: lista.length, alunoId, estado };
     // uma foto nova substitui as que falharam antes
     mudarPrevias((p) => [...p.filter((x) => x.estado !== "erro"), previa]);
     return previa.id;
@@ -246,18 +246,18 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     }
     provasVistas.current.add(c.id);
     lembrarProva(c.id);
+    const alunoFixado = alunoExplicito ?? (TURMA_ROSTER.some((aluno) => aluno.id === c.alunoId) ? c.alunoId : undefined);
     const identificado = alunoPeloNome(c.leitura.aluno);
     // Livre = sem prova real ainda e não reservado por um envio em andamento de outro slot.
     const livre = (id: string) =>
       !enviosRef.current.some((e) => e.aluno.id === id) && !(id !== slot && emEnvio.current.has(id));
     // Ordem: seleção explícita; aluno lido no cabeçalho (se livre); próximo aluno da turma sem prova.
     // Simulados só recebem foto por seleção explícita: nome lido e ordem os ignoram.
-    const escolhido = alunoExplicito
+    const escolhido = alunoFixado
       ?? (identificado && livre(identificado) && !DEMO_IDS.has(identificado) ? identificado : undefined)
       ?? TURMA_ROSTER.find((a) => livre(a.id) && !DEMO_IDS.has(a.id))?.id;
-    // Só sobra o id do envio quando não há aluno livre (ou o explícito já tem foto: duplicada).
-    const duplicadoExplicito = !!alunoExplicito && enviosRef.current.some((e) => e.aluno.id === alunoExplicito);
-    const id = escolhido && !duplicadoExplicito ? escolhido : envioId;
+    // O aluno explícito segue sendo a identidade, inclusive se houver envios repetidos.
+    const id = escolhido ?? envioId;
     const alunoBaseId = escolhido ?? identificado;
     const roster: RosterEntry | undefined = alunoBaseId ? TURMA_ROSTER.find((a) => a.id === alunoBaseId) : undefined;
     const baseRoster = STUDENT[alunoBaseId ?? slot] ?? STUDENT[slot] ?? STUDENT[LIVE_STUDENT_ID];
@@ -300,7 +300,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const slot = alunoExplicito ?? LIVE_STUDENT_ID;
     // o mesmo aluno já tem envio em curso: espera o anterior terminar (a foto não é descartada)
     while (emEnvio.current.has(slot)) await new Promise((r) => setTimeout(r, 300));
-    const previa = previaId ?? novaPrevia(foto, "enviando");
+    const previa = previaId ?? novaPrevia(foto, "enviando", alunoExplicito);
     mudarPrevias((p) => p.map((x) => (x.id === previa ? { ...x, estado: "enviando" } : x)));
     selecaoExplicitaPorSlot.current[slot] = alunoExplicito;
     ultimaFoto.current[slot] = foto;
@@ -317,7 +317,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         ? STUDENT[alunoExplicito]?.nome ?? TURMA_ROSTER.find((a) => a.id === alunoExplicito)?.nome
         : undefined;
       // 200 ou 202 (correção pendente): a prova entra na Correção com a foto
-      registrar(slot, await enviarProva(foto, { vinculo, aluno: nome }), envioId, alunoExplicito, true);
+      const correcao = await enviarProva(foto, { vinculo, aluno: nome });
+      mudarPrevias((p) => p.map((x) => (x.id === previa ? { ...x, envioId: correcao.id } : x)));
+      registrar(slot, correcao, envioId, alunoExplicito, true);
       mudarPrevias((p) => p.filter((x) => x.id !== previa));
     } catch (e) {
       const erro = e instanceof Error ? e.message : String(e);
@@ -520,11 +522,14 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       const id = m.aluno ?? LIVE_STUDENT_ID;
       if (m.tipo === "enviando") {
         if (STUDENT[id] || TURMA_ROSTER.some((a) => a.id === id)) {
-          selecaoExplicitaPorSlot.current[id] = undefined;
+          selecaoExplicitaPorSlot.current[id] = TURMA_ROSTER.some((aluno) => aluno.id === id) ? id : undefined;
           marcarEnviando(id, typeof m.envioId === "string" ? m.envioId : novoEnvioId());
         }
       } else if (m.tipo === "pronta") {
-        if (STUDENT[id] && typeof m.envioId === "string" && m.correcao) registrar(id, m.correcao, m.envioId);
+        if (STUDENT[id] && typeof m.envioId === "string" && m.correcao) {
+          const explicito = TURMA_ROSTER.some((aluno) => aluno.id === id) ? id : undefined;
+          registrar(id, m.correcao, m.envioId, explicito);
+        }
       } else if (m.tipo === "erro") {
         if (STUDENT[id] && typeof m.envioId === "string" && typeof m.erro === "string") falhar(id, m.erro, m.envioId);
       } else if (!m.tipo) {
