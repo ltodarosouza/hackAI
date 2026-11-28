@@ -22,12 +22,15 @@ export function ProvasExemplo({
   onClose,
   enviados,
   onEnviar,
+  somente,
 }: {
   open: boolean;
   onClose: () => void;
   /** ids de aluno que já têm prova enviada */
   enviados: Set<string>;
   onEnviar: (fotos: Blob, alunoId: string) => void | Promise<void>;
+  /** com um aluno escolhido na captura, só a prova dele aparece */
+  somente?: string | null;
 }) {
   const [carregando, setCarregando] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -53,7 +56,7 @@ export function ProvasExemplo({
       <h2 className="font-display text-[26px] font-medium tracking-tight">Provas de exemplo</h2>
       <p className="mt-1 text-sm text-ink-soft">Escolha uma. A foto vai para o aluno e o agente corrige ao vivo.</p>
       <div className="mt-5 flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
-        {PROVAS_EXEMPLO.map((p) => (
+        {PROVAS_EXEMPLO.filter((p) => !somente || p.id === somente).map((p) => (
           <button
             key={p.id}
             disabled={carregando !== null}
