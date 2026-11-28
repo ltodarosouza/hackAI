@@ -21,6 +21,7 @@ export default function Capturar() {
   const [foto, setFoto] = useState<string | null>(null);
   const [erro, setErro] = useState("");
   const [nomeLido, setNomeLido] = useState<string | null>(null);
+  const [pendente, setPendente] = useState(false);
   const aluno = STUDENT[LIVE_STUDENT_ID];
 
   const postar = (m: MensagemCaptura) => {
@@ -61,6 +62,7 @@ export default function Capturar() {
       postar({ tipo: "pronta", aluno: LIVE_STUDENT_ID, envioId, correcao });
       const id = alunoPeloNome(correcao.leitura.aluno);
       setNomeLido((id && STUDENT[id]?.nome) || correcao.leitura.aluno?.trim() || null);
+      setPendente(Boolean(correcao.pendente));
       setFase("enviada");
     } catch (e) {
       const mensagem = e instanceof Error ? e.message : "Não foi possível corrigir a prova.";
@@ -168,7 +170,7 @@ export default function Capturar() {
                 ) : (
                   <>
                     <p className="text-sm font-semibold">Enviada · {nomeLido ?? aluno.nome}</p>
-                    <p className="text-xs text-ink-faint">{nomeLido ? "Nome lido no cabeçalho da prova" : "Sem nome legível no cabeçalho"}</p>
+                    <p className="text-xs text-ink-faint">{pendente ? "Foto salva, aguardando correção" : nomeLido ? "Nome lido no cabeçalho da prova" : "Sem nome legível no cabeçalho"}</p>
                   </>
                 )}
               </div>

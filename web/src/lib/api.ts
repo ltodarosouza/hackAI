@@ -39,6 +39,8 @@ export type CorrecaoProva = {
   degrau: DegrauId | null;
   resumo: string;
   roteiro: unknown[];
+  /** A foto chegou, mas a correção não rodou (motivo). */
+  pendente?: string;
 };
 
 /** Reduz fotos grandes antes do envio para caber no limite de requisição. */
@@ -116,11 +118,20 @@ export function garantirVinculo(av: AvaliacaoDemo): Promise<Vinculo | null> {
 /* ------------------------------------------------------------------
    Fotos escolhidas fora da tela de captura (ex.: no modal de nova
    avaliação). Ficam em memória até a tela de captura buscá-las; a
-   navegação do Next é no cliente, então o módulo sobrevive.
+   navegação do Next é no cliente, então o módulo sobrevive. Se a tela
+   de captura já está aberta, ela é avisada na hora.
    ------------------------------------------------------------------ */
 let fotosPendentes: File[] = [];
+const avisos = new Set<() => void>();
 export const guardarFotosPendentes = (fotos: File[]) => {
   fotosPendentes = [...fotosPendentes, ...fotos];
+  avisos.forEach((avisar) => avisar());
+};
+export const aoGuardarFotos = (avisar: () => void) => {
+  avisos.add(avisar);
+  return () => {
+    avisos.delete(avisar);
+  };
 };
 export const retirarFotosPendentes = () => {
   const f = fotosPendentes;
@@ -157,7 +168,10 @@ export async function enviarProva(foto: Blob, opcoes: { aluno?: string; vinculo?
     // Respostas sem JSON usam a mensagem padrão abaixo.
   }
   if (!res.ok) {
-    throw new Error((typeof json.erro === "string" && json.erro) || `A correção falhou (erro ${res.status}).`);
+    if (typeof json.erro === "string" && json.erro) throw new Error(json.erro);
+    // O backend sempre responde { erro }; sem isso, quem respondeu foi o proxy do Next (backend fora do ar).
+    if (res.status >= 500) throw new Error("Não consegui falar com o servidor do Degrau. Ele está rodando?");
+    throw new Error(`A correção falhou (erro ${res.status}).`);
   }
   return json as CorrecaoProva;
 }
