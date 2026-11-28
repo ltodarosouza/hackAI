@@ -28,17 +28,21 @@ export default function Login() {
   const erroSenha = tocado.senha && senha.length < 6 ? "A senha tem pelo menos 6 caracteres" : null;
   const valido = EMAIL_OK.test(email) && senha.length >= 6;
 
-  const enviar = (e: React.FormEvent) => {
+  const [erro, setErro] = useState<string | null>(null);
+
+  const enviar = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setTocado({ email: true, senha: true });
     if (!valido) return;
+    // "Criar conta com este e-mail" também é um botão de envio do formulário
+    const criar = (e.nativeEvent as SubmitEvent).submitter?.dataset.acao === "criar";
+    const emailLimpo = email.trim().toLowerCase();
+    setErro(null);
     setEnviando(true);
-    // demo: qualquer e-mail/senha válidos entram
-    setTimeout(() => {
-      const mesma = conta?.email === email.trim().toLowerCase();
-      entrar(email.trim().toLowerCase());
-      router.replace(mesma && conta?.turmas.length ? "/" : "/bem-vindo");
-    }, 600);
+    const falha = await entrar(emailLimpo, senha, criar);
+    setEnviando(false);
+    // deu certo: o efeito acima leva para "/" ou para "/bem-vindo", conforme a conta já tenha turmas
+    if (falha) setErro(falha);
   };
 
   return (
@@ -117,6 +121,12 @@ export default function Login() {
             </div>
           </Campo>
 
+          {erro && (
+            <p role="alert" className="mt-6 text-sm text-pen">
+              {erro}
+            </p>
+          )}
+
           <Button type="submit" variant="primary" disabled={enviando} className="mt-8 w-full justify-center py-3.5 disabled:opacity-70">
             {enviando ? <Loader2 size={17} className="animate-spin" /> : null}
             {enviando ? "Entrando…" : "Entrar"}
@@ -125,7 +135,7 @@ export default function Login() {
 
           <p className="mt-6 text-center text-sm text-ink-soft">
             Primeira vez?{" "}
-            <button type="submit" className="font-semibold text-brand hover:underline">
+            <button type="submit" data-acao="criar" disabled={enviando} className="font-semibold text-brand hover:underline">
               Criar conta com este e-mail
             </button>
           </p>

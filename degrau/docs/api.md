@@ -154,5 +154,5 @@ Escreve o roteiro de cada aula do plano de aulas (só para o professor). **A ord
 ## Onde os dados ficam
 
 - Local: `degrau/data/cadastro/{turmas,alunos,avaliacoes}/<id>.json` e `degrau/data/resultados/<prova>.json|.jpg`. Para zerar, apague essas pastas.
-- Vercel: os mesmos caminhos em `/tmp` da instância (todo acesso passa por `src/armazem.ts`).
+- Supabase (com `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY`, obrigatório na Vercel): os mesmos caminhos no bucket privado `degrau` do Storage, criado sozinho. Todo acesso passa por `src/armazem.ts`.
 - Os tipos estão em `src/schemas.ts` (cadastro) e `src/desempenho.ts` (respostas de desempenho).
