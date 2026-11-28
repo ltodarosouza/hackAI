@@ -10,7 +10,15 @@ const PROMPT = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.
 
 type Chamar = (sistema: string, usuario: string) => Promise<string>;
 
-const chamarModelo: Chamar = (sistema, usuario) => conversar(MODELO_PLANO, sistema, usuario, 12000, { json: true });
+/*
+ * Medido com o pedido da demo (4 aulas) no Qwen da Featherless:
+ * - response_format (json: true) é recusado com 400, então o JSON sai do texto (pedirJson);
+ * - o raciocínio do modelo conta no max_tokens: com 12 mil a resposta vinha cortada,
+ *   a resposta inteira usa de 14 a 21 mil tokens; 32 mil dá folga;
+ * - "/no_think" no fim do pedido reduz o raciocínio: ~64 s em vez de ~115 s.
+ */
+const MAX_TOKENS_PLANO = 32000;
+const chamarModelo: Chamar = (sistema, usuario) => conversar(MODELO_PLANO, sistema, usuario + "\n\n/no_think", MAX_TOKENS_PLANO);
 
 const textos = (v: unknown) =>
   (Array.isArray(v) ? v : [])
@@ -65,7 +73,10 @@ export function normalizarPlano(bruto: any, pedido: PedidoPlano): Record<string,
   return saida;
 }
 
-/** Pede o roteiro das aulas ao modelo; repete uma vez se a resposta vier fora do formato. */
+/**
+ * Pede o roteiro das aulas ao modelo; repete uma vez se a resposta vier fora do formato.
+ * No máximo `tentativas` chamadas ao todo (cada uma leva cerca de um minuto).
+ */
 export async function montarPlano(pedido: PedidoPlano, chamar: Chamar = chamarModelo, tentativas = 2) {
   const usuario =
     `Turma ${pedido.turma} · ${pedido.prova} · ${pedido.corrigidos} de ${pedido.totalAlunos} provas corrigidas.\n` +
@@ -75,7 +86,8 @@ export async function montarPlano(pedido: PedidoPlano, chamar: Chamar = chamarMo
 
   for (let i = 1; i <= tentativas; i++) {
     try {
-      const bruto = await pedirJson("plano", () => chamar(PROMPT, usuario));
+      // 1 tentativa no pedirJson: quem repete é este laço (antes eram até 2 × 2 = 4 chamadas)
+      const bruto = await pedirJson("plano", () => chamar(PROMPT, usuario), 1);
       return normalizarPlano(bruto, pedido);
     } catch (erro) {
       if (!(erro instanceof ErroRespostaIA) || i === tentativas) throw erro;
