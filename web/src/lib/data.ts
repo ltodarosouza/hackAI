@@ -38,7 +38,7 @@ export const SKILLS: Skill[] = [
   s("potencia_real", "Potências e raízes", "EF09MA03", "9º", 790, ["raiz_q", "potencias"]),
 
   s("expr_alg", "Expressões algébricas", "EF08MA06", "8º", 200, ["int_mult", "int_soma"]),
-  s("distributiva", "Propriedade distributiva", "EF08MA04", "8º", 440, ["int_mult"]),
+  s("distributiva", "Propriedade distributiva", "EF08MA06", "8º", 440, ["int_mult"]),
   s("raiz_q", "Raiz quadrada", "EF08MA02", "8º", 690, ["potencias"]),
 
   s("int_mult", "Multiplicação de inteiros", "EF07MA04", "7º", 270, ["nat_ops"]),
@@ -47,7 +47,7 @@ export const SKILLS: Skill[] = [
 
   s("nat_ops", "Operações com naturais", "EF06MA03", "6º", 330, []),
   s("fracoes", "Frações", "EF06MA07", "6º", 590, ["nat_ops"]),
-  s("potencias", "Potenciação", "EF06MA05", "6º", 820, ["nat_ops"]),
+  s("potencias", "Potenciação", "EF06MA11", "6º", 820, ["nat_ops"]),
 ];
 
 export const SKILL = Object.fromEntries(SKILLS.map((k) => [k.id, k])) as Record<string, Skill>;

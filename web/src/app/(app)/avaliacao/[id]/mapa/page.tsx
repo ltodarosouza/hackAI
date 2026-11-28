@@ -1,13 +1,16 @@
 "use client";
 
-import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Sparkles, X } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
-import { PROVA, SKILL, STUDENT, STUDENTS, heatOf, serieLabel, type Student } from "@/lib/data";
+import { SKILL, STUDENT, STUDENTS, heatOf, serieLabel, type Student } from "@/lib/data";
+import { planoExemplo } from "@/lib/plano-exemplo";
 import { SkillMap } from "@/components/skill-map";
+import { CascataPlano, RoteiroAula, lista } from "@/components/cascata";
 import { Avatar, Bncc, Button, Counter, cx, spring } from "@/components/ui";
+
+type Modo = "diagnostico" | "plano";
 
 export default function Mapa() {
   const { prontos, ultimo, corrigirTurma, turmaIniciada } = useDemo();
@@ -20,6 +23,38 @@ export default function Mapa() {
   const total = STUDENTS.length;
   const completo = done.length === total;
 
+  /* ---- plano de aulas: calculado só com as provas já corrigidas ---- */
+  const [modo, setModo] = useState<Modo>("diagnostico");
+  const plano = useMemo(() => planoExemplo(done), [done]);
+  const passos = plano.cascata.passos;
+  const [passoBruto, setPasso] = useState(-1);
+  const [automatico, setAutomatico] = useState(true);
+  const [roteiro, setRoteiro] = useState<number | null>(null);
+  const passo = Math.min(passoBruto, passos.length - 1);
+  const rodando = modo === "plano" && automatico && passo < passos.length - 1;
+
+  // ao abrir o plano, o marcador percorre a cascata uma vez sozinho
+  useEffect(() => {
+    if (!rodando) return;
+    const t = setTimeout(() => setPasso((p) => p + 1), passo < 0 ? 700 : 2200);
+    return () => clearTimeout(t);
+  }, [rodando, passo]);
+
+  const abrirPlano = () => {
+    setModo("plano");
+    setPasso(-1);
+    setAutomatico(true);
+    setNode(null);
+    setAluno(null);
+  };
+  const irPara = (i: number) => {
+    setAutomatico(false);
+    setPasso(i);
+  };
+
+  const estadoDoMapa = passo < 0 ? plano.cascata.inicial : passos[passo].estados;
+  const lacunas = passos.flatMap((p) => p.retomadas.filter((r) => r.primeiraVez).map((r) => SKILL[r.skill].nome.toLowerCase()));
+
   // manchete: a raiz mais comum entre os corrigidos
   const top = Object.entries(raiz).sort((a, b) => b[1] - a[1])[0];
   const topQs = top
@@ -27,9 +62,25 @@ export default function Mapa() {
     : [];
 
   return (
-    <div className="px-10 py-7 pb-32">
+    <div className="px-4 py-7 pb-32 md:px-10">
       {/* manchete */}
-      <div className="mb-6 flex items-start justify-between gap-8">
+      <div className="mb-6 flex flex-col gap-4 md:flex-row md:items-start md:justify-between md:gap-8">
+        {modo === "plano" ? (
+          <div className="min-h-[92px] max-w-[900px]">
+            <p className="mb-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Plano de aulas · só para você</p>
+            <h2 className="font-display text-[26px] font-medium leading-[1.15] tracking-tight md:text-[34px]">
+              {lacunas.length > 0 ? (
+                <>
+                  Retome <span className="text-pen">{lista(lacunas)}</span> dentro do conteúdo atual, em {passos.length} aulas
+                </>
+              ) : (
+                <span className="text-ink-soft">
+                  {done.length ? "Nenhuma lacuna de anos anteriores até agora." : "Corrija as provas para montar o plano."}
+                </span>
+              )}
+            </h2>
+          </div>
+        ) : (
         <div className="min-h-[92px] max-w-[900px]">
           <p className="mb-1.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">
             {!completo && done.length > 0 && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-pen" />}
@@ -75,8 +126,25 @@ export default function Mapa() {
             )}
           </AnimatePresence>
         </div>
+        )}
 
-        <div className="flex shrink-0 rounded-full border border-line bg-surface p-1 text-sm">
+        <div className="flex shrink-0 flex-col items-start gap-2 md:items-end">
+        <div className="flex rounded-full border border-line bg-surface p-1 text-sm">
+          {(["diagnostico", "plano"] as const).map((m) => (
+            <button
+              key={m}
+              onClick={() => (m === "plano" ? modo !== "plano" && abrirPlano() : setModo("diagnostico"))}
+              className="relative min-h-11 rounded-full px-4 font-medium"
+            >
+              {modo === m && <motion.span layoutId="modo" className="absolute inset-0 rounded-full bg-ink" transition={spring} />}
+              <span className={cx("relative", modo === m ? "text-white" : "text-ink-soft")}>
+                {m === "diagnostico" ? "Onde a turma travou" : "Plano de aulas"}
+              </span>
+            </button>
+          ))}
+        </div>
+        {modo === "diagnostico" && (
+        <div className="flex rounded-full border border-line bg-surface p-1 text-sm">
           {(["tudo", "antigos", "atual"] as const).map((f) => (
             <button key={f} onClick={() => setFiltro(f)} className="relative rounded-full px-3.5 py-1.5 font-medium">
               {filtro === f && <motion.span layoutId="filtro" className="absolute inset-0 rounded-full bg-ink" transition={spring} />}
@@ -86,25 +154,45 @@ export default function Mapa() {
             </button>
           ))}
         </div>
+        )}
+        </div>
       </div>
 
-      <div className="grid grid-cols-[1fr_340px] gap-6">
+      <div className={cx("grid gap-6", modo === "plano" ? "grid-cols-1 xl:grid-cols-[1fr_360px]" : "grid-cols-[1fr_340px]")}>
         {/* palco */}
-        <div className="card dotgrid relative overflow-hidden bg-[#fdfcf9] p-4">
+        {/* no celular o plano mostra só a cascata: o mapa não cabe legível */}
+        <div className={cx("card dotgrid relative self-start overflow-hidden bg-[#fdfcf9] p-4", modo === "plano" && "hidden md:block")}>
+          {/* abaixo da largura mínima o mapa rola para o lado, sem espremer os cartões */}
+          <div className="scroll-thin overflow-x-auto">
           <SkillMap
             students={done}
             total={total}
-            pulse={ultimo ? STUDENT[ultimo] : null}
+            pulse={modo === "plano" ? null : ultimo ? STUDENT[ultimo] : null}
             selectedNode={node}
-            selectedStudent={aluno}
-            filtro={filtro}
+            selectedStudent={modo === "plano" ? null : aluno}
+            filtro={modo === "plano" ? "tudo" : filtro}
+            plano={
+              modo === "plano"
+                ? {
+                    estados: estadoDoMapa,
+                    desbloqueadas: passo >= 0 ? passos[passo].desbloqueia : [],
+                    aulaAtual: passos[passo]?.aula,
+                  }
+                : undefined
+            }
             onNode={(id) => {
+              if (modo === "plano") {
+                const i = passos.findIndex((p) => p.aula === id);
+                if (i >= 0) irPara(i);
+                return;
+              }
               setNode(id);
               setAluno(null);
             }}
           />
+          </div>
 
-          <Legend />
+          {modo === "plano" ? <LegendaPlano /> : <Legend />}
 
           <AnimatePresence>
             {!turmaIniciada && done.length < total && (
@@ -127,6 +215,32 @@ export default function Mapa() {
         </div>
 
         {/* painel */}
+        {modo === "plano" ? (
+          // sem .card aqui: os cartões das aulas já são superfícies (design.md: nada de cartão dentro de cartão)
+          <aside className="self-start">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Ordem das aulas</p>
+                <p className="mt-0.5 text-sm text-ink-soft">Cada lacuna é retomada dentro de uma aula do conteúdo atual.</p>
+              </div>
+              {passos.length > 0 && (
+                <Button
+                  variant="soft"
+                  className="min-h-11 shrink-0"
+                  onClick={() => (passo < passos.length - 1 ? irPara(passo + 1) : abrirPlano())}
+                >
+                  {passo < passos.length - 1 ? "Próxima aula" : "Ver de novo"}
+                </Button>
+              )}
+            </div>
+            {passos.length > 0 ? (
+              <CascataPlano plano={plano} passo={passo} onPasso={irPara} onRoteiro={setRoteiro} />
+            ) : (
+              <p className="py-8 text-center text-sm text-ink-faint">Nenhuma aula ainda.</p>
+            )}
+            <RoteiroAula plano={plano} indice={roteiro} students={done} onClose={() => setRoteiro(null)} />
+          </aside>
+        ) : (
         <aside className="flex flex-col gap-4">
           <AnimatePresence mode="wait">
             {node ? (
@@ -148,18 +262,19 @@ export default function Mapa() {
 
           {completo && (
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
-              <Link
-                href={`/avaliacao/${PROVA.id}/grupos`}
-                className="group flex items-center justify-between rounded-2xl bg-ink p-5 text-white shadow-lift"
+              <button
+                onClick={abrirPlano}
+                className="flex w-full items-center justify-between rounded-2xl bg-ink p-5 text-left text-white shadow-lift"
               >
                 <div>
-                  <p className="font-semibold">Formar grupos de recomposição</p>
-                  <p className="text-sm text-white/60">4 grupos por causa comum</p>
+                  <p className="font-semibold">Ver plano de aulas</p>
+                  <p className="text-sm text-white/60">Onde retomar cada lacuna dentro do conteúdo atual</p>
                 </div>
-              </Link>
+              </button>
             </motion.div>
           )}
         </aside>
+        )}
       </div>
     </div>
   );
@@ -298,6 +413,25 @@ function StudentList({
           </motion.button>
         ))}
       </div>
+    </div>
+  );
+}
+
+function LegendaPlano() {
+  const itens = [
+    { cor: "#fbe7e2", borda: "#d9412f66", nome: "Lacuna" },
+    { cor: "#e0f3e8", borda: "#e5e5e5", nome: "Retomada" },
+    { cor: "#f2f2f2", borda: "#e5e5e5", nome: "Bloqueada" },
+    { cor: "#ffffff", borda: "#e5e5e5", nome: "Liberada" },
+  ];
+  return (
+    <div className="absolute bottom-4 right-5 flex items-center gap-3 rounded-full bg-surface/80 px-3 py-1.5 text-[11px] text-ink-soft backdrop-blur">
+      {itens.map((i) => (
+        <span key={i.nome} className="flex items-center gap-1.5">
+          <span className="h-2.5 w-4 rounded-full border" style={{ background: i.cor, borderColor: i.borda }} />
+          {i.nome}
+        </span>
+      ))}
     </div>
   );
 }
