@@ -11,20 +11,22 @@ export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "
 dotenv.config({ path: path.join(RAIZ, ".env"), quiet: true });
 
 // ---------------------------------------------------------------------------
-// Featherless (API no formato da OpenAI)
+// OpenRouter (API no formato da OpenAI)
 // ---------------------------------------------------------------------------
-export const FEATHERLESS_BASE_URL = process.env.FEATHERLESS_BASE_URL ?? "https://api.featherless.ai/v1";
-export const FEATHERLESS_API_KEY = process.env.FEATHERLESS_API_KEY ?? "";
+export const OPENROUTER_BASE_URL = process.env.OPENROUTER_BASE_URL ?? "https://openrouter.ai/api/v1";
+export const OPENROUTER_API_KEY = process.env.OPENROUTER_API_KEY ?? "";
+/** Como o OpenRouter escolhe o provedor de cada modelo: "throughput" (o mais rápido), "latency" ou "price". */
+export const OPENROUTER_ORDENAR = process.env.DEGRAU_PROVEDOR_ORDEM ?? "throughput";
 
 // ---------------------------------------------------------------------------
-// Modelos (todos na Featherless)
+// Modelos (todos no OpenRouter — os mesmos que rodavam na Featherless)
 // ---------------------------------------------------------------------------
 /** Etapa 1 – ler a prova: transcrição literal + caixa de cada linha.
- *  Maior e mais novo multimodal da Featherless (features.image_input = true). */
-export const MODELO_VISAO = process.env.DEGRAU_MODELO_VISAO ?? "moonshotai/Kimi-K3.1-Pro";
+ *  Multimodal (aceita imagem). */
+export const MODELO_VISAO = process.env.DEGRAU_MODELO_VISAO ?? "moonshotai/kimi-k3.1-pro";
 
-/** Etapa 2b – explicar o erro e escolher o degrau. Maior modelo de texto da Featherless. */
-export const MODELO_RACIOCINIO = process.env.DEGRAU_MODELO_RACIOCINIO ?? "Qwen/Qwen3.8-2.4T-A95B";
+/** Etapa 2b – explicar o erro e escolher o degrau. Para algo mais rápido, teste DEGRAU_MODELO_RACIOCINIO=z-ai/glm-5.3. */
+export const MODELO_RACIOCINIO = process.env.DEGRAU_MODELO_RACIOCINIO ?? "qwen/qwen3.8-2.4t-a95b";
 
 /** Plano de aulas – escreve o roteiro de cada aula da cascata. Mesmo modelo de raciocínio por padrão. */
 export const MODELO_PLANO = process.env.DEGRAU_MODELO_PLANO ?? MODELO_RACIOCINIO;
@@ -44,10 +46,10 @@ export const MODELO_VOZ = process.env.DEGRAU_MODELO_VOZ ?? "hexgrad/Kokoro-82M";
 
 /** Alternativas para comparar no teste de visão (npm run testar-visao). */
 export const CANDIDATOS_VISAO = [
-  "moonshotai/Kimi-K3.1-Pro",
-  "moonshotai/Kimi-K3",
-  "Qwen/Qwen3.8-27B",
-  "google/gemma-4-31B-it",
+  "moonshotai/kimi-k3.1-pro",
+  "google/gemini-3.8-flash",
+  "z-ai/glm-5.3-flashx",
+  "qwen/qwen3.8-27b",
 ];
 
 // ---------------------------------------------------------------------------

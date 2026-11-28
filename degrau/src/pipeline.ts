@@ -80,7 +80,7 @@ export async function corrigirProva(foto: string | Buffer, id: string, aluno?: s
 }
 
 /**
- * Quando a correção falha (ex.: sem FEATHERLESS_API_KEY), a foto ainda entra na plataforma:
+ * Quando a correção falha (ex.: sem OPENROUTER_API_KEY), a foto ainda entra na plataforma:
  * salva a imagem preparada e uma prova vazia marcada como pendente, para corrigir depois.
  */
 export async function provaPendente(foto: string | Buffer, id: string, aluno: string | undefined, motivo: string) {

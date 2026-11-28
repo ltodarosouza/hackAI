@@ -211,7 +211,7 @@ async function imagemLocal(arquivo: string) {
  */
 let filaDoAgente: Promise<void> = Promise.resolve();
 
-/** Uma prova por vez nesta instância: a Featherless limita chamadas simultâneas. */
+/** Uma prova por vez nesta instância: herança da Featherless, que limitava chamadas simultâneas. */
 function rodarCorrecao(base: CorrecaoProva, paginas: Pagina[]) {
   const vez = filaDoAgente.then(() => corrigirESalvar(base, paginas));
   filaDoAgente = vez.catch(() => {});
@@ -379,7 +379,7 @@ function rotaDeAgente<P, R>(opcoes: {
       if (e instanceof ErroRespostaIA) console.error(`[${opcoes.nome}] ${e.name}: ${e.motivo}`);
       else console.error(e);
       const mensagem = (e as Error).message;
-      return c.json({ erro: mensagem.includes("FEATHERLESS_API_KEY") ? mensagem : `Não consegui montar o ${opcoes.oQue}: ` + mensagem }, 500);
+      return c.json({ erro: mensagem.includes("OPENROUTER_API_KEY") ? mensagem : `Não consegui montar o ${opcoes.oQue}: ` + mensagem }, 500);
     }
   };
 }

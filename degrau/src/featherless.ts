@@ -1,15 +1,15 @@
-/** Cliente da Featherless (API no formato da OpenAI) e utilitários de JSON. */
+/** Cliente do OpenRouter (API no formato da OpenAI) e utilitários de JSON. */
 import fs from "node:fs/promises";
 import OpenAI from "openai";
 import { jsonrepair } from "jsonrepair";
-import { FEATHERLESS_API_KEY, FEATHERLESS_BASE_URL } from "./config.ts";
+import { OPENROUTER_API_KEY, OPENROUTER_BASE_URL, OPENROUTER_ORDENAR } from "./config.ts";
 
 let _cliente: OpenAI | null = null;
 
 export function cliente(): OpenAI {
   if (!_cliente) {
-    if (!FEATHERLESS_API_KEY) throw new Error("Defina FEATHERLESS_API_KEY no arquivo .env (veja .env.example).");
-    _cliente = new OpenAI({ baseURL: FEATHERLESS_BASE_URL, apiKey: FEATHERLESS_API_KEY });
+    if (!OPENROUTER_API_KEY) throw new Error("Defina OPENROUTER_API_KEY no arquivo .env (veja .env.example).");
+    _cliente = new OpenAI({ baseURL: OPENROUTER_BASE_URL, apiKey: OPENROUTER_API_KEY });
   }
   return _cliente;
 }
@@ -62,8 +62,10 @@ export async function conversar(
     ],
     ...(opcoes.json ? { response_format: { type: "json_object" as const } } : {}),
     // O raciocínio conta dentro de max_tokens: sem limite, ele pode comer a resposta toda.
-    ...(opcoes.raciocinio ? { reasoning_effort: opcoes.raciocinio } : {}),
-  });
+    ...(opcoes.raciocinio ? { reasoning: { effort: opcoes.raciocinio } } : {}),
+    // OpenRouter: o provedor mais rápido do modelo, com fallback automático; só provedores que aceitam os parâmetros enviados.
+    provider: { sort: OPENROUTER_ORDENAR, require_parameters: true },
+  } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming);
   return lerEscolha(resp);
 }
 
