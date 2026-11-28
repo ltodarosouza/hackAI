@@ -33,29 +33,29 @@ function Workspace({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="no-print sticky top-0 z-30 border-b border-line bg-paper/85 px-10 pb-0 pt-5 backdrop-blur-md">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
+      <header className="no-print sticky top-0 z-30 border-b border-line bg-paper/85 px-4 pb-0 pt-4 md:px-10 md:pt-5 backdrop-blur-md">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-3 md:gap-4">
             <Link
               href="/"
-              className="grid h-9 w-9 place-items-center rounded-full border border-line bg-surface text-ink-soft hover:text-ink"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-line bg-surface text-ink-soft hover:text-ink"
             >
               <ChevronLeft size={18} />
             </Link>
-            <div>
-              <p className="text-xs text-ink-faint">
+            <div className="min-w-0">
+              <p className="truncate text-xs text-ink-faint">
                 Turma {PROVA.turma} · {PROVA.data}
               </p>
-              <h1 className="font-display text-xl font-medium tracking-tight">{PROVA.titulo}</h1>
+              <h1 className="truncate font-display text-lg font-medium tracking-tight md:text-xl">{PROVA.titulo}</h1>
             </div>
           </div>
-          <div className="flex items-center gap-5 text-sm">
-            <Meter label="recebidas" value={recebidas} total={STUDENTS.length} color="#2456d6" />
-            <Meter label="corrigidas" value={prontos.length} total={STUDENTS.length} color="#2f9e63" />
+          <div className="hidden items-center gap-5 text-sm md:flex">
+            <Meter label="recebidas" value={recebidas} total={STUDENTS.length} color="#2b3a8c" />
+            <Meter label="corrigidas" value={prontos.length} total={STUDENTS.length} color="#4f9474" />
           </div>
         </div>
 
-        <nav className="mt-4 flex gap-1">
+        <nav className="scroll-thin -mx-4 mt-3 flex gap-1 overflow-x-auto px-4 md:mx-0 md:mt-4 md:px-0">
           {TABS.map((t, i) => {
             const active = i === ativo;
             const done = i < ativo;
@@ -64,7 +64,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
                 key={t.slug}
                 href={`/avaliacao/${PROVA.id}/${t.slug}`}
                 className={cx(
-                  "relative flex items-center gap-2 px-4 pb-3.5 pt-2 text-sm font-medium transition-colors",
+                  "relative flex shrink-0 items-center gap-2 whitespace-nowrap px-3 pb-3.5 pt-2 text-sm font-medium transition-colors md:px-4",
                   active ? "text-ink" : "text-ink-soft hover:text-ink",
                 )}
               >
@@ -76,7 +76,7 @@ function Workspace({ children }: { children: React.ReactNode }) {
                 >
                   {i + 1}
                 </span>
-                <t.icon size={16} className="opacity-70" />
+                <t.icon size={16} className="hidden opacity-70 sm:block" />
                 {t.label}
                 {t.slug === "mapa" && prontos.length > 0 && prontos.length < STUDENTS.length && (
                   <span className="ml-1 flex items-center gap-1 rounded-full bg-pen-soft px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-pen">
