@@ -257,7 +257,7 @@ export const STUDENT = Object.fromEntries(STUDENTS.map((a) => [a.id, a])) as Rec
 export type RosterEntry = { id: string; nome: string; iniciais: string; cor: string };
 
 /** alunos que fizeram provas anteriores mas NÃO entregaram esta */
-const AUSENTES = ["Rafael Dias"];
+const AUSENTES = ["Rafael Dias", "Henrique Alves", "Lucas Ferreira", "Sofia Andrade"];
 
 /** todos os alunos que a turma já conhece, em ordem alfabética */
 export const TURMA_ROSTER: RosterEntry[] = [...ROSTER.map(([n]) => n), ...AUSENTES].map((nome, i) => {
