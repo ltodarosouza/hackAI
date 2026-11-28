@@ -6,11 +6,11 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
-import { Camera, Plus, Smartphone, Upload } from "lucide-react";
+import { ArrowRight, Camera, Plus, Smartphone, Upload } from "lucide-react";
 import { PROVA } from "@/lib/data";
 import { alunosDaTurma, useConta } from "@/lib/conta";
 import { guardarFotosPendentes } from "@/lib/api";
-import { corDaTurma, rotaProvaDemo } from "@/lib/rotas";
+import { corDaTurma, rotaProvaDemo, rotaTurma } from "@/lib/rotas";
 import { useCaptureUrl, useIsMobile } from "@/lib/use-mobile";
 import { Modal } from "./modal";
 import { Button, cx } from "./ui";
@@ -67,6 +67,14 @@ function NovaAvaliacaoModal({ open, onClose, turmaId }: { open: boolean; onClose
   };
 
   const continuar = () => {
+    // sem turma fixa (veio do Início ou da Captura): leva para as provas da turma escolhida,
+    // onde o professor vê os alunos e envia a prova de cada um
+    if (!turmaId) {
+      if (!turma) return;
+      fechar();
+      router.push(rotaTurma(turma));
+      return;
+    }
     if (mobile) {
       fechar();
       router.push(`/capturar/${PROVA.id}`);
@@ -82,17 +90,21 @@ function NovaAvaliacaoModal({ open, onClose, turmaId }: { open: boolean; onClose
             {turmaId ? `Provas da ${nomeTurma}` : "De qual turma são as provas?"}
           </h2>
           <p className="mt-1.5 text-sm text-ink-soft">
-            Você vai fotografar a prova que cada aluno fez. Uma foto por aluno; a gente reconhece o nome na folha.
+            {turmaId
+              ? "Você vai fotografar a prova que cada aluno fez. Uma foto por aluno; a gente reconhece o nome na folha."
+              : "Escolha a turma. Lá você vê os alunos e envia a prova de cada um."}
           </p>
 
-          <label className="mt-6 block text-sm font-medium">
-            Qual prova os alunos fizeram?
-            <input
-              value={titulo}
-              onChange={(e) => setTitulo(e.target.value)}
-              className="mt-1.5 w-full rounded-2xl border border-line bg-paper px-3.5 py-2.5 text-sm outline-none focus:border-brand"
-            />
-          </label>
+          {turmaId && (
+            <label className="mt-6 block text-sm font-medium">
+              Qual prova os alunos fizeram?
+              <input
+                value={titulo}
+                onChange={(e) => setTitulo(e.target.value)}
+                className="mt-1.5 w-full rounded-2xl border border-line bg-paper px-3.5 py-2.5 text-sm outline-none focus:border-brand"
+              />
+            </label>
+          )}
 
           <p className="mt-5 text-sm font-medium">Turma</p>
           {turmaId ? (
@@ -122,7 +134,11 @@ function NovaAvaliacaoModal({ open, onClose, turmaId }: { open: boolean; onClose
           )}
 
           <Button variant="primary" onClick={continuar} className="mt-7 w-full justify-center py-3">
-            {mobile ? (
+            {!turmaId ? (
+              <>
+                Ir para as provas da {nomeTurma} <ArrowRight size={17} />
+              </>
+            ) : mobile ? (
               <>
                 <Camera size={17} /> Abrir câmera e fotografar
               </>
