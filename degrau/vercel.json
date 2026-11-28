@@ -1,7 +1,13 @@
 {
   "functions": {
-    "src/app.ts": {
+    "api/**/*.ts": {
       "maxDuration": 300
     }
-  }
+  },
+  "rewrites": [
+    {
+      "source": "/resultados/:arquivo",
+      "destination": "/api/resultados/:arquivo"
+    }
+  ]
 }
