@@ -6,7 +6,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { Camera, Check, CircleSlash, Loader2, Minus, X } from "lucide-react";
 import { useDemo, type ExamStatus } from "@/lib/demo-store";
-import { PROVA, SKILL, STUDENT, TURMA_ROSTER, serieLabel, type Student } from "@/lib/data";
+import { SKILL, STUDENT, TURMA_ROSTER, serieLabel, type Student } from "@/lib/data";
 import { CorrecaoAoVivo } from "@/components/correcao-ao-vivo";
 import type { CorrecaoProva } from "@/lib/api";
 import { ExamPaper } from "@/components/exam-paper";
@@ -23,6 +23,7 @@ function Correcao() {
   const router = useRouter();
   const { envios, status, reais, demos, corrigindoId, loteAtivo, corrigirProva, corrigirTurma, erroEnvio } = useDemo();
   const [hoverQ, setHoverQ] = useState<number | null>(null);
+  const [replayAtivo, setReplayAtivo] = useState(false);
   const query = params.get("aluno");
   const envioPorQuery = envios.find((e) => e.id === query || e.aluno.id === query);
   /** simulados que ainda não ganharam uma prova real */
@@ -104,6 +105,7 @@ function Correcao() {
                 nome={selecionado.aluno.nome}
                 highlightQ={hoverQ}
                 onHoverQ={setHoverQ}
+                onReplay={setReplayAtivo}
               />
             </>
           ) : simuladoAtivo ? (
@@ -137,9 +139,9 @@ function Correcao() {
               <Button onClick={() => void corrigirProva(selecionado.id)}>Corrigir de novo</Button>
             </div>
           )}
-          {selecionado && (faseAtual === "lendo" || faseAtual === "corrigindo") && <AndamentoAoVivo correcao={selecionado.correcao} hoverQ={hoverQ} onHoverQ={setHoverQ} />}
+          {selecionado && (faseAtual === "lendo" || faseAtual === "corrigindo" || (faseAtual === "pronta" && replayAtivo)) && <AndamentoAoVivo correcao={selecionado.correcao} hoverQ={hoverQ} onHoverQ={setHoverQ} replay={replayAtivo && faseAtual === "pronta"} />}
           <AnimatePresence mode="wait">
-            {selecionado && faseAtual === "pronta" && reais[selecionado.aluno.id] ? (
+            {selecionado && faseAtual === "pronta" && !replayAtivo && reais[selecionado.aluno.id] ? (
               <motion.div key={selecionado.id} initial={{ opacity: 0, x: 12 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -12 }} transition={spring} className="flex flex-col gap-6">
                 <CorrecaoModelo st={reais[selecionado.aluno.id]} hoverQ={hoverQ} onHoverQ={setHoverQ} />
                 {reais[selecionado.aluno.id].respostas.some((r) => r.status === "errada") && <div><p className="mb-3 text-sm font-semibold text-ink">Por que errou</p><StackTrace st={reais[selecionado.aluno.id]} highlightQ={hoverQ} onHoverQ={setHoverQ} /></div>}
@@ -170,14 +172,14 @@ function rotulo(st: ExamStatus, pendente: boolean) {
 }
 
 /** Painel enquanto o agente corrige: cada questão aparece conforme é lida e conferida. */
-function AndamentoAoVivo({ correcao, hoverQ, onHoverQ }: { correcao: CorrecaoProva; hoverQ: number | null; onHoverQ: (q: number | null) => void }) {
+function AndamentoAoVivo({ correcao, hoverQ, onHoverQ, replay = false }: { correcao: CorrecaoProva; hoverQ: number | null; onHoverQ: (q: number | null) => void; replay?: boolean }) {
   const questoes = correcao.leitura.questoes;
   const paginas = correcao.paginas?.length ?? 1;
   return (
     <div className="card mb-4 overflow-hidden">
       <div className="border-b border-line px-5 py-4">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Correção ao vivo</p>
-        <p className="mt-0.5 inline-flex items-center gap-2 text-sm text-ink-soft" role="status"><Loader2 size={14} className="animate-spin" /> {correcao.andamento ?? "Corrigindo"}…</p>
+        <p className="mt-0.5 inline-flex items-center gap-2 text-sm text-ink-soft" role="status"><Loader2 size={14} className="animate-spin" /> {replay ? "Lendo a prova e conferindo as questões" : correcao.andamento ?? "Corrigindo"}…</p>
         <p className="mt-1 text-xs text-ink-faint">Cada prova leva até uns 5 minutos para ser corrigida. Não travou: o agente está trabalhando.</p>
       </div>
       {questoes.length === 0 ? (
