@@ -27,7 +27,7 @@ export function Sidebar() {
   const path = usePathname();
   const nav = [
     { href: "/", label: "Início", icon: Home },
-    { href: `/avaliacao/${PROVA.id}/captura`, label: "Avaliações", icon: BookOpen, match: "/avaliacao" },
+    { href: "/avaliacoes", label: "Avaliações", icon: BookOpen, match: "/avaliacao" },
     { href: "#", label: "Alunos", icon: Users },
   ];
 

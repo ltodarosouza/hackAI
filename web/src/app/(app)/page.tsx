@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowRight, Camera, ChevronRight, Plus } from "lucide-react";
-import { ANTERIORES, PROGRESSO, PROVA, TURMAS } from "@/lib/data";
-import { SegmentedBar, cx, softSpring } from "@/components/ui";
+import { ArrowRight, Camera } from "lucide-react";
+import { PENDENTES, PROVA } from "@/lib/data";
+import { SegmentedBar, softSpring } from "@/components/ui";
+
+const MAX_VISIVEIS = 6;
 
 const fadeUp = {
   hidden: { opacity: 0, y: 14 },
@@ -13,12 +14,11 @@ const fadeUp = {
 };
 
 export default function Inicio() {
-  const [turma, setTurma] = useState("todas");
-  const anteriores = ANTERIORES.filter((a) => turma === "todas" || a.turma === turma);
+  const visiveis = PENDENTES.slice(0, MAX_VISIVEIS);
   const base = `/avaliacao/${PROVA.id}`;
 
   return (
-    <div className="mx-auto max-w-[920px] px-10 py-10">
+    <div className="mx-auto max-w-[1200px] px-10 py-10">
       <motion.header initial="hidden" animate="show" custom={0} variants={fadeUp} className="mb-8">
         <p className="text-sm text-ink-faint">Sexta-feira, 28 de novembro</p>
         <h1 className="font-display text-3xl font-medium tracking-tight">
@@ -42,111 +42,89 @@ export default function Inicio() {
         </h1>
       </motion.header>
 
-      {/* ação principal */}
+      {/* ação principal: sempre no mesmo lugar, não depende de quantas provas existem */}
       <motion.div initial="hidden" animate="show" custom={1} variants={fadeUp}>
         <Link href={`${base}/captura`} className="group block">
           <motion.div
             whileHover={{ y: -2 }}
             transition={softSpring}
-            className="flex items-center gap-5 rounded-3xl bg-ink p-7 text-white shadow-lift"
+            className="card flex items-center gap-5 p-6"
           >
-            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/12">
-              <Plus size={28} />
+            <span className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-paper-deep text-ink">
+              <Camera size={26} />
             </span>
             <div className="flex-1">
               <p className="font-display text-2xl font-medium">Nova correção</p>
-              <p className="text-sm text-white/65">Escolha a turma e fotografe as provas pelo celular.</p>
+              <p className="text-base text-ink-soft">Escolha a turma e fotografe as provas pelo celular.</p>
             </div>
-            <Camera size={22} className="text-white/50" />
-            <ArrowRight size={20} className="transition-transform group-hover:translate-x-1" />
+            <span className="inline-flex min-h-12 items-center gap-2 rounded-full bg-ink px-6 text-base font-semibold text-white">
+              Começar <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
+            </span>
           </motion.div>
         </Link>
       </motion.div>
 
-      {/* continuar de onde parou: só turma, prova, data, fotos tiradas e revisadas */}
-      <motion.section initial="hidden" animate="show" custom={2} variants={fadeUp} className="mt-10">
-        <h2 className="mb-3 font-display text-xl font-medium">Continuar de onde parou</h2>
-        <div className="card p-6">
-          <div className="flex items-center justify-between gap-6">
-            <div className="min-w-0">
-              <p className="font-display text-3xl font-medium tracking-tight">Turma {PROVA.turma}</p>
-              <p className="mt-0.5 text-base text-ink-soft">
-                {PROVA.titulo} · <span className="text-ink-faint">{PROVA.data}</span>
-              </p>
-            </div>
-            <Link
-              href={`${base}/correcao`}
-              className="inline-flex min-h-12 shrink-0 items-center gap-2 rounded-full bg-brand-soft px-6 text-base font-semibold text-brand hover:bg-[#dde2f5]"
-            >
-              Continuar revisão <ArrowRight size={18} />
-            </Link>
+      {/* continuar de onde parou: grade responsiva, um cartão por prova pendente */}
+      {PENDENTES.length > 0 && (
+        <motion.section initial="hidden" animate="show" custom={2} variants={fadeUp} className="mt-10">
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="font-display text-xl font-medium">Continuar de onde parou</h2>
+            <span className="text-sm text-ink-faint">
+              {PENDENTES.length} {PENDENTES.length === 1 ? "prova" : "provas"}
+            </span>
           </div>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(300px,1fr))] gap-4">
+            {visiveis.map((p) => (
+              <div key={p.id} className="card flex flex-col p-6">
+                <p className="font-display text-2xl font-medium tracking-tight">Turma {p.turma}</p>
+                <p className="mt-0.5 text-base text-ink-soft">
+                  {p.titulo} · <span className="text-ink-faint">{p.data}</span>
+                </p>
 
-          <div className="mt-6">
-            <SegmentedBar
-              total={PROGRESSO.alunos}
-              label={`${PROGRESSO.revisadas} corrigidas, ${PROGRESSO.capturadas} fotos batidas, de ${PROGRESSO.alunos} alunos`}
-              segments={[
-                { value: PROGRESSO.revisadas, color: "#4f9474" },
-                { value: PROGRESSO.capturadas - PROGRESSO.revisadas, color: "#d99a2b" },
-              ]}
-            />
-            <ul className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-base">
-              {[
-                { cor: "#ddd5c4", nome: "Total de alunos", n: PROGRESSO.alunos },
-                { cor: "#d99a2b", nome: "Fotos batidas", n: PROGRESSO.capturadas },
-                { cor: "#4f9474", nome: "Corrigidas", n: PROGRESSO.revisadas },
-              ].map((l) => (
-                <li key={l.nome} className="flex items-center gap-2.5">
-                  <span className="h-3 w-3 rounded-full" style={{ background: l.cor }} />
-                  <span className="whitespace-nowrap text-ink-soft">{l.nome}</span>
-                  <span className="font-semibold tabular-nums">{l.n}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </motion.section>
+                <div className="mt-5">
+                  <SegmentedBar
+                    total={p.alunos}
+                    label={`${p.revisadas} corrigidas, ${p.capturadas} fotos batidas, de ${p.alunos} alunos`}
+                    segments={[
+                      { value: p.revisadas, color: "#4f9474" },
+                      { value: p.capturadas - p.revisadas, color: "#d99a2b" },
+                    ]}
+                  />
+                  <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-soft">
+                    <li className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full bg-sage" />
+                      <span className="font-semibold tabular-nums text-ink">{p.revisadas}</span> corrigidas
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full bg-amber" />
+                      <span className="font-semibold tabular-nums text-ink">{p.capturadas}</span> fotos
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <span className="h-2.5 w-2.5 rounded-full bg-line-strong" />
+                      <span className="font-semibold tabular-nums text-ink">{p.alunos}</span> alunos
+                    </li>
+                  </ul>
+                </div>
 
-      {/* anteriores */}
-      <motion.section initial="hidden" animate="show" custom={3} variants={fadeUp} className="mt-10">
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className="font-display text-xl font-medium">Avaliações anteriores</h2>
-          <div className="flex gap-1">
-            {[{ id: "todas", nome: "Todas" }, ...TURMAS].map((t) => {
-              const val = t.id === "todas" ? "todas" : t.nome;
-              return (
-                <button
-                  key={t.id}
-                  onClick={() => setTurma(val)}
-                  className={cx(
-                    "rounded-full px-3 py-1 text-xs font-medium transition-colors",
-                    turma === val ? "bg-ink text-white" : "text-ink-soft hover:bg-paper-deep",
-                  )}
-                >
-                  {t.nome}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="card divide-y divide-line overflow-hidden">
-          {anteriores.length === 0 && <p className="p-5 text-sm text-ink-faint">Nenhuma avaliação para esta turma.</p>}
-          {anteriores.map((a) => (
-            <div key={a.id} className="flex items-center gap-4 px-5 py-3.5 hover:bg-paper-deep/50">
-              <span className="w-12 font-display text-lg font-medium">{a.turma}</span>
-              <div className="flex-1">
-                <p className="text-sm font-medium">{a.titulo}</p>
-                <p className="text-xs text-ink-faint">{a.data}</p>
+                <div className="mt-6 flex items-center justify-between gap-3">
+                  <span className="text-sm text-ink-faint">Faltam {p.alunos - p.revisadas}</span>
+                  <Link
+                    href={`${base}/correcao`}
+                    className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-soft px-5 text-sm font-semibold text-brand hover:bg-[#dde2f5]"
+                  >
+                    Continuar <ArrowRight size={16} />
+                  </Link>
+                </div>
               </div>
-              <span className="rounded-full bg-sage-soft px-2.5 py-0.5 text-xs font-medium text-sage">Concluída</span>
-              <span className="flex items-center gap-0.5 text-sm font-medium text-ink-soft">
-                Ver mapa <ChevronRight size={15} />
-              </span>
-            </div>
-          ))}
-        </div>
-      </motion.section>
+            ))}
+          </div>
+          {PENDENTES.length > MAX_VISIVEIS && (
+            <Link href="/avaliacoes" className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-ink-soft hover:text-ink">
+              Ver todas <ArrowRight size={14} />
+            </Link>
+          )}
+        </motion.section>
+      )}
     </div>
   );
 }

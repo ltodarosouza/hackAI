@@ -346,6 +346,24 @@ export const TURMAS = [
 /** progresso da prova atual (mock): total de alunos da turma, fotos batidas e provas corrigidas e revisadas */
 export const PROGRESSO = { alunos: 16, capturadas: 15, revisadas: 6 };
 
+export type Pendente = {
+  id: string;
+  turma: string;
+  titulo: string;
+  data: string;
+  alunos: number;
+  capturadas: number;
+  revisadas: number;
+};
+
+/** correções ainda não terminadas (mock), da mais recente para a mais antiga; só a primeira tem dados reais na demo */
+export const PENDENTES: Pendente[] = [
+  { id: PROVA.id, turma: PROVA.turma, titulo: "Prova 3", data: "26 nov", ...PROGRESSO },
+  { id: "prova-3-2a", turma: "2º A", titulo: "Prova 3", data: "25 nov", alunos: 31, capturadas: 30, revisadas: 25 },
+  { id: "prova-4-1c", turma: "1º C", titulo: "Prova 4", data: "22 nov", alunos: 28, capturadas: 20, revisadas: 3 },
+  { id: "diag-3a", turma: "3º A", titulo: "Diagnóstica", data: "20 nov", alunos: 29, capturadas: 10, revisadas: 0 },
+];
+
 export type Avaliacao = {
   id: string;
   titulo: string;
