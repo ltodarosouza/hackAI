@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Sparkles, X } from "lucide-react";
+import { Sparkles, X } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
 import { PROVA, SKILL, STUDENT, STUDENTS, heatOf, serieLabel, type Student } from "@/lib/data";
 import { SkillMap } from "@/components/skill-map";
@@ -150,13 +150,12 @@ export default function Mapa() {
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.6 }}>
               <Link
                 href={`/avaliacao/${PROVA.id}/grupos`}
-                className="group flex items-center justify-between rounded-[20px] bg-ink p-5 text-white shadow-lift"
+                className="group flex items-center justify-between rounded-2xl bg-ink p-5 text-white shadow-lift"
               >
                 <div>
                   <p className="font-semibold">Formar grupos de recomposição</p>
                   <p className="text-sm text-white/60">4 grupos por causa comum</p>
                 </div>
-                <ArrowRight className="transition-transform group-hover:translate-x-1" />
               </Link>
             </motion.div>
           )}

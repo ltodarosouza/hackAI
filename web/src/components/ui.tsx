@@ -33,7 +33,7 @@ export function Bncc({ code, className }: { code: string; className?: string }) 
   return (
     <span
       className={cx(
-        "rounded-md bg-paper-deep px-1.5 py-0.5 font-mono text-[11px] tracking-tight text-ink-soft",
+        "rounded-xl bg-paper-deep px-1.5 py-0.5 font-mono text-[11px] tracking-tight text-ink-soft",
         className,
       )}
     >
@@ -47,7 +47,7 @@ export function SkillChip({ id, tone = "pen" }: { id: string; tone?: "pen" | "in
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium",
+        "inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-xs font-medium",
         tone === "pen" ? "bg-pen-soft text-pen" : "bg-paper-deep text-ink-soft",
       )}
     >
@@ -66,13 +66,12 @@ export function Button({
 }: React.ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "ghost" | "soft" }) {
   return (
     <motion.button
-      whileHover={{ y: -1 }}
-      whileTap={{ scale: 0.97 }}
+      whileTap={{ scale: 0.98 }}
       transition={spring}
       className={cx(
         "inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold transition-colors",
-        variant === "primary" && "bg-ink text-white shadow-lift hover:bg-brand",
-        variant === "soft" && "bg-brand-soft text-brand hover:bg-[#dde2f5]",
+        variant === "primary" && "bg-ink text-white shadow-lift hover:bg-[#2a2a2a]",
+        variant === "soft" && "bg-paper-deep text-ink hover:bg-line",
         variant === "ghost" && "text-ink-soft hover:bg-paper-deep hover:text-ink",
         className,
       )}
@@ -84,11 +83,11 @@ export function Button({
 }
 
 const STATUS_META: Record<ExamStatus, { label: string; color: string; p: number }> = {
-  aguardando: { label: "Aguardando foto", color: "#c9c2b2", p: 0 },
-  recebida: { label: "Recebida", color: "#9399ad", p: 0.15 },
-  lendo: { label: "Lendo raciocínio", color: "#2b3a8c", p: 0.5 },
-  corrigindo: { label: "Diagnosticando", color: "#d99a2b", p: 0.8 },
-  pronta: { label: "Corrigida", color: "#4f9474", p: 1 },
+  aguardando: { label: "Aguardando foto", color: "#c4c4c4", p: 0 },
+  recebida: { label: "Recebida", color: "#8a8a8a", p: 0.15 },
+  lendo: { label: "Lendo raciocínio", color: "#2456d6", p: 0.5 },
+  corrigindo: { label: "Diagnosticando", color: "#e6b012", p: 0.8 },
+  pronta: { label: "Corrigida", color: "#2f9e63", p: 1 },
 };
 
 export const statusMeta = (s: ExamStatus) => STATUS_META[s];
@@ -118,7 +117,7 @@ export function StatusRing({ status, size = 40, children }: { status: ExamStatus
       </svg>
       {busy && (
         <motion.span
-          className="absolute inset-0 rounded-full"
+          className="absolute inset-0 rounded-xl"
           style={{ boxShadow: `0 0 0 0 ${m.color}` }}
           animate={{ boxShadow: [`0 0 0 0 ${m.color}55`, `0 0 0 8px ${m.color}00`] }}
           transition={{ duration: 1.1, repeat: Infinity }}
@@ -126,6 +125,33 @@ export function StatusRing({ status, size = 40, children }: { status: ExamStatus
       )}
       {children}
     </span>
+  );
+}
+
+/** barra segmentada horizontal (estilo "janela de contexto"). Os segmentos preenchem em ordem; o que sobra fica no trilho cinza. */
+export function SegmentedBar({
+  total,
+  segments,
+  label,
+}: {
+  total: number;
+  /** em ordem de preenchimento; cada value é a quantidade daquele segmento */
+  segments: { value: number; color: string }[];
+  label: string;
+}) {
+  return (
+    <div role="img" aria-label={label} className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-[#e2e2e2]">
+      {segments.map((sg, i) => (
+        <motion.div
+          key={i}
+          className="h-full origin-left"
+          style={{ background: sg.color }}
+          initial={{ width: 0 }}
+          animate={{ width: `${total > 0 ? (Math.min(sg.value, total) / total) * 100 : 0}%` }}
+          transition={{ ...softSpring, delay: 0.3 + i * 0.1 }}
+        />
+      ))}
+    </div>
   );
 }
 

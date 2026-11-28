@@ -101,7 +101,7 @@ function QuestionBlock({
         <b>{q.n})</b> {q.enunciado}
       </p>
 
-      <div className="relative mt-1.5 min-h-[64px] rounded-md border border-dashed border-ink/20 px-4 py-2">
+      <div className="relative mt-1.5 min-h-[64px] rounded-xl border border-dashed border-ink/20 px-4 py-2">
         {r.status === "branco" ? (
           <p className="py-3 text-xs italic text-ink-faint/70">(em branco)</p>
         ) : (
@@ -176,7 +176,7 @@ function PenCheck({ delay }: { delay: number }) {
       <motion.path
         d="M 4 22 L 16 34 L 44 4"
         fill="none"
-        stroke="#4f9474"
+        stroke="#2f9e63"
         strokeWidth={4}
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -250,7 +250,7 @@ function FakeQr() {
 /** miniatura para a grade de captura */
 export function ExamThumb({ st, corrigida }: { st: Student; corrigida: boolean }) {
   return (
-    <div className="ruled relative aspect-[3/4] w-full overflow-hidden rounded-[4px] p-2.5" style={{ boxShadow: "0 1px 2px rgb(27 35 64 / .1), 0 6px 14px -8px rgb(27 35 64 / .3)" }}>
+    <div className="ruled relative aspect-[3/4] w-full overflow-hidden rounded-[4px] p-2.5" style={{ boxShadow: "0 1px 2px rgb(10 10 10 / .1), 0 6px 14px -8px rgb(10 10 10 / .3)" }}>
       <div className="mb-1.5 h-1 w-2/3 rounded bg-ink/60" />
       <p className="mb-1 truncate font-hand text-[13px] leading-none" style={{ color: PENCIL }}>
         {st.nome}

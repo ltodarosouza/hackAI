@@ -369,6 +369,44 @@ export const TURMAS = [
   { id: "1c", nome: "1º C", alunos: 28, turno: "Tarde", ultima: "Prova 3 — Conjuntos", ativa: false },
 ];
 
+/** progresso da prova atual (mock): total de alunos da turma, fotos batidas e provas corrigidas e revisadas */
+export const PROGRESSO = { alunos: 16, capturadas: 15, revisadas: 6 };
+
+export type Pendente = {
+  id: string;
+  turma: string;
+  titulo: string;
+  data: string;
+  alunos: number;
+  capturadas: number;
+  revisadas: number;
+};
+
+/** correções ainda não terminadas (mock), da mais recente para a mais antiga; só a primeira tem dados reais na demo */
+export const PENDENTES: Pendente[] = [
+  { id: PROVA.id, turma: PROVA.turma, titulo: "Prova 3", data: "26 nov", ...PROGRESSO },
+  { id: "prova-3-2a", turma: "2º A", titulo: "Prova 3", data: "25 nov", alunos: 31, capturadas: 30, revisadas: 25 },
+  { id: "prova-4-1c", turma: "1º C", titulo: "Prova 4", data: "22 nov", alunos: 28, capturadas: 20, revisadas: 3 },
+  { id: "diag-3a", turma: "3º A", titulo: "Diagnóstica", data: "20 nov", alunos: 29, capturadas: 10, revisadas: 0 },
+];
+
+export type Avaliacao = {
+  id: string;
+  titulo: string;
+  turma: string;
+  data: string;
+  /** destino do atalho; só a prova atual existe na demo */
+  href?: string;
+};
+
+/** avaliações já concluídas (mock) */
+export const ANTERIORES: Avaliacao[] = [
+  { id: "prova-2b", titulo: "Prova 2 — Funções afins", turma: "2º B", data: "29 out 2026" },
+  { id: "prova-2a", titulo: "Prova 2 — Funções afins", turma: "2º A", data: "28 out 2026" },
+  { id: "prova-1c", titulo: "Prova 3 — Conjuntos", turma: "1º C", data: "21 out 2026" },
+  { id: "diag-2b", titulo: "Diagnóstica — Frações", turma: "2º B", data: "12 ago 2026" },
+];
+
 /* --------------------------- Helpers --------------------------- */
 
 export const serieLabel = (sr: Serie) => (sr === "EM" ? "Ensino Médio" : `${sr} ano`);

@@ -123,7 +123,7 @@ function NovaTurmaModal({ open, onClose }: { open: boolean; onClose: () => void 
             <input
               value={nome}
               onChange={(e) => setNome(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm outline-none focus:border-brand"
+              className="mt-1.5 w-full rounded-2xl border border-line bg-paper px-3.5 py-2.5 text-sm outline-none focus:border-brand"
             />
           </label>
 
@@ -140,7 +140,7 @@ function NovaTurmaModal({ open, onClose }: { open: boolean; onClose: () => void 
                 <input
                   value={a}
                   onChange={(e) => setAlunos((l) => l.map((x, j) => (j === i ? e.target.value : x)))}
-                  className="flex-1 rounded-lg bg-transparent px-2 py-1 text-sm outline-none focus:bg-paper"
+                  className="flex-1 rounded-xl bg-transparent px-2 py-1 text-sm outline-none focus:bg-paper"
                 />
               </motion.div>
             ))}

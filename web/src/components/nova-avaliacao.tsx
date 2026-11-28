@@ -64,7 +64,7 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
             <input
               value={titulo}
               onChange={(e) => setTitulo(e.target.value)}
-              className="mt-1.5 w-full rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm outline-none focus:border-brand"
+              className="mt-1.5 w-full rounded-2xl border border-line bg-paper px-3.5 py-2.5 text-sm outline-none focus:border-brand"
             />
           </label>
 
@@ -75,7 +75,7 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
                 key={t.id}
                 onClick={() => setTurma(t.id)}
                 className={cx(
-                  "rounded-xl border px-3 py-2.5 text-left transition-colors",
+                  "rounded-2xl border px-3 py-2.5 text-left transition-colors",
                   turma === t.id ? "border-ink bg-ink text-white" : "border-line bg-paper hover:border-line-strong",
                 )}
               >
