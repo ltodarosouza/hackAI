@@ -328,6 +328,16 @@ function Caneta({ marca, proporcao, reduzido }: { marca?: Marca; proporcao: numb
   );
 }
 
+/** Altura (fração da página, de 0 a 1) onde a ponta da caneta está quando desenha esta marca. */
+function yDaMarca(m: Marca): number {
+  switch (m.tipo) {
+    case "nota": return 0.06;
+    case "bilhete": return lugarDoBilhete(m).top + 0.02;
+    case "anotacao": case "final": return m.em[1] + 0.017;
+    default: return (m.caixa[1] + m.caixa[3]) / 2;
+  }
+}
+
 // ------------------------------------------------------------------ componente
 
 type Props = {
@@ -378,14 +388,50 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
   const caneta = desenhando ? ultimaVista : undefined;
   const paginaDaCaneta = caneta?.pagina ?? lendo ?? 0;
 
-  // Ao passar para a próxima página, rola até ela (só durante a correção).
+  // A tela acompanha a caneta: a rolagem do usuário tem prioridade por alguns segundos.
+  const ultimaRolagemUsuario = useRef(0);
+  useEffect(() => {
+    const marcar = () => {
+      ultimaRolagemUsuario.current = Date.now();
+    };
+    const teclasDeRolagem = ["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "];
+    const tecla = (e: KeyboardEvent) => {
+      if (teclasDeRolagem.includes(e.key)) marcar();
+    };
+    window.addEventListener("wheel", marcar, { passive: true });
+    window.addEventListener("touchmove", marcar, { passive: true });
+    window.addEventListener("keydown", tecla);
+    return () => {
+      window.removeEventListener("wheel", marcar);
+      window.removeEventListener("touchmove", marcar);
+      window.removeEventListener("keydown", tecla);
+    };
+  }, []);
+
+  // Ao passar para a próxima página, rola até ela; dentro da página, rola quando a caneta sai da faixa visível.
   const refsPagina = useRef<(HTMLDivElement | null)[]>([]);
   const paginaAnterior = useRef(paginaDaCaneta);
+  const yCaneta = caneta ? yDaMarca(caneta) : null;
+  const chaveCaneta = caneta?.k;
   useEffect(() => {
-    if (!desenhando || paginaAnterior.current === paginaDaCaneta) return;
+    const mudouPagina = paginaAnterior.current !== paginaDaCaneta;
     paginaAnterior.current = paginaDaCaneta;
-    refsPagina.current[paginaDaCaneta]?.scrollIntoView({ behavior: reduzido ? "auto" : "smooth", block: "start" });
-  }, [paginaDaCaneta, desenhando, reduzido]);
+    if (!desenhando || yCaneta == null) return;
+    const pagina = refsPagina.current[paginaDaCaneta];
+    if (!pagina) return;
+    const comportamento = reduzido ? "auto" : "smooth";
+    if (mudouPagina) {
+      pagina.scrollIntoView({ behavior: comportamento, block: "start" });
+      return;
+    }
+    if (Date.now() - ultimaRolagemUsuario.current < 4000) return;
+    const rect = pagina.getBoundingClientRect();
+    const absoluta = window.scrollY + rect.top + yCaneta * rect.height;
+    const naTela = absoluta - window.scrollY;
+    const alturaTela = window.innerHeight;
+    if (naTela >= alturaTela * 0.25 && naTela <= alturaTela * 0.7) return;
+    window.scrollTo({ top: Math.max(0, absoluta - alturaTela * 0.4), behavior: comportamento });
+  }, [chaveCaneta, paginaDaCaneta, yCaneta, desenhando, reduzido]);
 
   const certas = correcao.diagnosticos.filter((d) => d.resultado === "certa").length;
   const legenda = estado === "pronta"
