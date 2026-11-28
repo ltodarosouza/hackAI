@@ -7,7 +7,9 @@ import { useDemo } from "@/lib/demo-store";
 import { PROVA, SKILL, STUDENT, STUDENTS, heatOf, serieLabel, type Student } from "@/lib/data";
 import { planoExemplo } from "@/lib/plano-exemplo";
 import { pedidoDoPlano, type PlanoAulas } from "@/lib/plano";
-import { usePlanoAgente } from "@/lib/use-plano-agente";
+import { diagnosticoExemplo, diagnosticoParaPlano, pedidoDoDiagnostico } from "@/lib/diagnostico";
+import { useDiagnosticoAgente, usePlanoAgente } from "@/lib/use-agente";
+import { PainelDiagnostico } from "@/components/diagnostico";
 import { SkillMap } from "@/components/skill-map";
 import { CascataPlano, RoteiroAula, lista } from "@/components/cascata";
 import { Avatar, Bncc, Button, Counter, cx, spring } from "@/components/ui";
@@ -15,7 +17,7 @@ import { Avatar, Bncc, Button, Counter, cx, spring } from "@/components/ui";
 type Modo = "diagnostico" | "plano";
 
 export default function Mapa() {
-  const { prontos, ultimo, corrigirTurma, turmaIniciada } = useDemo();
+  const { prontos, ultimo, corrigirTurma, turmaIniciada, status } = useDemo();
   const [node, setNode] = useState<string | null>(null);
   const [aluno, setAluno] = useState<Student | null>(null);
   const [filtro, setFiltro] = useState<"tudo" | "antigos" | "atual">("tudo");
@@ -25,13 +27,37 @@ export default function Mapa() {
   const total = STUDENTS.length;
   const completo = done.length === total;
 
+  /* ---- diagnóstico: padrões de erro da turma inteira ---- */
+  // enquanto houver prova sendo lida, mostra só as contagens ao vivo; o agente lê quando a correção para
+  const corrigindo = Object.values(status).some((s) => s === "recebida" || s === "lendo" || s === "corrigindo");
+  const baseDiagnostico = useMemo(() => pedidoDoDiagnostico(done, PROVA, total), [done, total]);
+  const agenteDiagnostico = useDiagnosticoAgente(corrigindo ? null : baseDiagnostico);
+  const diagnostico = useMemo(
+    () =>
+      agenteDiagnostico.estado === "pronto"
+        ? agenteDiagnostico.resposta.diagnostico
+        : baseDiagnostico
+          ? diagnosticoExemplo(baseDiagnostico)
+          : null,
+    [agenteDiagnostico, baseDiagnostico],
+  );
+
   /* ---- plano de aulas: calculado só com as provas já corrigidas ---- */
   const [modo, setModo] = useState<Modo>("diagnostico");
   const exemplo = useMemo(() => planoExemplo(done), [done]);
+  // o plano espera o diagnóstico (que explica de onde vem cada erro) e o leva junto para o agente
+  const esperandoDiagnostico = agenteDiagnostico.estado === "escrevendo";
   // o agente escreve o roteiro de cada aula; enquanto isso (ou se falhar) vale o roteiro de exemplo
   const pedido = useMemo(
-    () => (modo === "plano" && exemplo.cascata.passos.length > 0 ? pedidoDoPlano(exemplo.cascata, done, PROVA, STUDENTS.length) : null),
-    [modo, exemplo, done],
+    () =>
+      modo === "plano" && exemplo.cascata.passos.length > 0 && !esperandoDiagnostico
+        ? {
+            ...pedidoDoPlano(exemplo.cascata, done, PROVA, STUDENTS.length),
+            diagnostico:
+              agenteDiagnostico.estado === "pronto" ? diagnosticoParaPlano(agenteDiagnostico.resposta.diagnostico) : null,
+          }
+        : null,
+    [modo, exemplo, done, esperandoDiagnostico, agenteDiagnostico],
   );
   const agente = usePlanoAgente(pedido);
   const plano: PlanoAulas = useMemo(
@@ -136,7 +162,7 @@ export default function Mapa() {
               </motion.h2>
             ) : (
               <motion.h2 key="v" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="font-display text-[34px] font-medium leading-tight tracking-tight text-ink-soft">
-                Onde a turma travou? Corrija as provas para o mapa esquentar.
+                Corrija as provas para ver o diagnóstico da turma.
               </motion.h2>
             )}
           </AnimatePresence>
@@ -153,7 +179,7 @@ export default function Mapa() {
             >
               {modo === m && <motion.span layoutId="modo" className="absolute inset-0 rounded-full bg-ink" transition={spring} />}
               <span className={cx("relative", modo === m ? "text-white" : "text-ink-soft")}>
-                {m === "diagnostico" ? "Onde a turma travou" : "Plano de aulas"}
+                {m === "diagnostico" ? "Diagnóstico" : "Plano de aulas"}
               </span>
             </button>
           ))}
@@ -238,6 +264,11 @@ export default function Mapa() {
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Ordem das aulas</p>
                 <p className="mt-0.5 text-sm text-ink-soft">Cada lacuna é retomada dentro de uma aula do conteúdo atual.</p>
                 <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-faint" aria-live="polite">
+                  {agente.estado === "parado" && esperandoDiagnostico && (
+                    <>
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber" /> Lendo o diagnóstico da turma…
+                    </>
+                  )}
                   {agente.estado === "escrevendo" && (
                     <>
                       <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber" /> Escrevendo o roteiro das aulas…
@@ -300,6 +331,19 @@ export default function Mapa() {
         </aside>
         )}
       </div>
+
+      {modo === "diagnostico" && diagnostico && baseDiagnostico && (
+        <PainelDiagnostico
+          diagnostico={diagnostico}
+          pedido={baseDiagnostico}
+          agente={corrigindo ? { estado: "parado" } : agenteDiagnostico}
+          onVerNoMapa={(id) => {
+            setNode(id);
+            setAluno(null);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+          }}
+        />
+      )}
     </div>
   );
 }

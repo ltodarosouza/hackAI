@@ -10,7 +10,8 @@ const PROMPT = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.
 
 type Chamar = (sistema: string, usuario: string) => Promise<string>;
 
-const chamarModelo: Chamar = (sistema, usuario) => conversar(MODELO_PLANO, sistema, usuario, 12000, { json: true });
+// Sem { json: true }: o Qwen da Featherless recusa response_format com 400. O JSON sai do texto (pedirJson).
+const chamarModelo: Chamar = (sistema, usuario) => conversar(MODELO_PLANO, sistema, usuario, 12000);
 
 const textos = (v: unknown) =>
   (Array.isArray(v) ? v : [])
@@ -71,7 +72,10 @@ export async function montarPlano(pedido: PedidoPlano, chamar: Chamar = chamarMo
     `Turma ${pedido.turma} · ${pedido.prova} · ${pedido.corrigidos} de ${pedido.totalAlunos} provas corrigidas.\n` +
     `Cada aula tem ${pedido.minutosPorAula} minutos.\n\n` +
     "Aulas, já na ordem:\n" +
-    JSON.stringify(pedido.aulas, null, 2);
+    JSON.stringify(pedido.aulas, null, 2) +
+    (pedido.diagnostico?.padroes.length || pedido.diagnostico?.resumo
+      ? "\n\nDiagnóstico da turma (o que erram e de onde vem cada erro):\n" + JSON.stringify(pedido.diagnostico, null, 2)
+      : "");
 
   for (let i = 1; i <= tentativas; i++) {
     try {

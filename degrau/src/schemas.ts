@@ -183,6 +183,15 @@ export const AulaPedida = z.object({
     .default(null),
 });
 
+/** O que o diagnóstico da turma já descobriu, para o plano usar (resumo, sem nomes). */
+export const DiagnosticoNoPlano = z.object({
+  resumo: z.string().default(""),
+  padroes: z
+    .array(z.object({ skill: z.string(), oQueErram: z.string(), deOndeVem: z.string() }))
+    .max(6)
+    .default([]),
+});
+
 export const PedidoPlano = z.object({
   turma: z.string(),
   prova: z.string(),
@@ -190,6 +199,7 @@ export const PedidoPlano = z.object({
   corrigidos: z.number().int().min(0),
   minutosPorAula: z.number().int().min(20).max(120).default(50),
   aulas: z.array(AulaPedida).min(1).max(8),
+  diagnostico: DiagnosticoNoPlano.nullable().default(null),
 });
 
 export const MomentoAula = z.object({
@@ -217,6 +227,85 @@ export const RespostaPlano = z.object({
   modelo: z.string(),
 });
 
+// ---------------------------------------------------------------------------
+// Diagnóstico da turma (só para o professor)
+// O front manda as contagens e trechos da correção, agrupados por habilidade;
+// o modelo lê os padrões e explica de onde vem cada problema. Sem nomes.
+// ---------------------------------------------------------------------------
+export const LacunaPedida = z.object({
+  skill: z.string(),
+  nome: texto,
+  bncc: z.string(),
+  serie: z.string(),
+  atual: z.boolean().describe("true = conteúdo da própria prova; false = conteúdo de anos anteriores"),
+  alunos: z.number().int().min(0).describe("Alunos cuja habilidade-raiz do erro é esta"),
+  tocaram: z.number().int().min(0).describe("Alunos que erraram alguma questão por causa dela"),
+  questoes: z.array(z.number().int()).default([]),
+  caminho: z.array(z.string()).default([]).describe("Do conteúdo cobrado até esta habilidade, em nomes"),
+  erros: z.array(z.string()).max(6).default([]).describe("Trechos escritos pelos alunos"),
+  concepcoes: z.array(z.string()).max(4).default([]),
+});
+
+export const PedidoDiagnostico = z.object({
+  turma: z.string(),
+  prova: z.string(),
+  totalAlunos: z.number().int().min(0),
+  corrigidos: z.number().int().min(1),
+  perfis: z.object({
+    lacuna: z.number().int().min(0).describe("Travaram numa habilidade"),
+    lapso: z.number().int().min(0).describe("Erraram, mas sem uma habilidade que se repete"),
+    domina: z.number().int().min(0).describe("Acertaram tudo"),
+  }),
+  questoes: z
+    .array(
+      z.object({
+        n: z.number().int(),
+        enunciado: z.string(),
+        conteudo: z.string(),
+        acertos: z.number().int().min(0),
+        erros: z.number().int().min(0),
+        brancos: z.number().int().min(0),
+      }),
+    )
+    .max(20),
+  lacunas: z.array(LacunaPedida).min(1).max(10),
+});
+
+/** Um padrão de erro da turma: números vêm do pedido, os textos do modelo. */
+export const PadraoTurma = z.object({
+  skill: z.string(),
+  nome: texto,
+  bncc: z.string(),
+  serie: z.string(),
+  atual: z.boolean(),
+  alunos: z.number().int().min(0),
+  tocaram: z.number().int().min(0),
+  questoes: z.array(z.number().int()),
+  titulo: texto,
+  oQueErram: texto,
+  deOndeVem: texto,
+  impacto: texto,
+  evidencias: z.array(z.string()).max(3),
+});
+
+/** mesmo formato de DiagnosticoTurma em web/src/lib/diagnostico.ts */
+export const DiagnosticoTurma = z.object({
+  manchete: texto,
+  resumo: texto,
+  prioridade: texto,
+  padroes: z.array(PadraoTurma).min(1).max(5),
+});
+
+export const RespostaDiagnostico = z.object({
+  diagnostico: DiagnosticoTurma,
+  fonte: z.literal("agente"),
+  modelo: z.string(),
+});
+
+export type PedidoDiagnostico = z.infer<typeof PedidoDiagnostico>;
+export type PadraoTurma = z.infer<typeof PadraoTurma>;
+export type DiagnosticoTurma = z.infer<typeof DiagnosticoTurma>;
+export type RespostaDiagnostico = z.infer<typeof RespostaDiagnostico>;
 export type PedidoPlano = z.infer<typeof PedidoPlano>;
 export type ConteudoAula = z.infer<typeof ConteudoAula>;
 export type RespostaPlano = z.infer<typeof RespostaPlano>;

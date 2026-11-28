@@ -86,3 +86,24 @@ test("plano: repete a chamada quando a primeira resposta vem fora do formato", a
   assert.ok(plano.distributiva);
   assert.ok(pedidoEnviado.includes("50 minutos"));
 });
+
+test("plano: leva o diagnóstico da turma ao modelo quando vem no pedido", async () => {
+  const comDiagnostico = PedidoPlano.parse({
+    ...pedido,
+    diagnostico: { resumo: "Sinais derrubam três questões.", padroes: [{ skill: "int_mult", oQueErram: "−2·(−3) = −6", deOndeVem: "7º ano" }] },
+  });
+  let enviado = "";
+  await montarPlano(comDiagnostico, async (_s, usuario) => {
+    enviado = usuario;
+    return JSON.stringify({ aulas: [aula("eq1"), aula("distributiva")] });
+  });
+  assert.ok(enviado.includes("Diagnóstico da turma"));
+  assert.ok(enviado.includes("Sinais derrubam três questões."));
+
+  let semDiagnostico = "";
+  await montarPlano(pedido, async (_s, usuario) => {
+    semDiagnostico = usuario;
+    return JSON.stringify({ aulas: [aula("eq1"), aula("distributiva")] });
+  });
+  assert.ok(!semDiagnostico.includes("Diagnóstico da turma"));
+});

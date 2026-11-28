@@ -29,6 +29,9 @@ export const MODELO_RACIOCINIO = process.env.DEGRAU_MODELO_RACIOCINIO ?? "Qwen/Q
 /** Plano de aulas – escreve o roteiro de cada aula da cascata. Mesmo modelo de raciocínio por padrão. */
 export const MODELO_PLANO = process.env.DEGRAU_MODELO_PLANO ?? MODELO_RACIOCINIO;
 
+/** Diagnóstico da turma – lê os padrões de erro da turma inteira. Mesmo modelo de raciocínio por padrão. */
+export const MODELO_DIAGNOSTICO = process.env.DEGRAU_MODELO_DIAGNOSTICO ?? MODELO_RACIOCINIO;
+
 /** Opcional – narração em voz. */
 export const MODELO_VOZ = process.env.DEGRAU_MODELO_VOZ ?? "hexgrad/Kokoro-82M";
 
