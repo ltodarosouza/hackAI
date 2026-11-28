@@ -1,0 +1,47 @@
+/**
+ * Configuração central: modelos, chaves e caminhos.
+ * Para trocar um modelo, mude só aqui (ou defina a variável de ambiente no .env).
+ */
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import dotenv from "dotenv";
+
+export const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+dotenv.config({ path: path.join(RAIZ, ".env"), quiet: true });
+
+// ---------------------------------------------------------------------------
+// Featherless (API no formato da OpenAI)
+// ---------------------------------------------------------------------------
+export const FEATHERLESS_BASE_URL = process.env.FEATHERLESS_BASE_URL ?? "https://api.featherless.ai/v1";
+export const FEATHERLESS_API_KEY = process.env.FEATHERLESS_API_KEY ?? "";
+
+// ---------------------------------------------------------------------------
+// Modelos (todos na Featherless)
+// ---------------------------------------------------------------------------
+/** Etapa 1 – ler a prova: transcrição literal + caixa de cada linha.
+ *  Maior e mais novo multimodal da Featherless (features.image_input = true). */
+export const MODELO_VISAO = process.env.DEGRAU_MODELO_VISAO ?? "moonshotai/Kimi-K3.1-Pro";
+
+/** Etapa 2b – explicar o erro e escolher o degrau. Maior modelo de texto da Featherless. */
+export const MODELO_RACIOCINIO = process.env.DEGRAU_MODELO_RACIOCINIO ?? "Qwen/Qwen3.8-2.4T-A95B";
+
+/** Opcional – narração em voz. */
+export const MODELO_VOZ = process.env.DEGRAU_MODELO_VOZ ?? "hexgrad/Kokoro-82M";
+
+/** Alternativas para comparar no teste de visão (npm run testar-visao). */
+export const CANDIDATOS_VISAO = [
+  "moonshotai/Kimi-K3.1-Pro",
+  "moonshotai/Kimi-K3",
+  "Qwen/Qwen3.8-27B",
+  "google/gemma-4-31B-it",
+];
+
+// ---------------------------------------------------------------------------
+// Imagem e pastas
+// ---------------------------------------------------------------------------
+/** Etapa 0: tamanho da imagem usada pelo modelo E pela tela. */
+export const LADO_MAIOR_PX = 2000;
+export const PASTA_PROVAS = path.join(RAIZ, "data", "provas"); //       fotos originais
+export const PASTA_RESULTADOS = path.join(RAIZ, "data", "resultados"); // imagens tratadas + JSON
+export const PASTA_EXEMPLOS = path.join(RAIZ, "data", "exemplos"); //     JSON de exemplo para o front
+export const PORTA = Number(process.env.PORT ?? 8787);

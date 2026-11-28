@@ -41,7 +41,7 @@ export function StackTrace({
           )}
 
           {falhas.map((r) => {
-            const q = PROVA.questoes.find((x) => x.n === r.q)!;
+            const qSkill = r.questaoSkill !== undefined ? r.questaoSkill : PROVA.questoes.find((x) => x.n === r.q)?.skill ?? null;
             const path = r.path ?? [];
             const active = highlightQ === r.q;
             return (
@@ -61,10 +61,18 @@ export function StackTrace({
                   className="flex items-center gap-2 text-pen"
                 >
                   <span className="font-bold">✕ Q{r.q}</span>
-                  <span className="text-ink">{SKILL[q.skill].nome}</span>
-                  <Bncc code={SKILL[q.skill].bncc} className="ml-auto" />
+                  {qSkill && SKILL[qSkill] ? (
+                    <>
+                      <span className="text-ink truncate">{SKILL[qSkill].nome}</span>
+                      <Bncc code={SKILL[qSkill].bncc} className="ml-auto" />
+                    </>
+                  ) : (
+                    <span className="text-ink truncate">{r.enunciado || `Questão ${r.q}`}</span>
+                  )}
                 </motion.p>
                 {path.slice(1).map((p, i) => {
+                  const skill = SKILL[p];
+                  if (!skill) return null;
                   const isRoot = i === path.length - 2;
                   return (
                     <motion.p
@@ -76,8 +84,8 @@ export function StackTrace({
                       style={{ paddingLeft: 20 + i * 10 }}
                     >
                       <span className="text-ink-faint">at</span>
-                      <span className={isRoot ? "font-semibold text-ink" : ""}>{SKILL[p].nome}</span>
-                      <span className="text-ink-faint">{SKILL[p].serie === "EM" ? "EM" : SKILL[p].serie}</span>
+                      <span className={isRoot ? "font-semibold text-ink" : ""}>{skill.nome}</span>
+                      <span className="text-ink-faint">{skill.serie === "EM" ? "EM" : skill.serie}</span>
                       {isRoot && (
                         <motion.span
                           initial={{ scale: 0 }}
@@ -145,6 +153,14 @@ function RootCard({ st }: { st: Student }) {
     );
   }
   const k = SKILL[st.raiz];
+  if (!k) {
+    return (
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-2xl bg-sage-soft p-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sage">Diagnóstico</p>
+        <p className="mt-1 font-display text-2xl font-medium">Habilidade-raiz não identificada</p>
+      </motion.div>
+    );
+  }
   const atual = k.serie === "EM";
   return (
     <motion.div

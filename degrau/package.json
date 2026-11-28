@@ -1,0 +1,29 @@
+{
+  "name": "degrau-backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch src/servidor.ts",
+    "start": "tsx src/servidor.ts",
+    "corrigir": "tsx scripts/corrigir.ts",
+    "testar-visao": "tsx scripts/testarVisao.ts",
+    "exemplo": "tsx scripts/gerarExemplo.ts",
+    "test": "node --import tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "dotenv": "^18.0.10",
+    "hono": "^4.13.23",
+    "jsonrepair": "^3.15.0",
+    "mathjs": "^15.3.0",
+    "openai": "^7.65.0",
+    "sharp": "^0.35.5",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  }
+}

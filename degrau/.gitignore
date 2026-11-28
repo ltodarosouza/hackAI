@@ -1,0 +1,6 @@
+node_modules
+.env
+data/provas/*
+!data/provas/.gitkeep
+data/resultados/*
+!data/resultados/.gitkeep

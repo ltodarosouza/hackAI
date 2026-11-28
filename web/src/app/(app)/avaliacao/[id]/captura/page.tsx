@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { useRef } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import { ArrowRight, Camera, CircleSlash, Sparkles } from "lucide-react";
@@ -13,9 +14,16 @@ import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 import { Avatar, Button, StatusRing, cx, softSpring, spring, statusMeta } from "@/components/ui";
 
 export default function Captura() {
-  const { status, chegou, corrigirTurma, receber, turmaIniciada } = useDemo();
+  const { status, chegou, corrigirTurma, receber, turmaIniciada, enviarFoto, erroEnvio, podeReenviar, tentarDeNovo } = useDemo();
   const router = useRouter();
   const url = useCaptureUrl(PROVA.id);
+  const inputFotoRef = useRef<HTMLInputElement>(null);
+
+  const selecionarFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const arquivo = e.target.files?.[0];
+    if (arquivo) void enviarFoto(arquivo);
+    e.target.value = "";
+  };
 
   const recebidas = TURMA_ROSTER.filter((a) => status[a.id] && status[a.id] !== "aguardando").length;
   const live = chegou ? STUDENT[chegou] : null;
@@ -46,6 +54,12 @@ export default function Captura() {
             >
               <Camera size={16} /> Abrir câmera
             </Link>
+            <button
+              onClick={() => inputFotoRef.current?.click()}
+              className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-ink-faint hover:text-ink-soft md:hidden"
+            >
+              ou escolher uma foto
+            </button>
             {/* computador: QR para continuar no celular */}
             <div className="mt-3 hidden items-center gap-4 rounded-2xl bg-paper-deep p-3 md:flex">
               <div className="shrink-0 rounded-2xl bg-white p-2 shadow-card">
@@ -56,11 +70,14 @@ export default function Captura() {
               </p>
             </div>
             <button
-              onClick={() => receber()}
+              onClick={() => inputFotoRef.current?.click()}
               className="mt-2 hidden items-center gap-1.5 text-[11px] text-ink-faint hover:text-ink-soft md:inline-flex"
             >
-              simular foto do celular <kbd className="rounded bg-paper-deep px-1 font-mono">N</kbd>
+              enviar foto da prova
             </button>
+            <input type="file" accept="image/*" className="hidden" ref={inputFotoRef} onChange={selecionarFoto} />
+            {erroEnvio && <p className="mt-2 text-xs text-pen">{erroEnvio}</p>}
+            {podeReenviar && <button onClick={tentarDeNovo} className="mt-1 text-xs font-semibold text-ink underline">Tentar de novo</button>}
           </Passo>
 
           <Passo n={3} titulo="Confirme o aluno" texto="Lemos o nome no cabeçalho. Aluno novo entra na turma na hora; você só confirma se houver dúvida." />

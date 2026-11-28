@@ -1,0 +1,4 @@
+Resultado:
+```json
+{"questoes":[{"n":1,"texto":"ok"}]}
+```
