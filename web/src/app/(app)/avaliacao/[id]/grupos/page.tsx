@@ -61,7 +61,7 @@ export default function Grupos() {
                       initial={{ opacity: 0, y: -40, scale: 0.4, rotate: -20 }}
                       animate={{ opacity: 1, y: 0, scale: 1, rotate: 0 }}
                       transition={{ type: "spring", stiffness: 260, damping: 16, delay: 0.35 + gi * 0.1 + i * 0.05 }}
-                      className="flex items-center gap-1.5 rounded-full bg-white/80 py-1 pl-1 pr-2.5 text-xs font-medium shadow-[0_1px_2px_rgb(27_35_64/.08)]"
+                      className="flex items-center gap-1.5 rounded-full bg-white/80 py-1 pl-1 pr-2.5 text-xs font-medium shadow-[0_1px_2px_rgb(10_10_10/.08)]"
                     >
                       <Avatar st={a} size={22} />
                       {a.nome.split(" ")[0]}
@@ -117,7 +117,7 @@ function Atividade({ g, onClose }: { g: Group; onClose: () => void }) {
         layoutId={`grupo-${g.id}`}
         transition={spring}
         onClick={(e) => e.stopPropagation()}
-        className="ruled relative max-h-[86vh] w-full max-w-[720px] overflow-y-auto rounded-[24px] p-10 shadow-paper"
+        className="ruled relative max-h-[86vh] w-full max-w-[720px] overflow-y-auto rounded-2xl p-10 shadow-paper"
       >
         <button onClick={onClose} className="absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-white hover:bg-paper-deep">
           <X size={17} />

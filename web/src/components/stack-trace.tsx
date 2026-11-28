@@ -23,7 +23,7 @@ export function StackTrace({
     <div className="flex flex-col gap-4">
       <RootCard st={st} />
 
-      <div className="overflow-hidden rounded-[18px] border border-line bg-[#fbfaf6]">
+      <div className="overflow-hidden rounded-2xl border border-line bg-[#fbfaf6]">
         <div className="flex items-center justify-between border-b border-line px-4 py-2.5">
           <span className="font-mono text-[11px] text-ink-faint">stacktrace · {st.id}.prova</span>
           <span className="flex gap-1.5">
@@ -133,7 +133,7 @@ export function StackTrace({
 function RootCard({ st }: { st: Student }) {
   if (!st.raiz) {
     return (
-      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-[18px] bg-sage-soft p-5">
+      <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="rounded-2xl bg-sage-soft p-5">
         <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sage">Diagnóstico</p>
         <p className="mt-1 font-display text-2xl font-medium">Domina os pré-requisitos</p>
         {st.tipo === "lapso" && st.evidencia && (
@@ -150,7 +150,7 @@ function RootCard({ st }: { st: Student }) {
     <motion.div
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
-      className={cx("relative overflow-hidden rounded-[18px] p-5", atual ? "bg-brand-soft" : "bg-pen-soft")}
+      className={cx("relative overflow-hidden rounded-2xl p-5", atual ? "bg-brand-soft" : "bg-pen-soft")}
     >
       <p className={cx("text-xs font-semibold uppercase tracking-[0.14em]", atual ? "text-brand" : "text-pen")}>
         Habilidade-raiz

@@ -2,151 +2,175 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowRight, Camera, GitBranch, Sparkles, Users } from "lucide-react";
-import { PROVA } from "@/lib/data";
-import { alunosDaTurma, useConta } from "@/lib/conta";
-import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
-import { NovaTurmaButton } from "@/components/nova-turma";
-import { MiniMap } from "@/components/mini-map";
-import { softSpring } from "@/components/ui";
+import { Camera } from "lucide-react";
+import { PENDENTES, PROVA } from "@/lib/data";
+import { SegmentedBar, softSpring } from "@/components/ui";
+import { useConta } from "@/lib/conta";
+
+const MAX_VISIVEIS = 6;
 
 const fadeUp = {
-  hidden: { opacity: 0, y: 18 },
-  show: (i: number) => ({ opacity: 1, y: 0, transition: { ...softSpring, delay: i * 0.08 } }),
+  hidden: { opacity: 0, y: 14 },
+  show: (i: number) => ({
+    opacity: 1,
+    y: 0,
+    transition: { ...softSpring, delay: i * 0.07 },
+  }),
 };
 
 export default function Inicio() {
   const { conta } = useConta();
-  const turmas = conta?.turmas ?? [];
   const primeiroNome = conta?.nome.split(" ")[0];
+  const visiveis = PENDENTES.slice(0, MAX_VISIVEIS);
+  const base = `/avaliacao/${PROVA.id}`;
+
   return (
-    <div className="mx-auto max-w-[1180px] px-10 py-10">
-      <motion.div initial="hidden" animate="show" custom={0} variants={fadeUp} className="mb-10 flex items-end justify-between">
-        <div>
-          <p className="mb-2 text-sm text-ink-faint">Sexta-feira, 28 de novembro</p>
-          <h1 className="font-display text-[44px] font-medium leading-[1.05] tracking-tight">
-            {primeiroNome ? `Bom dia, ${primeiroNome}.` : "Bom dia."}
-            <br />
-            <span className="text-ink-soft">Vamos descobrir </span>
-            <span className="relative inline-block text-ink">
-              por quê
-              <svg className="absolute -bottom-2 left-0 w-full" viewBox="0 0 200 12" preserveAspectRatio="none">
-                <motion.path
-                  d="M2 8 C 50 2, 120 12, 198 5"
-                  stroke="#d9412f"
-                  strokeWidth="3.5"
-                  fill="none"
-                  strokeLinecap="round"
-                  initial={{ pathLength: 0 }}
-                  animate={{ pathLength: 1 }}
-                  transition={{ delay: 0.6, duration: 0.7, ease: "easeOut" }}
-                />
-              </svg>
-            </span>
-            <span className="text-ink-soft">.</span>
-          </h1>
-        </div>
-        <NovaAvaliacaoButton variant="soft" />
-      </motion.div>
+    <div className="mx-auto max-w-[820px] px-8 py-8">
+      <motion.header
+        initial="hidden"
+        animate="show"
+        custom={0}
+        variants={fadeUp}
+        className="mb-8"
+      >
+        <p className="mb-1 text-base text-ink-faint">
+          Sexta-feira, 28 de novembro
+        </p>
+        <h1 className="font-display text-4xl font-medium leading-tight tracking-tight">
+          {primeiroNome ? `Bom dia, ${primeiroNome}.` : "Bom dia."}{" "}
+          <span className="text-ink-soft">Vamos descobrir </span>
+          <span className="relative inline-block">
+            por quê
+            <svg
+              className="absolute -bottom-1.5 left-0 w-full"
+              viewBox="0 0 200 12"
+              preserveAspectRatio="none"
+            >
+              <motion.path
+                d="M2 8 C 50 2, 120 12, 198 5"
+                stroke="#d9412f"
+                strokeWidth="3.5"
+                fill="none"
+                strokeLinecap="round"
+                initial={{ pathLength: 0 }}
+                animate={{ pathLength: 1 }}
+                transition={{ delay: 0.5, duration: 0.7, ease: "easeOut" }}
+              />
+            </svg>
+          </span>
+          <span className="text-ink-soft">.</span>
+        </h1>
+      </motion.header>
 
-      {/* avaliação em andamento */}
+      {/* ação principal: sempre no mesmo lugar, não depende de quantas provas existem */}
       <motion.div initial="hidden" animate="show" custom={1} variants={fadeUp}>
-        <Link href={`/avaliacao/${PROVA.id}/captura`} className="group block">
+        <Link href={`${base}/captura`} className="group block">
           <motion.div
-            whileHover={{ y: -3 }}
+            whileHover={{ y: -2 }}
             transition={softSpring}
-            className="card relative grid grid-cols-[1.1fr_1fr] overflow-hidden hover:shadow-lift"
+            className="card flex items-center gap-4 p-5"
           >
-            <div className="flex flex-col justify-between gap-8 p-9">
-              <div>
-                <span className="inline-flex items-center gap-2 rounded-full bg-pen-soft px-3 py-1 text-xs font-semibold text-pen">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-pen opacity-60" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-pen" />
-                  </span>
-                  Em andamento
-                </span>
-                <h2 className="mt-4 font-display text-3xl font-medium tracking-tight">{PROVA.titulo}</h2>
-                <p className="mt-1 text-ink-soft">
-                  Turma {PROVA.turma} · {PROVA.escola} · aplicada em {PROVA.data}
-                </p>
-              </div>
-
-              <div className="flex items-center gap-8">
-                <Stat label="provas recebidas" value="15/16" />
-                <Stat label="questões" value="5" />
-                <Stat label="habilidades no mapa" value="14" />
-              </div>
-
-              <span className="inline-flex items-center gap-2 text-sm font-semibold text-brand">
-                Abrir avaliação
-                <ArrowRight size={16} className="transition-transform group-hover:translate-x-1" />
-              </span>
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-paper-deep text-ink">
+              <Camera size={22} />
+            </span>
+            <div className="flex-1">
+              <p className="font-display text-xl font-medium">Nova correção</p>
+              <p className="text-sm text-ink-soft">
+                Escolha a turma e fotografe as provas pelo celular.
+              </p>
             </div>
-            <div className="dotgrid relative border-l border-line bg-paper-deep/60">
-              <MiniMap className="absolute inset-0 h-full w-full p-6" />
-              <p className="absolute bottom-4 right-5 text-xs text-ink-faint">prévia do mapa da última prova</p>
-            </div>
+            <span className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white">
+              Começar
+            </span>
           </motion.div>
         </Link>
       </motion.div>
 
-      {/* como funciona */}
-      <motion.div initial="hidden" animate="show" custom={2} variants={fadeUp} className="mt-8 grid grid-cols-3 gap-4">
-        {[
-          { icon: Camera, t: "Fotografe as provas", d: "Pelo celular, direto da sala. A IA lê o raciocínio passo a passo." },
-          { icon: GitBranch, t: "Veja a raiz do erro", d: "Cada erro é rastreado até a habilidade que falta, de anos anteriores." },
-          { icon: Sparkles, t: "Recomponha por grupo", d: "Alunos com a mesma raiz recebem a mesma atividade direcionada." },
-        ].map((c, i) => (
-          <div key={i} className="card flex gap-4 p-5">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-brand-soft text-brand">
-              <c.icon size={19} />
+      {/* continuar de onde parou: grade responsiva, um cartão por prova pendente */}
+      {PENDENTES.length > 0 && (
+        <motion.section
+          initial="hidden"
+          animate="show"
+          custom={2}
+          variants={fadeUp}
+          className="mt-8"
+        >
+          <div className="mb-3 flex items-baseline justify-between">
+            <h2 className="font-display text-lg font-medium">
+              Continuar de onde parou
+            </h2>
+            <span className="text-sm text-ink-faint">
+              {PENDENTES.length} {PENDENTES.length === 1 ? "prova" : "provas"}
             </span>
-            <div>
-              <p className="font-semibold">{c.t}</p>
-              <p className="mt-0.5 text-sm leading-relaxed text-ink-soft">{c.d}</p>
-            </div>
           </div>
-        ))}
-      </motion.div>
+          <div className="flex flex-col gap-3">
+            {visiveis.map((p) => (
+              <div
+                key={p.id}
+                className="card flex items-center justify-between gap-6 px-5 py-4"
+              >
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-xl font-medium tracking-tight">
+                    Turma {p.turma}
+                  </p>
+                  <p className="mt-0.5 text-sm text-ink-soft">
+                    {p.titulo} ·{" "}
+                    <span className="text-ink-faint">{p.data}</span>
+                  </p>
 
-      {/* turmas */}
-      <motion.div initial="hidden" animate="show" custom={3} variants={fadeUp} className="mt-12">
-        <h3 className="mb-4 font-display text-xl font-medium">Suas turmas</h3>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {turmas.map((t) => {
-            const n = alunosDaTurma(t);
-            const ativa = t.nome === PROVA.turma;
-            return (
-              <motion.div key={t.id} whileHover={{ y: -3 }} transition={softSpring} className="card p-6 hover:shadow-lift">
-                <div className="flex items-start justify-between">
-                  <span className="font-display text-4xl font-medium">{t.nome}</span>
-                  <span className="flex items-center gap-1.5 rounded-full bg-paper-deep px-2.5 py-1 text-xs text-ink-soft">
-                    <Users size={13} /> {n || "—"}
-                  </span>
+                  <div className="mt-4 max-w-[420px]">
+                    <SegmentedBar
+                      total={p.alunos}
+                      label={`${p.revisadas} corrigidas, ${p.capturadas} fotos batidas, de ${p.alunos} alunos`}
+                      segments={[
+                        { value: p.revisadas, color: "#2456d6" },
+                        { value: p.capturadas - p.revisadas, color: "#e8661a" },
+                      ]}
+                    />
+                    <ul className="mt-2.5 flex gap-x-5 whitespace-nowrap text-sm text-ink-soft">
+                      <li className="flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 rounded-full bg-brand" />
+                        <span className="font-semibold tabular-nums text-ink">
+                          {p.revisadas}
+                        </span>{" "}
+                        corrigidas
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 rounded-full bg-orange" />
+                        <span className="font-semibold tabular-nums text-ink">
+                          {p.capturadas}
+                        </span>{" "}
+                        fotos
+                      </li>
+                      <li className="flex items-center gap-2">
+                        <span className="h-2.5 w-2.5 rounded-full bg-[#e2e2e2]" />
+                        <span className="font-semibold tabular-nums text-ink">
+                          {p.alunos}
+                        </span>{" "}
+                        alunos
+                      </li>
+                    </ul>
+                  </div>
                 </div>
-                <p className="mt-6 text-xs uppercase tracking-[0.12em] text-ink-faint">Última avaliação</p>
-                <p className="mt-1 text-sm font-medium">{ativa ? PROVA.titulo : "Nenhuma ainda"}</p>
-                <p className="mt-0.5 text-xs text-ink-faint">
-                  {n ? `${n} alunos vindos das provas` : "Os alunos aparecem quando você fotografar as provas"}
-                </p>
-              </motion.div>
-            );
-          })}
-          <div className="grid min-h-[170px] place-items-center rounded-[22px] border-2 border-dashed border-line-strong">
-            <NovaTurmaButton variant="ghost" />
+                <Link
+                  href={`${base}/correcao`}
+                  className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-ink px-5 text-sm font-semibold text-white hover:bg-[#2a2a2a]"
+                >
+                  Continuar
+                </Link>
+              </div>
+            ))}
           </div>
-        </div>
-      </motion.div>
-    </div>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div>
-      <p className="font-display text-3xl font-medium tabular-nums">{value}</p>
-      <p className="text-xs text-ink-faint">{label}</p>
+          {PENDENTES.length > MAX_VISIVEIS && (
+            <Link
+              href="/avaliacoes"
+              className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-ink-soft hover:text-ink"
+            >
+              Ver todas
+            </Link>
+          )}
+        </motion.section>
+      )}
     </div>
   );
 }

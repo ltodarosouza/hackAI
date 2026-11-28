@@ -48,7 +48,7 @@ export default function Captura() {
             </Link>
             {/* computador: QR para continuar no celular */}
             <div className="mt-3 hidden items-center gap-4 rounded-2xl bg-paper-deep p-3 md:flex">
-              <div className="shrink-0 rounded-xl bg-white p-2 shadow-card">
+              <div className="shrink-0 rounded-2xl bg-white p-2 shadow-card">
                 {url ? <QRCodeSVG value={url} size={92} fgColor="#1b2340" level="M" /> : <div className="h-[92px] w-[92px]" />}
               </div>
               <p className="text-xs leading-relaxed text-ink-soft">

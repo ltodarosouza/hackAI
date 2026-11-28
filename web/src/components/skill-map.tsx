@@ -157,7 +157,7 @@ export function SkillMap({ students, total, pulse, selectedNode, selectedStudent
               {nRaiz > 0 && (
                 <motion.span
                   key={`p${nRaiz}`}
-                  className="absolute inset-0 rounded-[18px]"
+                  className="absolute inset-0 rounded-2xl"
                   initial={{ boxShadow: "0 0 0 0 rgba(217,65,47,.55)" }}
                   animate={{ boxShadow: "0 0 0 22px rgba(217,65,47,0)" }}
                   transition={{ duration: 0.9 }}
@@ -167,7 +167,7 @@ export function SkillMap({ students, total, pulse, selectedNode, selectedStudent
 
             <motion.span
               className={cx(
-                "relative flex w-[150px] flex-col items-start gap-0.5 rounded-[18px] border px-3 py-2.5 text-left",
+                "relative flex w-[150px] flex-col items-start gap-0.5 rounded-2xl border px-3 py-2.5 text-left",
                 selected ? "border-ink" : "border-white/70",
               )}
               initial={false}
