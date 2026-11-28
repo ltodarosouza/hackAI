@@ -6,9 +6,9 @@
    ================================================================== */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { LIVE_STUDENT_ID, STUDENTS } from "./data";
+import { LIVE_STUDENT_ID, PROVA, STUDENTS } from "./data";
 import { STUDENT, type Student } from "./data";
-import { enviarProva, urlResultado, type CorrecaoProva } from "./api";
+import { enviarProva, garantirVinculo, retirarFotosPendentes, urlResultado, type AvaliacaoDemo, type CorrecaoProva } from "./api";
 import { paraAluno } from "./adaptar";
 
 export type ExamStatus = "aguardando" | "recebida" | "lendo" | "corrigindo" | "pronta";
@@ -32,6 +32,10 @@ type DemoState = {
   erroEnvio: string | null;
   podeReenviar: boolean;
   enviarFoto: (foto: Blob, id?: string) => Promise<void>;
+  /** envia várias fotos, uma de cada vez */
+  enviarFotos: (fotos: Blob[]) => Promise<void>;
+  /** quantas fotos ainda esperam na fila de envio */
+  naFila: number;
   tentarDeNovo: () => void;
   receber: (id?: string) => void;
   corrigirTurma: () => void;
@@ -41,6 +45,30 @@ type DemoState = {
 const Ctx = createContext<DemoState | null>(null);
 
 export const CAPTURE_CHANNEL = "raiz-captura";
+
+/** A avaliação da demo, como ela é cadastrada no backend. */
+export const AVALIACAO_DEMO: AvaliacaoDemo = { chave: PROVA.id, turma: PROVA.turma, titulo: PROVA.titulo };
+
+const normalizar = (nome: string) =>
+  nome
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/** Acha o aluno da turma pelo nome lido no cabeçalho da prova (só se for inequívoco). */
+export function alunoPeloNome(lido: string | null | undefined): string | null {
+  const n = lido ? normalizar(lido) : "";
+  if (!n) return null;
+  const exato = STUDENTS.find((s) => normalizar(s.nome) === n);
+  if (exato) return exato.id;
+  const parecidos = STUDENTS.filter((s) => {
+    const m = normalizar(s.nome);
+    return m.startsWith(n + " ") || n.startsWith(m + " ");
+  });
+  return parecidos.length === 1 ? parecidos[0].id : null;
+}
 
 export function novoEnvioId() {
   return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
@@ -63,11 +91,14 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [fotos, setFotos] = useState<Record<string, string>>({});
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [podeReenviar, setPodeReenviar] = useState(false);
+  const [naFila, setNaFila] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const turmaIniciadaRef = useRef(false);
   const emEnvio = useRef(new Set<string>());
   const ultimoEnvio = useRef<Record<string, string>>({});
   const ultimaFoto = useRef<Record<string, Blob>>({});
+  /** status de cada aluno antes do envio em curso, para desfazer se a prova for de outro aluno */
+  const antesDoEnvio = useRef<Record<string, ExamStatus>>({});
 
   const later = (ms: number, fn: () => void) => timers.current.push(setTimeout(fn, ms));
 
@@ -89,6 +120,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const marcarEnviando = useCallback((id: string, envioId: string) => {
     ultimoEnvio.current[id] = envioId;
+    const atual = statusRef.current[id];
+    if (atual !== "lendo") antesDoEnvio.current[id] = reaisRef.current[id] ? "pronta" : atual ?? "aguardando";
     statusRef.current = { ...statusRef.current, [id]: "lendo" };
     setStatus((s) => ({ ...s, [id]: "lendo" }));
     setChegou(id);
@@ -96,8 +129,18 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setPodeReenviar(false);
   }, []);
 
-  const registrar = useCallback((id: string, c: CorrecaoProva, envioId: string) => {
-    if (ultimoEnvio.current[id] !== envioId) return;
+  const registrar = useCallback((slot: string, c: CorrecaoProva, envioId: string) => {
+    if (ultimoEnvio.current[slot] !== envioId) return;
+    // A foto entrou no lugar do aluno ao vivo; se o nome lido é de outro aluno da turma, ela vai para ele.
+    const id = alunoPeloNome(c.leitura.aluno) ?? slot;
+    if (id !== slot) {
+      const volta = antesDoEnvio.current[slot] ?? "aguardando";
+      statusRef.current = { ...statusRef.current, [slot]: volta };
+      setStatus((s) => ({ ...s, [slot]: volta }));
+      delete ultimoEnvio.current[slot];
+      ultimoEnvio.current[id] = envioId;
+      setChegou(id);
+    }
     const aluno = paraAluno(c, STUDENT[id]);
     const novasReais = { ...reaisRef.current, [id]: aluno };
     reaisRef.current = novasReais;
@@ -113,7 +156,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const falhar = useCallback((id: string, msg: string, envioId: string, permitirReenvio = false) => {
     if (ultimoEnvio.current[id] !== envioId) return;
-    const proximo = reaisRef.current[id] ? "pronta" : "aguardando";
+    const proximo = reaisRef.current[id] ? "pronta" : antesDoEnvio.current[id] ?? "aguardando";
     statusRef.current = { ...statusRef.current, [id]: proximo };
     setStatus((s) => ({ ...s, [id]: proximo }));
     setErroEnvio(msg);
@@ -127,13 +170,39 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     const envioId = novoEnvioId();
     marcarEnviando(id, envioId);
     try {
-      registrar(id, await enviarProva(foto), envioId);
+      const vinculo = await garantirVinculo(AVALIACAO_DEMO);
+      registrar(id, await enviarProva(foto, { vinculo }), envioId);
     } catch (e) {
       falhar(id, e instanceof Error ? e.message : String(e), envioId, true);
     } finally {
       emEnvio.current.delete(id);
     }
   }, [marcarEnviando, registrar, falhar]);
+
+  const fila = useRef<Blob[]>([]);
+  const filaRodando = useRef(false);
+  const enviarFotos = useCallback(async (fotos: Blob[]) => {
+    fila.current.push(...fotos);
+    setNaFila(fila.current.length);
+    if (filaRodando.current) return;
+    filaRodando.current = true;
+    try {
+      while (fila.current.length) {
+        const foto = fila.current.shift()!;
+        setNaFila(fila.current.length);
+        await enviarFoto(foto, LIVE_STUDENT_ID);
+      }
+    } finally {
+      filaRodando.current = false;
+      setNaFila(0);
+    }
+  }, [enviarFoto]);
+
+  // fotos escolhidas antes de abrir esta tela (modal de nova avaliação)
+  useEffect(() => {
+    const pendentes = retirarFotosPendentes();
+    if (pendentes.length) void enviarFotos(pendentes);
+  }, [enviarFotos]);
 
   const tentarDeNovo = useCallback(() => {
     const foto = ultimaFoto.current[LIVE_STUDENT_ID];
@@ -178,6 +247,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setPodeReenviar(false);
     ultimoEnvio.current = {};
     ultimaFoto.current = {};
+    antesDoEnvio.current = {};
+    fila.current = [];
+    setNaFila(0);
   }, []);
 
   // celular (mesmo navegador, outra aba) → desktop
@@ -215,8 +287,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const value = useMemo(
-    () => ({ status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, enviarFoto, tentarDeNovo, receber, corrigirTurma, reset }),
-    [status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, enviarFoto, tentarDeNovo, receber, corrigirTurma, reset],
+    () => ({ status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset }),
+    [status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

@@ -6,9 +6,9 @@
 import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Image as ImageIcon, X, Zap } from "lucide-react";
-import { CAPTURE_CHANNEL, novoEnvioId, type MensagemCaptura } from "@/lib/demo-store";
+import { AVALIACAO_DEMO, CAPTURE_CHANNEL, alunoPeloNome, novoEnvioId, type MensagemCaptura } from "@/lib/demo-store";
 import { LIVE_STUDENT_ID, PROVA, STUDENT } from "@/lib/data";
-import { enviarProva } from "@/lib/api";
+import { enviarProva, garantirVinculo } from "@/lib/api";
 
 type Fase = "mirando" | "processando" | "enviada" | "erro";
 
@@ -20,6 +20,7 @@ export default function Capturar() {
   const [fase, setFase] = useState<Fase>("mirando");
   const [foto, setFoto] = useState<string | null>(null);
   const [erro, setErro] = useState("");
+  const [nomeLido, setNomeLido] = useState<string | null>(null);
   const aluno = STUDENT[LIVE_STUDENT_ID];
 
   const postar = (m: MensagemCaptura) => {
@@ -55,8 +56,11 @@ export default function Capturar() {
     setErro("");
     postar({ tipo: "enviando", aluno: LIVE_STUDENT_ID, envioId });
     try {
-      const correcao = await enviarProva(blob);
+      const vinculo = await garantirVinculo(AVALIACAO_DEMO);
+      const correcao = await enviarProva(blob, { vinculo });
       postar({ tipo: "pronta", aluno: LIVE_STUDENT_ID, envioId, correcao });
+      const id = alunoPeloNome(correcao.leitura.aluno);
+      setNomeLido((id && STUDENT[id]?.nome) || correcao.leitura.aluno?.trim() || null);
       setFase("enviada");
     } catch (e) {
       const mensagem = e instanceof Error ? e.message : "Não foi possível corrigir a prova.";
@@ -163,8 +167,8 @@ export default function Capturar() {
                   </>
                 ) : (
                   <>
-                    <p className="text-sm font-semibold">Enviada · {aluno.nome}</p>
-                    <p className="text-xs text-ink-faint">Identificada pelo QR · 16/16 da turma</p>
+                    <p className="text-sm font-semibold">Enviada · {nomeLido ?? aluno.nome}</p>
+                    <p className="text-xs text-ink-faint">{nomeLido ? "Nome lido no cabeçalho da prova" : "Sem nome legível no cabeçalho"}</p>
                   </>
                 )}
               </div>

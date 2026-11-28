@@ -14,14 +14,14 @@ import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 import { Avatar, Button, StatusRing, cx, softSpring, spring, statusMeta } from "@/components/ui";
 
 export default function Captura() {
-  const { status, chegou, corrigirTurma, receber, turmaIniciada, enviarFoto, erroEnvio, podeReenviar, tentarDeNovo } = useDemo();
+  const { status, chegou, corrigirTurma, turmaIniciada, enviarFotos, naFila, erroEnvio, podeReenviar, tentarDeNovo } = useDemo();
   const router = useRouter();
   const url = useCaptureUrl(PROVA.id);
   const inputFotoRef = useRef<HTMLInputElement>(null);
 
   const selecionarFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const arquivo = e.target.files?.[0];
-    if (arquivo) void enviarFoto(arquivo);
+    const arquivos = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
+    if (arquivos.length) void enviarFotos(arquivos);
     e.target.value = "";
   };
 
@@ -58,7 +58,7 @@ export default function Captura() {
               onClick={() => inputFotoRef.current?.click()}
               className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-ink-faint hover:text-ink-soft md:hidden"
             >
-              ou escolher uma foto
+              ou escolher fotos
             </button>
             {/* computador: QR para continuar no celular */}
             <div className="mt-3 hidden items-center gap-4 rounded-2xl bg-paper-deep p-3 md:flex">
@@ -73,9 +73,10 @@ export default function Captura() {
               onClick={() => inputFotoRef.current?.click()}
               className="mt-2 hidden items-center gap-1.5 text-[11px] text-ink-faint hover:text-ink-soft md:inline-flex"
             >
-              enviar foto da prova
+              enviar fotos das provas
             </button>
-            <input type="file" accept="image/*" className="hidden" ref={inputFotoRef} onChange={selecionarFoto} />
+            <input type="file" accept="image/*" multiple className="hidden" ref={inputFotoRef} onChange={selecionarFoto} />
+            {naFila > 0 && <p className="mt-2 text-xs text-ink-faint">+{naFila} {naFila === 1 ? "foto" : "fotos"} na fila</p>}
             {erroEnvio && <p className="mt-2 text-xs text-pen">{erroEnvio}</p>}
             {podeReenviar && <button onClick={tentarDeNovo} className="mt-1 text-xs font-semibold text-ink underline">Tentar de novo</button>}
           </Passo>

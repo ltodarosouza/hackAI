@@ -61,7 +61,73 @@ export async function reduzirFoto(foto: Blob): Promise<Blob> {
   }
 }
 
-export async function enviarProva(foto: Blob, aluno?: string): Promise<CorrecaoProva> {
+/* ------------------------------------------------------------------
+   Vínculo com o cadastro do backend: a demo tem uma avaliação fixa
+   (PROVA), que precisa existir no backend para as provas entrarem no
+   mapa. Criamos a turma (idempotente) e a avaliação uma vez e guardamos
+   o id da avaliação no navegador.
+   ------------------------------------------------------------------ */
+export type Vinculo = { turmaId: string; avaliacaoId: string };
+export type AvaliacaoDemo = { chave: string; turma: string; titulo: string };
+
+const chaveVinculo = (chave: string) => `raiz-avaliacao-backend:${chave}`;
+let vinculoEmAndamento: Promise<Vinculo | null> | null = null;
+
+async function postJson(url: string, corpo: unknown) {
+  const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(corpo) });
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return res.json();
+}
+
+async function criarVinculo(av: AvaliacaoDemo): Promise<Vinculo | null> {
+  try {
+    const salvo = localStorage.getItem(chaveVinculo(av.chave));
+    if (salvo) {
+      const v = JSON.parse(salvo) as Vinculo;
+      const res = await fetch(`/api/avaliacoes/${encodeURIComponent(v.avaliacaoId)}`);
+      if (res.ok) return v;
+      localStorage.removeItem(chaveVinculo(av.chave)); // backend foi zerado: cria de novo
+    }
+  } catch {}
+  try {
+    const turma = await postJson("/api/turmas", { nome: av.turma });
+    const avaliacao = await postJson(`/api/turmas/${encodeURIComponent(turma.id)}/avaliacoes`, { titulo: av.titulo });
+    const v = { turmaId: turma.id as string, avaliacaoId: avaliacao.id as string };
+    try {
+      localStorage.setItem(chaveVinculo(av.chave), JSON.stringify(v));
+    } catch {}
+    return v;
+  } catch {
+    // Sem cadastro a correção ainda funciona; a prova só não entra no mapa da avaliação.
+    return null;
+  }
+}
+
+/** Garante que a avaliação da demo existe no backend. Nunca lança. */
+export function garantirVinculo(av: AvaliacaoDemo): Promise<Vinculo | null> {
+  vinculoEmAndamento ??= criarVinculo(av).finally(() => {
+    vinculoEmAndamento = null;
+  });
+  return vinculoEmAndamento;
+}
+
+/* ------------------------------------------------------------------
+   Fotos escolhidas fora da tela de captura (ex.: no modal de nova
+   avaliação). Ficam em memória até a tela de captura buscá-las; a
+   navegação do Next é no cliente, então o módulo sobrevive.
+   ------------------------------------------------------------------ */
+let fotosPendentes: File[] = [];
+export const guardarFotosPendentes = (fotos: File[]) => {
+  fotosPendentes = [...fotosPendentes, ...fotos];
+};
+export const retirarFotosPendentes = () => {
+  const f = fotosPendentes;
+  fotosPendentes = [];
+  return f;
+};
+
+export async function enviarProva(foto: Blob, opcoes: { aluno?: string; vinculo?: Vinculo | null } = {}): Promise<CorrecaoProva> {
+  const { aluno, vinculo } = opcoes;
   foto = await reduzirFoto(foto);
   const form = new FormData();
   if (typeof File !== "undefined" && foto instanceof File) {
@@ -70,6 +136,10 @@ export async function enviarProva(foto: Blob, aluno?: string): Promise<CorrecaoP
     form.append("foto", foto, "prova.jpg");
   }
   if (aluno?.trim()) form.append("aluno", aluno);
+  if (vinculo) {
+    form.append("turmaId", vinculo.turmaId);
+    form.append("avaliacaoId", vinculo.avaliacaoId);
+  }
 
   let res: Response;
   try {

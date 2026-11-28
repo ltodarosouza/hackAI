@@ -9,6 +9,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { Camera, Plus, Smartphone, Upload } from "lucide-react";
 import { PROVA } from "@/lib/data";
 import { alunosDaTurma, useConta } from "@/lib/conta";
+import { guardarFotosPendentes } from "@/lib/api";
 import { useCaptureUrl, useIsMobile } from "@/lib/use-mobile";
 import { Modal } from "./modal";
 import { Button, cx } from "./ui";
@@ -42,6 +43,15 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
   const turmas = useConta().conta?.turmas ?? [];
   const [escolhida, setTurma] = useState<string | null>(null);
   const turma = escolhida ?? turmas[0]?.id;
+
+  const enviarDoComputador = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const fotos = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
+    e.target.value = "";
+    if (!fotos.length) return;
+    guardarFotosPendentes(fotos);
+    fechar();
+    router.push(`/avaliacao/${PROVA.id}/captura`);
+  };
 
   const fechar = () => {
     onClose();
@@ -124,7 +134,7 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
             </Button>
             <label className="flex cursor-pointer items-center justify-center gap-2 rounded-full py-2.5 text-sm font-semibold text-ink-soft hover:bg-paper-deep hover:text-ink">
               <Upload size={15} /> ou enviar fotos do computador
-              <input type="file" accept="image/*,application/pdf" multiple className="hidden" />
+              <input type="file" accept="image/*" multiple className="hidden" onChange={enviarDoComputador} />
             </label>
           </div>
         </div>
