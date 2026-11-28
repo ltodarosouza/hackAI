@@ -11,7 +11,8 @@ import { del, list, put } from "@vercel/blob";
 import type { z } from "zod";
 import { PASTA_DADOS } from "./config.ts";
 
-export const usaBlob = () => Boolean(process.env.BLOB_READ_WRITE_TOKEN);
+/** Blob só quando pedido de propósito (DEGRAU_USAR_BLOB=1) e com token; senão, arquivos locais (/tmp na Vercel). */
+export const usaBlob = () => process.env.DEGRAU_USAR_BLOB === "1" && Boolean(process.env.BLOB_READ_WRITE_TOKEN);
 
 type InfoBlob = { pathname: string; url: string; uploadedAt: Date };
 

@@ -2,17 +2,12 @@
  * Etapa 1 – ler a prova (modelo de visão).
  * Saída: texto literal de cada linha + caixa normalizada de 0 a 1.
  */
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { lerPrompt } from "../prompts.ts";
 import { MODELO_VISAO } from "../config.ts";
 import { conversar, imagemDataUrl, pedirJson } from "../featherless.ts";
 import { Leitura, type Caixa } from "../schemas.ts";
 
-const PROMPT = fs.readFileSync(
-  path.join(path.dirname(fileURLToPath(import.meta.url)), "../prompts/leitura.md"),
-  "utf8",
-);
+const PROMPT = lerPrompt("leitura.md");
 
 /**
  * Converte qualquer formato que o modelo devolver para 0..1.

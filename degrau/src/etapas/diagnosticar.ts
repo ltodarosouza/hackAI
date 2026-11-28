@@ -1,14 +1,11 @@
 /** Etapa 2b – explicar o erro e escolher o degrau (modelo de raciocínio). */
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { lerPrompt } from "../prompts.ts";
 import { MODELO_RACIOCINIO } from "../config.ts";
 import { descricaoParaPrompt, ehDegrau } from "../escada.ts";
 import { conversar, pedirJson } from "../featherless.ts";
 import { Diagnostico, type Conferencia, type QuestaoLida } from "../schemas.ts";
 
-const PROMPT = fs
-  .readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../prompts/diagnostico.md"), "utf8")
+const PROMPT = lerPrompt("diagnostico.md")
   .replace("{degraus}", descricaoParaPrompt());
 
 export async function diagnosticar(q: QuestaoLida, conf: Conferencia, modelo = MODELO_RACIOCINIO): Promise<Diagnostico> {
