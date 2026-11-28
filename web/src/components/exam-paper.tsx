@@ -2,6 +2,7 @@
 
 import { motion } from "motion/react";
 import { PROVA, SKILL, serieLabel, type Answer, type Student } from "@/lib/data";
+import type { Caixa, CorrecaoProva } from "@/lib/api";
 import { cx } from "./ui";
 
 /* ==================================================================
@@ -244,6 +245,141 @@ function FakeQr() {
       {cells.map((on, i) => (
         <span key={i} className={on ? "bg-ink" : ""} />
       ))}
+    </div>
+  );
+}
+
+/* ==================================================================
+   A foto real enviada (endireitada pelo backend). Com a correção, as
+   marcações de caneta ficam num SVG por cima, nas caixas que a leitura
+   devolveu (coordenadas de 0 a 1 da imagem).
+   ================================================================== */
+export function ProvaFoto({
+  src,
+  st,
+  correcao,
+  annotated,
+  highlightQ,
+  onHoverQ,
+}: {
+  src: string;
+  st: Student;
+  correcao?: CorrecaoProva;
+  annotated: boolean;
+  highlightQ?: number | null;
+  onHoverQ?: (q: number | null) => void;
+}) {
+  const larg = correcao?.imagem.largura ?? 3;
+  const alt = correcao?.imagem.altura ?? 4;
+  const questoes = correcao?.leitura.questoes ?? [];
+  // área de cada questão: união das caixas das suas linhas
+  const areas = questoes
+    .map((q) => {
+      const cx = q.linhas.map((l) => l.caixa).filter((c) => c[2] > c[0] && c[3] > c[1]);
+      if (!cx.length) return null;
+      const area: Caixa = [Math.min(...cx.map((c) => c[0])), Math.min(...cx.map((c) => c[1])), Math.max(...cx.map((c) => c[2])), Math.max(...cx.map((c) => c[3]))];
+      return { q, area, r: st.respostas.find((r) => r.q === q.n) };
+    })
+    .filter((a) => a !== null);
+  const W = 1000;
+  const H = (1000 * alt) / larg;
+  const sx = (v: number) => v * W;
+  const sy = (v: number) => v * H;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 24, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ type: "spring", stiffness: 160, damping: 22 }}
+      className="relative mx-auto w-full max-w-[740px] overflow-hidden rounded-[6px] bg-white"
+      style={{ boxShadow: "var(--shadow-paper)", aspectRatio: correcao ? `${larg} / ${alt}` : undefined }}
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={`Prova de ${st.nome}`} className="block h-full w-full object-contain" />
+      {correcao && (
+        <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none">
+          {areas.map(({ q, area, r }, i) => {
+            const dim = highlightQ != null && highlightQ !== q.n;
+            const base = 0.4 + i * 0.4;
+            const pad = 8;
+            const erro = annotated && r?.status === "errada" && r.erroLinha != null ? q.linhas[r.erroLinha]?.caixa : undefined;
+            const markX = Math.min(sx(area[2]) + 24, W - 40);
+            const markY = sy(area[1]);
+            return (
+              <g key={q.n} onMouseEnter={() => onHoverQ?.(q.n)} onMouseLeave={() => onHoverQ?.(null)}>
+                <rect
+                  x={sx(area[0]) - pad}
+                  y={sy(area[1]) - pad}
+                  width={sx(area[2]) - sx(area[0]) + pad * 2}
+                  height={sy(area[3]) - sy(area[1]) + pad * 2}
+                  rx={10}
+                  fill={highlightQ === q.n ? "rgb(47 53 84 / .08)" : "transparent"}
+                  stroke={highlightQ === q.n ? PENCIL : "transparent"}
+                  strokeOpacity={0.35}
+                  strokeWidth={2}
+                  strokeDasharray="6 6"
+                />
+                <g opacity={dim ? 0.3 : 1}>
+                  {erro && (
+                    <motion.ellipse
+                      cx={(sx(erro[0]) + sx(erro[2])) / 2}
+                      cy={(sy(erro[1]) + sy(erro[3])) / 2}
+                      rx={(sx(erro[2]) - sx(erro[0])) / 2 + 18}
+                      ry={(sy(erro[3]) - sy(erro[1])) / 2 + 10}
+                      fill="none"
+                      stroke={PEN}
+                      strokeWidth={4}
+                      initial={{ pathLength: 0, opacity: 0 }}
+                      animate={{ pathLength: 1, opacity: 1 }}
+                      transition={{ delay: base, duration: 0.6, ease: [0.65, 0, 0.35, 1] }}
+                    />
+                  )}
+                  {annotated && r?.status === "certa" && (
+                    <motion.path
+                      d={`M ${markX} ${markY + 18} l 12 14 l 26 -32`}
+                      fill="none"
+                      stroke="#2f9e63"
+                      strokeWidth={6}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      initial={{ pathLength: 0 }}
+                      animate={{ pathLength: 1 }}
+                      transition={{ delay: base, duration: 0.4 }}
+                    />
+                  )}
+                  {annotated && r?.status === "errada" && (
+                    <motion.path
+                      d={`M ${markX} ${markY} l 28 28 M ${markX + 28} ${markY} l -28 28`}
+                      fill="none"
+                      stroke={PEN}
+                      strokeWidth={6}
+                      strokeLinecap="round"
+                      initial={{ pathLength: 0 }}
+                      animate={{ pathLength: 1 }}
+                      transition={{ delay: base + 0.5, duration: 0.35 }}
+                    />
+                  )}
+                </g>
+              </g>
+            );
+          })}
+        </svg>
+      )}
+      {annotated && (
+        <div className="absolute right-3 top-3 rounded-full bg-white/80 backdrop-blur-sm">
+          <Nota st={st} />
+        </div>
+      )}
+    </motion.div>
+  );
+}
+
+/** miniatura com a foto real, para a grade de captura */
+export function FotoThumb({ src, nome }: { src: string; nome: string }) {
+  return (
+    <div className="relative aspect-[3/4] w-full overflow-hidden rounded-[4px] bg-white" style={{ boxShadow: "0 1px 2px rgb(10 10 10 / .1), 0 6px 14px -8px rgb(10 10 10 / .3)" }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={src} alt={`Prova de ${nome}`} className="h-full w-full object-cover object-top" />
     </div>
   );
 }

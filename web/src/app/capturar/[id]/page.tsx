@@ -7,8 +7,21 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, Image as ImageIcon, X, Zap } from "lucide-react";
 import { AVALIACAO_DEMO, CAPTURE_CHANNEL, alunoPeloNome, novoEnvioId, type MensagemCaptura } from "@/lib/demo-store";
-import { LIVE_STUDENT_ID, PROVA, STUDENT } from "@/lib/data";
-import { enviarProva, garantirVinculo } from "@/lib/api";
+import { LIVE_STUDENT_ID, PROVA, STUDENT, TURMA_ROSTER } from "@/lib/data";
+import { enviarProva, garantirVinculo, type Vinculo } from "@/lib/api";
+
+/** O QR do desktop traz a avaliação do backend (?av=&turma=) e, às vezes, o aluno (?aluno=). */
+function lerQr(): { vinculo: Vinculo | null; aluno: string | null } {
+  if (typeof window === "undefined") return { vinculo: null, aluno: null };
+  const q = new URLSearchParams(window.location.search);
+  const av = q.get("av");
+  const turma = q.get("turma");
+  const aluno = q.get("aluno");
+  return {
+    vinculo: av && turma ? { avaliacaoId: av, turmaId: turma } : null,
+    aluno: aluno && TURMA_ROSTER.some((a) => a.id === aluno) ? aluno : null,
+  };
+}
 
 type Fase = "mirando" | "processando" | "enviada" | "erro";
 
@@ -22,7 +35,10 @@ export default function Capturar() {
   const [erro, setErro] = useState("");
   const [nomeLido, setNomeLido] = useState<string | null>(null);
   const [pendente, setPendente] = useState(false);
-  const aluno = STUDENT[LIVE_STUDENT_ID];
+  const [qr, setQr] = useState<ReturnType<typeof lerQr>>({ vinculo: null, aluno: null });
+  useEffect(() => setQr(lerQr()), []);
+  const slot = qr.aluno ?? LIVE_STUDENT_ID;
+  const aluno = STUDENT[slot] ?? TURMA_ROSTER.find((a) => a.id === slot)!;
 
   const postar = (m: MensagemCaptura) => {
     try {
@@ -55,18 +71,19 @@ export default function Capturar() {
     setFoto(URL.createObjectURL(blob));
     setFase("processando");
     setErro("");
-    postar({ tipo: "enviando", aluno: LIVE_STUDENT_ID, envioId });
+    postar({ tipo: "enviando", aluno: slot, envioId });
     try {
-      const vinculo = await garantirVinculo(AVALIACAO_DEMO);
-      const correcao = await enviarProva(blob, { vinculo });
-      postar({ tipo: "pronta", aluno: LIVE_STUDENT_ID, envioId, correcao });
+      // com o vínculo do QR a prova entra na mesma avaliação que o desktop está olhando
+      const vinculo = qr.vinculo ?? (await garantirVinculo(AVALIACAO_DEMO));
+      const correcao = await enviarProva(blob, { vinculo, aluno: qr.aluno ? aluno.nome : undefined });
+      postar({ tipo: "pronta", aluno: slot, envioId, correcao });
       const id = alunoPeloNome(correcao.leitura.aluno);
       setNomeLido((id && STUDENT[id]?.nome) || correcao.leitura.aluno?.trim() || null);
       setPendente(Boolean(correcao.pendente));
       setFase("enviada");
     } catch (e) {
       const mensagem = e instanceof Error ? e.message : "Não foi possível corrigir a prova.";
-      postar({ tipo: "erro", aluno: LIVE_STUDENT_ID, envioId, erro: mensagem });
+      postar({ tipo: "erro", aluno: slot, envioId, erro: mensagem });
       setErro(mensagem);
       setFase("erro");
     } finally {

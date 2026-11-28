@@ -7,7 +7,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Camera, Check, CircleSlash, Download, Loader2, Minus, X } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
 import { LIVE_STUDENT_ID, PROVA, SKILL, STUDENT, TURMA_ROSTER, serieLabel, type RosterEntry, type Student } from "@/lib/data";
-import { ExamPaper } from "@/components/exam-paper";
+import { ExamPaper, ProvaFoto } from "@/components/exam-paper";
 import { StackTrace } from "@/components/stack-trace";
 import { Avatar, Button, StatusRing, cx, spring, statusMeta } from "@/components/ui";
 
@@ -22,7 +22,7 @@ export default function Page() {
 function Correcao() {
   const params = useSearchParams();
   const router = useRouter();
-  const { status, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
+  const { status, turmaIniciada, reais, fotos, correcoes, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
   const [hoverQ, setHoverQ] = useState<number | null>(null);
   const [vista, setVista] = useState<"corrigida" | "foto">("corrigida");
 
@@ -35,6 +35,7 @@ function Correcao() {
   const semProva = (s === "aguardando" && !falhou) || !st;
   const naoRealizada = semProva && turmaIniciada;
   const pronta = s === "pronta" && !!st;
+  const foto = fotos[aluno.id];
 
   const select = (id: string) => router.replace(`/avaliacao/${PROVA.id}/correcao?aluno=${id}`, { scroll: false });
 
@@ -92,7 +93,6 @@ function Correcao() {
               <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Foto da prova</p>
               <h2 className="font-display text-2xl font-medium tracking-tight">{st?.nome ?? aluno.nome}</h2>
               {falhou && <p className="text-sm text-ink-faint">A correção falhou</p>}
-              {st && fotos[st.id] && <a href={fotos[st.id]} target="_blank" rel="noopener" className="text-sm text-ink-faint underline">ver foto usada na correção</a>}
             </div>
             {!semProva && (
               <div className="flex items-center gap-2">
@@ -135,10 +135,14 @@ function Correcao() {
             </>
           ) : (
             <div className="relative overflow-x-auto rounded-[28px] bg-paper-deep/70 px-3 py-6 md:px-6 md:py-10">
-              <div className="min-w-[640px]">
+              <div className={foto ? undefined : "min-w-[640px]"}>
                 <AnimatePresence mode="wait">
-                  <motion.div key={st!.id + vista + (pronta ? "-ok" : "")} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.15 }}>
-                    <ExamPaper st={st!} annotated={pronta && vista === "corrigida"} highlightQ={hoverQ} onHoverQ={setHoverQ} />
+                  <motion.div key={st!.id + vista + (pronta ? "-ok" : "") + (foto ?? "")} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.15 }}>
+                    {foto ? (
+                      <ProvaFoto src={foto} st={st!} correcao={correcoes[aluno.id]} annotated={pronta && vista === "corrigida"} highlightQ={hoverQ} onHoverQ={setHoverQ} />
+                    ) : (
+                      <ExamPaper st={st!} annotated={pronta && vista === "corrigida"} highlightQ={hoverQ} onHoverQ={setHoverQ} />
+                    )}
                   </motion.div>
                 </AnimatePresence>
               </div>

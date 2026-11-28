@@ -29,6 +29,8 @@ type DemoState = {
   turmaIniciada: boolean;
   reais: Record<string, Student>;
   fotos: Record<string, string>;
+  /** correção que o backend devolveu para cada aluno (caixas das linhas na foto) */
+  correcoes: Record<string, CorrecaoProva>;
   erroEnvio: string | null;
   /** Foto salva na plataforma, mas sem correção (ex.: backend sem chave da IA). */
   avisoEnvio: string | null;
@@ -99,6 +101,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [turmaIniciada, setTurmaIniciada] = useState(false);
   const [reais, setReais] = useState<Record<string, Student>>({});
   const [fotos, setFotos] = useState<Record<string, string>>({});
+  const [correcoes, setCorrecoes] = useState<Record<string, CorrecaoProva>>({});
+  /** provas do backend que já estão na tela (enviadas daqui ou já importadas) */
+  const provasVistas = useRef(new Set<string>());
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [avisoEnvio, setAvisoEnvio] = useState<string | null>(null);
   const [podeReenviar, setPodeReenviar] = useState(false);
@@ -145,12 +150,15 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
 
   const registrar = useCallback((slot: string, c: CorrecaoProva, envioId: string) => {
     if (ultimoEnvio.current[slot] !== envioId) return;
+    provasVistas.current.add(c.id);
     if (c.pendente) {
       // A foto entrou na plataforma, mas não foi corrigida: fica como recebida.
       const volta = reaisRef.current[slot] ? "pronta" : "recebida";
       statusRef.current = { ...statusRef.current, [slot]: volta };
       setStatus((s) => ({ ...s, [slot]: volta }));
       setFotos((f) => ({ ...f, [slot]: urlResultado(c.imagem.arquivo) }));
+      setCorrecoes((m) => ({ ...m, [slot]: c }));
+      setChegou(slot);
       setErroEnvio(null);
       setAvisoEnvio(`Foto salva na plataforma, aguardando correção. ${c.pendente}`);
       setPodeReenviar(false);
@@ -174,6 +182,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     reaisRef.current = novasReais;
     setReais(novasReais);
     setFotos((f) => ({ ...f, [id]: urlResultado(c.imagem.arquivo) }));
+    setCorrecoes((m) => ({ ...m, [id]: c }));
     statusRef.current = { ...statusRef.current, [id]: "pronta" };
     setStatus((s) => ({ ...s, [id]: "pronta" }));
     setProntos((p) => (p.includes(id) ? p : [...p, id]));
@@ -240,6 +249,48 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     return aoGuardarFotos(consumir);
   }, [enviarFotos]);
 
+  // provas que chegam por outro aparelho (celular pelo QR): o backend é a fonte, então consultamos a avaliação
+  useEffect(() => {
+    let parar = false;
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const importar = (c: CorrecaoProva) => {
+      const slot = alunoPeloNome(c.leitura.aluno) ?? alunoPeloNome(c.aluno) ?? LIVE_STUDENT_ID;
+      if (!alunoBase(slot)) return;
+      const envioId = novoEnvioId();
+      const atual = statusRef.current[slot];
+      if (atual !== "lendo") antesDoEnvio.current[slot] = reaisRef.current[slot] ? "pronta" : atual ?? "aguardando";
+      ultimoEnvio.current[slot] = envioId;
+      registrar(slot, c, envioId);
+    };
+    const consultar = async () => {
+      try {
+        const vinculo = await garantirVinculo(AVALIACAO_DEMO);
+        if (!vinculo || parar) return;
+        const res = await fetch(`/api/avaliacoes/${encodeURIComponent(vinculo.avaliacaoId)}`, { cache: "no-store" });
+        if (!res.ok) return;
+        const av = (await res.json()) as { provas?: { id: string; criadaEm: string | null }[] };
+        // inclui as que já estavam no backend: recarregar a página não perde as fotos
+        const novas = (av.provas ?? []).filter((p) => !provasVistas.current.has(p.id));
+        novas.sort((a, b) => (a.criadaEm ?? "").localeCompare(b.criadaEm ?? ""));
+        for (const p of novas) {
+          const r = await fetch(`/api/provas/${encodeURIComponent(p.id)}`, { cache: "no-store" });
+          if (!r.ok || parar) continue;
+          provasVistas.current.add(p.id);
+          importar((await r.json()) as CorrecaoProva);
+        }
+      } catch {
+        // backend fora do ar: tenta na próxima
+      } finally {
+        if (!parar) espera = setTimeout(consultar, 3000);
+      }
+    };
+    void consultar();
+    return () => {
+      parar = true;
+      clearTimeout(espera);
+    };
+  }, [registrar]);
+
   const tentarDeNovo = useCallback((id?: string) => {
     const alvo = id ?? LIVE_STUDENT_ID;
     const foto = ultimaFoto.current[alvo];
@@ -280,6 +331,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     reaisRef.current = {};
     setReais({});
     setFotos({});
+    setCorrecoes({});
     setErroEnvio(null);
     setAvisoEnvio(null);
     setPodeReenviar(false);
@@ -299,11 +351,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       const m = ev.data as Partial<MensagemCaptura> & { aluno?: string };
       const id = m.aluno ?? LIVE_STUDENT_ID;
       if (m.tipo === "enviando") {
-        if (STUDENT[id]) marcarEnviando(id, typeof m.envioId === "string" ? m.envioId : novoEnvioId());
+        if (alunoBase(id)) marcarEnviando(id, typeof m.envioId === "string" ? m.envioId : novoEnvioId());
       } else if (m.tipo === "pronta") {
-        if (STUDENT[id] && typeof m.envioId === "string" && m.correcao) registrar(id, m.correcao, m.envioId);
+        if (alunoBase(id) && typeof m.envioId === "string" && m.correcao) registrar(id, m.correcao, m.envioId);
       } else if (m.tipo === "erro") {
-        if (STUDENT[id] && typeof m.envioId === "string" && typeof m.erro === "string") falhar(id, m.erro, m.envioId);
+        if (alunoBase(id) && typeof m.envioId === "string" && typeof m.erro === "string") falhar(id, m.erro, m.envioId);
       } else if (!m.tipo) {
         receber();
       }
@@ -326,8 +378,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const value = useMemo(
-    () => ({ status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, avisoEnvio, podeReenviar, idParaReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset }),
-    [status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, avisoEnvio, podeReenviar, idParaReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset],
+    () => ({ status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, correcoes, erroEnvio, avisoEnvio, podeReenviar, idParaReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset }),
+    [status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, correcoes, erroEnvio, avisoEnvio, podeReenviar, idParaReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

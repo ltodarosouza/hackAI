@@ -9,7 +9,7 @@ import { ArrowRight, Camera, CircleSlash, Sparkles } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
 import { LIVE_STUDENT_ID, PROVA, STUDENT, TURMA_ROSTER } from "@/lib/data";
 import { useCaptureUrl } from "@/lib/use-mobile";
-import { ExamThumb } from "@/components/exam-paper";
+import { ExamThumb, FotoThumb } from "@/components/exam-paper";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
 import { Avatar, Button, StatusRing, cx, softSpring, spring, statusMeta } from "@/components/ui";
 
@@ -22,11 +22,11 @@ export default function Page() {
 }
 
 function Captura() {
-  const { status, chegou, corrigirTurma, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, avisoEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
+  const { status, fotos, chegou, corrigirTurma, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, avisoEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
   const router = useRouter();
   const params = useSearchParams();
   const alunoSelecionado = TURMA_ROSTER.find((aluno) => aluno.id === params.get("aluno"));
-  const url = useCaptureUrl(PROVA.id);
+  const url = useCaptureUrl(PROVA.id, alunoSelecionado?.id);
   const inputFotoRef = useRef<HTMLInputElement>(null);
   const inputCameraRef = useRef<HTMLInputElement>(null);
 
@@ -175,7 +175,7 @@ function Captura() {
                         animate={{ x: 0, y: 0, rotate: 0, scale: 1, opacity: 1 }}
                         transition={{ type: "spring", stiffness: 120, damping: 16 }}
                       >
-                        <ExamThumb st={st} corrigida={s === "pronta"} />
+                        {fotos[a.id] ? <FotoThumb src={fotos[a.id]} nome={a.nome} /> : <ExamThumb st={st} corrigida={s === "pronta"} />}
                       </motion.div>
                     )}
                   </AnimatePresence>
