@@ -573,7 +573,7 @@ function Pilha({
           <Clock size={16} className="mt-0.5 shrink-0 text-amber" aria-hidden />
           <span>
             <b className="font-semibold">A correção de cada prova pode levar até 5 minutos.</b> A IA lê o raciocínio linha a linha. Pode
-            seguir fotografando as outras; só não feche esta aba enquanto houver prova corrigindo.
+            seguir fotografando as outras, recarregar ou sair desta tela: a correção continua no servidor.
           </span>
         </p>
       )}

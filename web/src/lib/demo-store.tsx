@@ -117,6 +117,23 @@ const initialStatus = () =>
 const initialReais = () => Object.fromEntries(DEMOS.map((s) => [s.id, s])) as Record<string, Student>;
 const initialProntos = () => DEMOS.map((s) => s.id);
 
+/** ids das provas enviadas nesta aba: sobrevivem ao recarregar a página (a correção continua no servidor) */
+const CHAVE_ENVIADAS = "raiz:provas-enviadas";
+function provasDestaAba(): Set<string> {
+  try {
+    return new Set(JSON.parse(sessionStorage.getItem(CHAVE_ENVIADAS) ?? "[]") as string[]);
+  } catch {
+    return new Set();
+  }
+}
+function lembrarProva(id: string) {
+  try {
+    const ids = provasDestaAba();
+    ids.add(id);
+    sessionStorage.setItem(CHAVE_ENVIADAS, JSON.stringify([...ids].slice(-200)));
+  } catch {}
+}
+
 export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<Record<string, ExamStatus>>(initialStatus);
   const [envios, setEnvios] = useState<EnvioReal[]>([]);
@@ -228,6 +245,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       return;
     }
     provasVistas.current.add(c.id);
+    lembrarProva(c.id);
     const identificado = alunoPeloNome(c.leitura.aluno);
     // Livre = sem prova real ainda e não reservado por um envio em andamento de outro slot.
     const livre = (id: string) =>
@@ -349,7 +367,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     let espera: ReturnType<typeof setTimeout> | undefined;
     const importar = (c: CorrecaoProva) => {
       // com envio em andamento, a prova pode ser a que estamos mandando: fica para a próxima consulta
-      if (provasVistas.current.has(c.id) || emEnvio.current.size > 0) return;
+      if (provasVistas.current.has(c.id) || (emEnvio.current.size > 0 && !provasDestaAba().has(c.id))) return;
       const slot = c.id;
       ultimoEnvio.current[slot] = slot;
       // o celular manda o nome do aluno escolhido no QR; vale só se esse aluno ainda está livre e não é
@@ -367,7 +385,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
         const av = (await res.json()) as { provas?: { id: string; criadaEm: string | null }[] };
         // Só provas desta sessão: a avaliação da demo é compartilhada e acumula fotos de testes antigos,
         // que ocupariam os alunos livres antes da foto nova (margem de 2 min para relógio do servidor).
-        const novas = (av.provas ?? []).filter((p) => !provasVistas.current.has(p.id) && !!p.criadaEm && Date.parse(p.criadaEm) >= abertaEm - 120_000);
+        // As enviadas desta aba (antes de recarregar a página) também voltam, mesmo que mais antigas.
+        const destaAba = provasDestaAba();
+        const novas = (av.provas ?? []).filter(
+          (p) => !provasVistas.current.has(p.id) && (destaAba.has(p.id) || (!!p.criadaEm && Date.parse(p.criadaEm) >= abertaEm - 120_000)),
+        );
         novas.sort((a, b) => (a.criadaEm ?? "").localeCompare(b.criadaEm ?? ""));
         for (const p of novas) {
           const r = await fetch(`/api/provas/${encodeURIComponent(p.id)}`, { cache: "no-store" });
@@ -459,6 +481,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const loteAtivo = emCorrecao.length > 1;
 
   const reset = useCallback(() => {
+    try {
+      sessionStorage.removeItem(CHAVE_ENVIADAS);
+    } catch {}
     timers.current.forEach(clearTimeout);
     timers.current = [];
     turmaIniciadaRef.current = false;
