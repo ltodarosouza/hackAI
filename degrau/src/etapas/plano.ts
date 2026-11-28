@@ -1,12 +1,10 @@
 /** Plano de aulas – escreve o roteiro de cada aula da cascata (modelo de raciocínio). */
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { lerPrompt } from "../prompts.ts";
 import { MODELO_PLANO } from "../config.ts";
 import { conversar, ErroRespostaIA, pedirJson } from "../featherless.ts";
 import { ConteudoAula, type PedidoPlano } from "../schemas.ts";
 
-const PROMPT = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../prompts/plano.md"), "utf8");
+const PROMPT = lerPrompt("plano.md");
 
 type Chamar = (sistema: string, usuario: string) => Promise<string>;
 
