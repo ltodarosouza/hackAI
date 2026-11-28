@@ -20,3 +20,5 @@ O `web/` conversa com o backend por meio de `DEGRAU_API_URL`.
 ## Deploy na Vercel
 
 Crie um projeto Vercel com root directory `degrau/`, defina `FEATHERLESS_API_KEY` e conecte um Blob store ao projeto. No projeto Vercel do `web/`, defina `DEGRAU_API_URL` como a URL do backend.
+
+Na Vercel, cada caminho da API precisa de um arquivo em `api/` que reexporta o `app` (ex.: `api/turmas/[id]/alunos.ts` para `/api/turmas/:id/alunos`). Ao criar uma rota nova em `src/app.ts`, crie também o arquivo dela.
