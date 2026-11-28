@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, LayoutGroup, motion } from "motion/react";
+import { useSearchParams } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import { QRCodeSVG } from "qrcode.react";
 import { Camera, Check } from "lucide-react";
 import { Fita, POSTIT, etapa } from "@/components/mesa";
-import { useDemo } from "@/lib/demo-store";
-import { LIVE_STUDENT_ID, PENDENTES, PROVA, STUDENT, STUDENTS, TURMA_ROSTER, type Pendente } from "@/lib/data";
+import { useDemo, type EnvioReal } from "@/lib/demo-store";
+import { PENDENTES, PROVA, STUDENTS, TURMA_ROSTER, type Pendente, type Student } from "@/lib/data";
 import { useCaptureUrl } from "@/lib/use-mobile";
 import { ExamThumb } from "@/components/exam-paper";
 import { Modal } from "@/components/modal";
@@ -42,100 +42,103 @@ function useSessao<T>(chave: string, inicial: T) {
 }
 
 function Captura() {
-  const { status, chegou, chegadas, corrigirTurma, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
-  const router = useRouter();
-  const params = useSearchParams();
-  const alunoSelecionado = TURMA_ROSTER.find((aluno) => aluno.id === params.get("aluno"));
-  const url = useCaptureUrl(PROVA.id);
+  /* ---------------- mecânica do envio (igual à da main; não mexer) ---------------- */
+  const { status, chegou, envios, demos, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
+  const searchParams = useSearchParams();
+  const alunoAtalho = searchParams.get("aluno");
+  const alunoSelecionadoId = alunoAtalho && TURMA_ROSTER.some((aluno) => aluno.id === alunoAtalho) ? alunoAtalho : null;
+  const url = useCaptureUrl(PROVA.id, alunoSelecionadoId ?? undefined);
   const inputFotoRef = useRef<HTMLInputElement>(null);
   const inputCameraRef = useRef<HTMLInputElement>(null);
 
-  /* ---- qual prova está sendo fotografada: o professor escolhe ao clicar em fotografar ---- */
-  const [provaId, setProvaId] = useSessao<string | null>("raiz:captura:prova", alunoSelecionado ? PROVA.id : null);
-  const prova = PENDENTES.find((p) => p.id === provaId) ?? null;
-  const [escolhendo, setEscolhendo] = useState(false);
-  const [depoisDeEscolher, setDepoisDeEscolher] = useState<"camera" | "arquivo" | null>(null);
-
-  const [arrastando, setArrastando] = useState(false);
-  const enviarArquivos = (lista: File[]) => {
-    const arquivos = lista.filter((f) => f.type.startsWith("image/"));
-    if (!provaId) setProvaId(PROVA.id);
-    if (alunoSelecionado && arquivos[0]) void enviarFoto(arquivos[0], alunoSelecionado.id);
+  const selecionarFoto = (e: React.ChangeEvent<HTMLInputElement>, destinoId?: string | null) => {
+    const arquivos = Array.from(e.target.files ?? []).filter((f) => f.type.startsWith("image/"));
+    if (arquivos.length === 1 && destinoId && TURMA_ROSTER.some((aluno) => aluno.id === destinoId)) void enviarFoto(arquivos[0], destinoId);
     else if (arquivos.length) void enviarFotos(arquivos);
-  };
-  const selecionarFoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    enviarArquivos(Array.from(e.target.files ?? []));
     e.target.value = "";
   };
 
-  /* ---- fotografar aluno por aluno: a pilha começa vazia e cada aluno concluído entra nela ---- */
-  const [concluidos, guardar] = useSessao<string[]>(`raiz:captura:${PROVA.id}`, []);
-  const [fotosTiradas, guardarFotos] = useSessao<number>(`raiz:captura:fotos:${PROVA.id}`, 0);
-  const [sessao, setSessao] = useState<Sessao | null>(null);
-  const [ultimoConcluido, setUltimoConcluido] = useState<string | null>(null);
+  const liveEnvio = envios.find((envio) => envio.id === chegou || envio.aluno.id === chegou);
+  const alunoCorrecao = alunoAtalho ?? liveEnvio?.aluno.id ?? envios[envios.length - 1]?.aluno.id;
+  const correcaoHref = `/avaliacao/${PROVA.id}/correcao${alunoCorrecao ? `?aluno=${encodeURIComponent(alunoCorrecao)}` : ""}`;
+  const capturaUrl =
+    url && alunoSelecionadoId
+      ? (() => {
+          const destino = new URL(url);
+          destino.pathname = `/avaliacao/${PROVA.id}/captura`;
+          destino.searchParams.set("aluno", alunoSelecionadoId);
+          return destino.toString();
+        })()
+      : url;
+  const erroDoSelecionado = erroEnvio && (!alunoSelecionadoId || !idParaReenviar || idParaReenviar === alunoSelecionadoId) ? erroEnvio : null;
+  const idParaMostrarErro = alunoSelecionadoId ?? idParaReenviar ?? undefined;
+  const nomeDoErro = idParaMostrarErro ? TURMA_ROSTER.find((aluno) => aluno.id === idParaMostrarErro)?.nome : undefined;
+  const enviadosPorAluno = new Map(envios.map((envio) => [envio.aluno.id, envio]));
+  // provas simuladas já contam como anexadas (não aparecem como "aguardando foto")
+  const simulados = demos.filter((d) => !enviadosPorAluno.has(d.id));
+  const recebidas = envios.length + simulados.length;
+  const nomeSelecionado = alunoSelecionadoId ? TURMA_ROSTER.find((a) => a.id === alunoSelecionadoId)?.nome : undefined;
 
-  const concluir = () => {
-    if (!sessao) return;
-    guardar([...concluidos.filter((id) => id !== sessao.id), sessao.id]);
-    setUltimoConcluido(sessao.id);
-    setSessao(null);
+  /* ---------------- o que o professor vê ---------------- */
+
+  // qual prova está sendo fotografada: o professor escolhe ao clicar em fotografar
+  const [provaId, setProvaId] = useSessao<string | null>("raiz:captura:prova", alunoSelecionadoId ? PROVA.id : null);
+  const prova = PENDENTES.find((p) => p.id === provaId) ?? null;
+  const [escolhendo, setEscolhendo] = useState(false);
+  const [depoisDeEscolher, setDepoisDeEscolher] = useState<"arquivo" | null>(null);
+  const pedirProva = (depois: "arquivo" | null = null) => {
+    setDepoisDeEscolher(depois);
+    setEscolhendo(true);
   };
-  const abrirSessao = (id: string) => {
-    if (sessao && sessao.id !== id) guardar([...concluidos.filter((x) => x !== sessao.id), sessao.id]);
-    guardarFotos(fotosTiradas + 1);
-    setUltimoConcluido(null);
-    setSessao({ id, paginas: 1, inicio: Date.now() });
-  };
-  const outraPagina = () => {
-    guardarFotos(fotosTiradas + 1);
-    setSessao((s) => s && { ...s, paginas: s.paginas + 1, inicio: Date.now() });
-  };
-
-  // cada foto que chega (celular pelo QR ou envio do computador) abre a conferência daquele aluno —
-  // conta as chegadas, não o id, porque o mesmo aluno pode chegar de novo
-  const chegadasVistas = useRef(chegadas);
-  useEffect(() => {
-    if (chegadas <= chegadasVistas.current) return;
-    chegadasVistas.current = chegadas;
-    if (!chegou || !STUDENT[chegou]) return;
-    if (!provaId) setProvaId(PROVA.id);
-    if (sessao?.id !== chegou) abrirSessao(chegou);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chegadas]);
-
-  // demo: o próximo aluno da chamada que ainda não foi fotografado nesta tela
-  const proximoDaDemo = STUDENTS.find((s) => !concluidos.includes(s.id) && s.id !== sessao?.id && status[s.id] !== "aguardando");
-  const fotografarProxima = () => proximoDaDemo && abrirSessao(proximoDaDemo.id);
-
   const escolherProva = (p: Pendente) => {
     setProvaId(p.id);
     setEscolhendo(false);
     if (depoisDeEscolher === "arquivo") setTimeout(() => inputFotoRef.current?.click(), 250);
     setDepoisDeEscolher(null);
   };
-  const pedirProva = (depois: "camera" | "arquivo") => {
-    setDepoisDeEscolher(depois);
-    setEscolhendo(true);
+
+  // a prova que acabou de chegar fica no cartão até o professor dizer se tem mais folhas
+  const [conferindo, setConferindo] = useState<string | null>(null);
+  const [ultimoOk, setUltimoOk] = useState<{ nome: string; outraFolha: boolean } | null>(null);
+  const enviosVistos = useRef(envios.length);
+  useEffect(() => {
+    if (envios.length <= enviosVistos.current) {
+      enviosVistos.current = envios.length;
+      return;
+    }
+    enviosVistos.current = envios.length;
+    const novo = envios[envios.length - 1];
+    if (!novo) return;
+    if (!provaId) setProvaId(PROVA.id);
+    setConferindo(novo.id);
+    setUltimoOk(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [envios.length]);
+  const envioConferindo = envios.find((e) => e.id === conferindo) ?? null;
+  const responder = (outraFolha: boolean) => {
+    if (envioConferindo) setUltimoOk({ nome: envioConferindo.aluno.nome.split(" ")[0], outraFolha });
+    setConferindo(null);
   };
 
-  const corrigir = () => {
-    corrigirTurma();
-    router.push(`/avaliacao/${PROVA.id}/correcao`);
-  };
-
-  // o cartão "agora" muda conforme o momento: escolher a prova → fotografar → conferir → fotografar a próxima
-  const comecou = !!sessao || concluidos.length > 0;
-  const podeCorrigir = concluidos.length > 0;
-  const naPilha = concluidos.filter((id) => STUDENT[id]).length;
-  const total = prova?.alunos ?? TURMA_ROSTER.length;
-  const ultimo = ultimoConcluido ? STUDENT[ultimoConcluido] : null;
-  const modo: "escolher" | "fotografar" | "conferir" = !prova ? "escolher" : sessao ? "conferir" : "fotografar";
+  const modo: "escolher" | "fotografar" | "conferir" = !prova ? "escolher" : envioConferindo ? "conferir" : "fotografar";
+  const total = prova && prova.id !== PROVA.id ? prova.alunos : TURMA_ROSTER.length;
+  const faltam = Math.max(total - recebidas, 0);
 
   // ao chegar uma foto, leva o professor até o cartão
   const agoraRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (sessao) agoraRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
-  }, [sessao?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (conferindo) agoraRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  }, [conferindo]);
+
+  const [arrastando, setArrastando] = useState(false);
+  const soltarFotos = (e: React.DragEvent) => {
+    e.preventDefault();
+    setArrastando(false);
+    const arquivos = Array.from(e.dataTransfer.files).filter((f) => f.type.startsWith("image/"));
+    if (!arquivos.length) return;
+    if (!provaId) setProvaId(PROVA.id);
+    void enviarFotos(arquivos);
+  };
 
   return (
     // a mesa do professor: pontilhado na página inteira (design.md §11)
@@ -149,7 +152,7 @@ function Captura() {
             </h1>
           </div>
           {prova && (
-            <button onClick={() => pedirProva("camera")} className="min-h-11 shrink-0 text-sm font-semibold text-ink-soft underline underline-offset-4 hover:text-ink">
+            <button onClick={() => pedirProva()} className="min-h-11 shrink-0 text-sm font-semibold text-ink-soft underline underline-offset-4 hover:text-ink">
               Trocar
             </button>
           )}
@@ -159,12 +162,12 @@ function Captura() {
         {prova && (
           <div className="mb-10 grid grid-cols-3 gap-x-4 gap-y-6">
             {[
-              { valor: fotosTiradas, rotulo: fotosTiradas === 1 ? "foto" : "fotos", fita: POSTIT.rosa },
-              { valor: naPilha, rotulo: "na pilha", fita: POSTIT.azul },
-              { valor: total, rotulo: "alunos", fita: POSTIT.amarelo },
+              { valor: recebidas, rotulo: "recebidas", fita: POSTIT.rosa },
+              { valor: faltam, rotulo: "faltam", fita: POSTIT.amarelo },
+              { valor: total, rotulo: "alunos", fita: POSTIT.azul },
             ].map((f, i) => (
               <motion.div
-                key={i}
+                key={f.rotulo}
                 initial={{ opacity: 0, y: -36, scale: 0.94 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
                 transition={{ type: "spring", stiffness: 240, damping: 20, delay: 0.1 + i * 0.08 }}
@@ -181,156 +184,162 @@ function Captura() {
           </div>
         )}
 
-        <LayoutGroup>
-          {/* o cartão "agora": sempre diz o próximo passo, com um único botão principal */}
-          <motion.section
-            ref={agoraRef}
-            initial="hidden"
-            animate="show"
-            custom={1}
-            variants={fadeUp}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setArrastando(true);
-            }}
-            onDragLeave={() => setArrastando(false)}
-            onDrop={(e) => {
-              e.preventDefault();
-              setArrastando(false);
-              enviarArquivos(Array.from(e.dataTransfer.files));
-            }}
-            className="card relative scroll-mt-28 overflow-hidden p-6 shadow-lift"
-          >
-            <Trilha atual={modo === "conferir" ? 2 : 1} alcancado={podeCorrigir ? 3 : comecou ? 2 : 1} />
+        {/* o cartão "agora": sempre diz o próximo passo, com um único botão principal */}
+        <motion.section
+          ref={agoraRef}
+          initial="hidden"
+          animate="show"
+          custom={1}
+          variants={fadeUp}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setArrastando(true);
+          }}
+          onDragLeave={() => setArrastando(false)}
+          onDrop={soltarFotos}
+          className="card relative scroll-mt-28 overflow-hidden p-6 shadow-lift"
+        >
+          <Trilha atual={modo === "conferir" ? 2 : 1} alcancado={ultimoOk ? 3 : envioConferindo ? 2 : 1} />
 
-            <div className="mt-5 flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:gap-8">
-              {/* o objeto de papel do momento */}
-              <div className="flex w-[124px] shrink-0 justify-center sm:ml-2">
-                {modo === "escolher" && <PilhaReta />}
-                {modo === "fotografar" && (
-                  <div className="rounded-xl border border-line bg-white p-3" style={{ boxShadow: "var(--shadow-paper)" }}>
-                    {url ? <QRCodeSVG value={url} size={100} fgColor="#0a0a0a" level="M" /> : <div className="h-[100px] w-[100px]" />}
-                  </div>
-                )}
-                {modo === "conferir" && sessao && <FolhasDoAluno sessao={sessao} />}
-              </div>
-
-              <div className="min-w-0 flex-1" aria-live="polite">
-                <AnimatePresence mode="wait" initial={false}>
-                  {modo === "escolher" && (
-                    <Momento key="escolher" titulo="Escolha a prova">
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <Button variant="primary" onClick={() => pedirProva("camera")} className="min-h-11 px-5">
-                          <Camera size={16} /> Fotografar provas
-                        </Button>
-                        <Button variant="ghost" onClick={() => pedirProva("arquivo")} className="min-h-11 px-4">
-                          Enviar do computador
-                        </Button>
-                      </div>
-                    </Momento>
-                  )}
-
-                  {modo === "fotografar" && (
-                    <Momento key={`fotografar-${ultimoConcluido}`} titulo={ultimo ? "Próxima prova" : "Fotografe uma prova"}>
-                      {ultimo ? (
-                        <p className="mt-1 flex items-center gap-2 text-sm text-ink-soft" role="status">
-                          <span className="grid h-5 w-5 place-items-center rounded-full bg-sage-soft text-sage">
-                            <Check size={12} strokeWidth={3} />
-                          </span>
-                          {ultimo.nome.split(" ")[0]} foi para a pilha
-                        </p>
-                      ) : (
-                        <p className="mt-1 text-sm text-ink-soft">Aponte o celular para o código.</p>
-                      )}
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        {/* celular: abre a câmera direto */}
-                        {alunoSelecionado ? (
-                          <Button variant="primary" onClick={() => inputCameraRef.current?.click()} className="min-h-11 px-5 md:hidden">
-                            <Camera size={16} /> Abrir câmera
-                          </Button>
-                        ) : (
-                          <Link
-                            href={`/capturar/${PROVA.id}`}
-                            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white shadow-lift hover:bg-[#2a2a2a] md:hidden"
-                          >
-                            <Camera size={16} /> Abrir câmera
-                          </Link>
-                        )}
-                        <Button
-                          variant="primary"
-                          onClick={fotografarProxima}
-                          disabled={!proximoDaDemo}
-                          className="hidden min-h-11 whitespace-nowrap px-5 disabled:opacity-50 md:inline-flex"
-                        >
-                          <Camera size={16} /> Fotografar
-                        </Button>
-                        <Button variant="ghost" onClick={() => inputFotoRef.current?.click()} className="min-h-11 whitespace-nowrap px-4">
-                          {alunoSelecionado ? "Escolher foto" : "Enviar do computador"}
-                        </Button>
-                      </div>
-                    </Momento>
-                  )}
-
-                  {modo === "conferir" && sessao && (
-                    <Conferir key={sessao.id} sessao={sessao} onOutraPagina={outraPagina} onConcluir={concluir} />
-                  )}
-                </AnimatePresence>
-
-                {(alunoSelecionado || naFila > 0 || erroEnvio || podeReenviar) && (
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                    {alunoSelecionado && <p className="text-ink-soft">Foto para {alunoSelecionado.nome}</p>}
-                    {!alunoSelecionado && naFila > 0 && <p className="text-ink-soft">+{naFila} na fila</p>}
-                    {erroEnvio && <p className="text-pen">{erroEnvio}</p>}
-                    {podeReenviar && idParaReenviar === (alunoSelecionado?.id ?? LIVE_STUDENT_ID) && (
-                      <button onClick={() => tentarDeNovo(alunoSelecionado?.id)} className="min-h-11 font-semibold text-ink underline">
-                        Tentar de novo
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
+          <div className="mt-5 flex flex-col items-start gap-6 sm:flex-row sm:items-center sm:gap-8">
+            {/* o objeto de papel do momento */}
+            <div className="flex w-[124px] shrink-0 justify-center sm:ml-2">
+              {modo === "escolher" && <PilhaReta />}
+              {modo === "fotografar" && (
+                <div className="rounded-xl border border-line bg-white p-3" style={{ boxShadow: "var(--shadow-paper)" }}>
+                  {capturaUrl ? <QRCodeSVG value={capturaUrl} size={100} fgColor="#0a0a0a" level="M" /> : <div className="h-[100px] w-[100px]" />}
+                </div>
+              )}
+              {modo === "conferir" && envioConferindo && <FolhaDoEnvio envio={envioConferindo} />}
             </div>
 
-            <input type="file" accept="image/*" multiple={!alunoSelecionado} className="hidden" ref={inputFotoRef} onChange={selecionarFoto} />
-            {alunoSelecionado && <input type="file" accept="image/*" capture="environment" className="hidden" ref={inputCameraRef} onChange={selecionarFoto} />}
+            <div className="min-w-0 flex-1" aria-live="polite">
+              <AnimatePresence mode="wait" initial={false}>
+                {modo === "escolher" && (
+                  <Momento key="escolher" titulo="Escolha a prova">
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      <Button variant="primary" onClick={() => pedirProva()} className="min-h-11 px-5">
+                        <Camera size={16} /> Fotografar provas
+                      </Button>
+                      <Button variant="ghost" onClick={() => pedirProva("arquivo")} className="min-h-11 px-4">
+                        Enviar do computador
+                      </Button>
+                    </div>
+                  </Momento>
+                )}
 
-            {/* arrastando fotos do computador por cima do cartão */}
-            <AnimatePresence>
-              {arrastando && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="pointer-events-none absolute inset-2 grid place-items-center rounded-xl border border-dashed border-ink bg-surface/90 text-sm font-semibold"
-                >
-                  Solte as fotos aqui
-                </motion.div>
+                {modo === "fotografar" && (
+                  <Momento
+                    key={`fotografar-${ultimoOk?.nome ?? ""}`}
+                    titulo={ultimoOk?.outraFolha ? `Próxima folha de ${ultimoOk.nome}` : ultimoOk ? "Próxima prova" : nomeSelecionado ? `Prova de ${nomeSelecionado}` : "Fotografe uma prova"}
+                  >
+                    {ultimoOk && !ultimoOk.outraFolha ? (
+                      <p className="mt-1 flex items-center gap-2 text-sm text-ink-soft" role="status">
+                        <span className="grid h-5 w-5 place-items-center rounded-full bg-sage-soft text-sage">
+                          <Check size={12} strokeWidth={3} />
+                        </span>
+                        {ultimoOk.nome} foi para a pilha
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-sm text-ink-soft">Aponte o celular para o código.</p>
+                    )}
+                    <div className="mt-4 flex flex-wrap gap-2">
+                      {/* celular: abre a câmera direto */}
+                      {alunoSelecionadoId ? (
+                        <Button variant="primary" onClick={() => inputCameraRef.current?.click()} className="min-h-11 px-5 md:hidden">
+                          <Camera size={16} /> Abrir câmera
+                        </Button>
+                      ) : (
+                        <Link
+                          href={`/capturar/${PROVA.id}`}
+                          className="inline-flex min-h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-white shadow-lift hover:bg-[#2a2a2a] md:hidden"
+                        >
+                          <Camera size={16} /> Abrir câmera
+                        </Link>
+                      )}
+                      {/* no computador é a ação principal; no celular, a câmera */}
+                      <Button variant="primary" onClick={() => inputFotoRef.current?.click()} className="hidden min-h-11 whitespace-nowrap px-5 md:inline-flex">
+                        Enviar do computador
+                      </Button>
+                      <Button variant="soft" onClick={() => inputFotoRef.current?.click()} className="min-h-11 whitespace-nowrap px-5 md:hidden">
+                        Escolher fotos
+                      </Button>
+                    </div>
+                  </Momento>
+                )}
+
+                {modo === "conferir" && envioConferindo && (
+                  <Momento key={envioConferindo.id} titulo={envioConferindo.aluno.nome}>
+                    <p className="mt-1 flex items-center gap-2 text-sm text-ink-soft">
+                      <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", envioConferindo.correcao.pendente ? "bg-amber" : "bg-sage")} />
+                      {envioConferindo.correcao.pendente ? "Foto salva; a correção fica na fila" : "Prova recebida"}
+                    </p>
+                    {/* a pergunta que leva ao próximo passo */}
+                    <p className="mt-4 text-sm font-semibold">Tem mais folhas?</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <Button variant="primary" onClick={() => responder(false)} className="min-h-11 px-5">
+                        Não, próxima prova
+                      </Button>
+                      <Button variant="soft" onClick={() => responder(true)} className="min-h-11 px-5">
+                        Sim, outra folha
+                      </Button>
+                    </div>
+                  </Momento>
+                )}
+              </AnimatePresence>
+
+              {(naFila > 0 || erroDoSelecionado || podeReenviar) && (
+                <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                  {naFila > 0 && <p className="text-ink-soft">+{naFila} na fila</p>}
+                  {erroDoSelecionado && (
+                    <p className="text-pen">
+                      {nomeDoErro ? `Envio de ${nomeDoErro}: ` : "Envio: "}
+                      {erroDoSelecionado}
+                    </p>
+                  )}
+                  {podeReenviar && (!alunoSelecionadoId || !idParaReenviar || idParaReenviar === alunoSelecionadoId) && (
+                    <button onClick={() => tentarDeNovo(idParaReenviar ?? alunoSelecionadoId ?? undefined)} className="min-h-11 font-semibold text-ink underline">
+                      Tentar de novo{nomeDoErro ? ` · ${nomeDoErro}` : ""}
+                    </button>
+                  )}
+                </div>
               )}
-            </AnimatePresence>
+            </div>
+          </div>
+
+          <input type="file" accept="image/*" capture="environment" className="hidden" ref={inputCameraRef} onChange={(e) => selecionarFoto(e, alunoSelecionadoId)} />
+          <input type="file" accept="image/*" multiple={!alunoSelecionadoId} className="hidden" ref={inputFotoRef} onChange={(e) => selecionarFoto(e, alunoSelecionadoId)} />
+
+          {/* arrastando fotos do computador por cima do cartão */}
+          <AnimatePresence>
+            {arrastando && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="pointer-events-none absolute inset-2 grid place-items-center rounded-xl border border-dashed border-ink bg-surface/90 text-sm font-semibold"
+              >
+                Solte as fotos aqui
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.section>
+
+        {/* passo 3: quando terminar de fotografar */}
+        {prova && recebidas > 0 && (
+          <motion.section initial="hidden" animate="show" custom={0} variants={fadeUp} className="card mt-4 flex flex-wrap items-center justify-between gap-4 px-6 py-5">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Passo 3</p>
+              <p className="mt-1 font-display text-xl font-medium tracking-tight">Terminou de fotografar?</p>
+            </div>
+            <Link href={correcaoHref} className="inline-flex min-h-11 items-center rounded-full bg-paper-deep px-5 text-sm font-semibold text-ink transition-colors hover:bg-line">
+              Ir para correção
+            </Link>
           </motion.section>
+        )}
 
-          {/* passo 3: quando terminar de fotografar */}
-          {podeCorrigir && (
-            <motion.section
-              initial="hidden"
-              animate="show"
-              custom={0}
-              variants={fadeUp}
-              className="card mt-4 flex flex-wrap items-center justify-between gap-4 px-6 py-5"
-            >
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Passo 3</p>
-                <p className="mt-1 font-display text-xl font-medium tracking-tight">Terminou de fotografar?</p>
-              </div>
-              <Button variant="soft" disabled={turmaIniciada} onClick={corrigir} className="min-h-11 px-5 disabled:opacity-50">
-                {turmaIniciada ? "Analisando…" : "Corrigir a turma"}
-              </Button>
-            </motion.section>
-          )}
-
-          {/* a pilha da turma */}
-          {comecou && <ListaProvas concluidos={concluidos} status={status} total={total} />}
-        </LayoutGroup>
+        {/* a pilha: fotos enviadas e provas já anexadas */}
+        {prova && <Pilha envios={envios} simulados={simulados} status={status} faltam={faltam} naoRealizadas={turmaIniciada} />}
       </div>
 
       {/* qual prova? — perguntado ao clicar em fotografar */}
@@ -424,6 +433,26 @@ function PilhaReta() {
   );
 }
 
+/** a foto que acabou de chegar, como uma folha sobre a mesa */
+function FolhaDoEnvio({ envio }: { envio: EnvioReal }) {
+  return (
+    <motion.div
+      key={envio.id}
+      className="w-[100px]"
+      initial={{ opacity: 0, x: -60 }}
+      animate={{ opacity: 1, x: 0 }}
+      transition={{ type: "spring", stiffness: 160, damping: 20 }}
+    >
+      <FolhaMini aluno={envio.aluno} foto={envio.foto} />
+    </motion.div>
+  );
+}
+
+function FolhaMini({ aluno, foto, corrigida = false }: { aluno: Student; foto?: string; corrigida?: boolean }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return foto ? <img src={foto} alt={`Foto da prova de ${aluno.nome}`} className="aspect-[3/4] w-full rounded-[4px] border border-line object-cover shadow-card" /> : <ExamThumb st={aluno} corrigida={corrigida} />;
+}
+
 /** mini folha pautada com a turma escrita a lápis (como na tela inicial), reta */
 function FolhaDaTurma({ turma }: { turma: string }) {
   return (
@@ -439,99 +468,6 @@ function FolhaDaTurma({ turma }: { turma: string }) {
   );
 }
 
-/* --------------------------- conferir o aluno --------------------------- */
-
-type Sessao = { id: string; paginas: number; inicio: number };
-type Frase = { t: number; texto: string; fim?: boolean };
-
-/** o que acontece com a folha, curtinho (tempos em ms desde a foto) */
-function frasesDa(sessao: Sessao): Frase[] {
-  if (sessao.paginas > 1)
-    return [
-      { t: 0, texto: `Lendo a folha ${sessao.paginas}…` },
-      { t: 1800, texto: `${sessao.paginas} folhas lidas`, fim: true },
-    ];
-  return [
-    { t: 0, texto: "Lendo o nome…" },
-    { t: 1600, texto: "Lendo as respostas…" },
-    { t: 3000, texto: "Prova lida", fim: true },
-  ];
-}
-
-/** as folhas do aluno: a primeira chega deslizando; as próximas se empilham por baixo, alinhadas */
-function FolhasDoAluno({ sessao }: { sessao: Sessao }) {
-  const st = STUDENT[sessao.id];
-  if (!st) return null;
-  return (
-    <div className="relative h-[132px] w-[100px]">
-      {Array.from({ length: Math.min(sessao.paginas, 3) - 1 }).map((_, k) => (
-        <motion.div
-          key={`atras-${k}`}
-          className="absolute inset-0"
-          initial={{ opacity: 0, y: -24 }}
-          animate={{ opacity: 1, x: (k + 1) * 6, y: (k + 1) * 6 }}
-          transition={{ type: "spring", stiffness: 200, damping: 20 }}
-        >
-          <ExamThumb st={st} corrigida={false} />
-        </motion.div>
-      ))}
-      <motion.div
-        key={sessao.id}
-        layoutId={`prova-${sessao.id}`}
-        className="absolute inset-0"
-        initial={{ opacity: 0, x: -60 }}
-        animate={{ opacity: 1, x: 0, y: 0 }}
-        transition={{ type: "spring", stiffness: 160, damping: 20 }}
-      >
-        <ExamThumb st={st} corrigida={false} />
-      </motion.div>
-    </div>
-  );
-}
-
-function Conferir({ sessao, onOutraPagina, onConcluir }: { sessao: Sessao; onOutraPagina: () => void; onConcluir: () => void }) {
-  const [agora, setAgora] = useState(0);
-  useEffect(() => {
-    setAgora(0);
-    const iv = setInterval(() => setAgora(Date.now() - sessao.inicio), 120);
-    return () => clearInterval(iv);
-  }, [sessao]);
-
-  const st = STUDENT[sessao.id];
-  const vistas = frasesDa(sessao).filter((f) => f.t <= agora);
-  const atual = vistas[vistas.length - 1];
-  const pronto = !!atual?.fim;
-  const identificado = sessao.paginas > 1 || agora >= 1600;
-
-  return (
-    <Momento titulo={identificado ? st.nome : "Lendo a prova…"}>
-      {/* uma linha só: o que está acontecendo agora */}
-      <p className="mt-1 flex items-center gap-2 text-sm">
-        <span className={cx("h-1.5 w-1.5 shrink-0 rounded-full", pronto ? "bg-sage" : "bg-brand")} />
-        <span className={pronto ? "text-ink-soft" : "shimmer font-medium"}>{atual?.texto}</span>
-        {sessao.paginas > 1 && <span className="font-hand text-[19px] leading-none text-pencil">· {sessao.paginas} folhas</span>}
-      </p>
-
-      {/* a pergunta que leva ao próximo passo */}
-      <AnimatePresence>
-        {pronto && (
-          <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: CALMO }} className="mt-4">
-            <p className="text-sm font-semibold">Tem mais folhas?</p>
-            <div className="mt-2 flex flex-wrap gap-2">
-              <Button variant="primary" onClick={onConcluir} className="min-h-11 px-5">
-                Não, próxima prova
-              </Button>
-              <Button variant="soft" onClick={onOutraPagina} className="min-h-11 px-5">
-                Sim, outra folha
-              </Button>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </Momento>
-  );
-}
-
 /* --------------------------- a pilha da turma --------------------------- */
 
 const COR_ETAPA: Record<string, string> = {
@@ -541,37 +477,47 @@ const COR_ETAPA: Record<string, string> = {
   pronta: "bg-sage",
 };
 
-function ListaProvas({ concluidos, status, total }: { concluidos: string[]; status: Record<string, string>; total: number }) {
-  const provas = concluidos.filter((id) => STUDENT[id]);
-  const faltam = Math.max(total - provas.length, 0);
+function Pilha({
+  envios,
+  simulados,
+  status,
+  faltam,
+  naoRealizadas,
+}: {
+  envios: EnvioReal[];
+  simulados: Student[];
+  status: Record<string, string>;
+  faltam: number;
+  naoRealizadas: boolean;
+}) {
+  const folhas = [
+    // as mais recentes primeiro
+    ...[...envios].reverse().map((e) => ({ id: e.id, aluno: e.aluno, foto: e.foto as string | undefined, s: status[e.id] ?? status[e.aluno.id] ?? "recebida", pendente: e.correcao.pendente })),
+    ...simulados.map((a) => ({ id: a.id, aluno: a, foto: undefined, s: status[a.id] ?? "pronta", pendente: false })),
+  ];
 
   return (
     <section className="mt-14">
       <div className="mb-4 flex items-baseline justify-between gap-4">
         <h2 className="font-display text-2xl font-medium tracking-tight">Na pilha</h2>
-        {faltam > 0 && <span className="font-hand text-[22px] leading-none text-pencil">faltam {faltam}</span>}
+        {faltam > 0 && <span className="font-hand text-[22px] leading-none text-pencil">{naoRealizadas ? `${faltam} não realizadas` : `faltam ${faltam}`}</span>}
       </div>
 
-      {provas.length === 0 ? (
+      {folhas.length === 0 ? (
         <div className="card grid place-items-center px-6 py-10 text-center text-sm text-ink-soft">Vazia por enquanto.</div>
       ) : (
         <div className="grid grid-cols-3 gap-x-5 gap-y-7 sm:grid-cols-5 lg:grid-cols-6">
-          {provas.map((id) => {
-            const st = STUDENT[id];
-            const s = status[id] ?? "recebida";
-            return (
-              <Link key={id} href={`/avaliacao/${PROVA.id}/correcao?aluno=${id}`} className="group block" aria-label={`${st.nome}: ${etapa(s)}`}>
-                {/* a mesma folha do cartão desliza até aqui (layoutId) */}
-                <motion.div layoutId={`prova-${id}`} transition={{ type: "spring", stiffness: 170, damping: 22 }} whileHover={{ y: -2 }}>
-                  <ExamThumb st={st} corrigida={s === "pronta"} />
-                </motion.div>
-                <p className="mt-2 flex items-center gap-1.5 font-hand text-[19px] leading-none text-pencil">
-                  <span className={cx("h-2 w-2 shrink-0 rounded-full", COR_ETAPA[s] ?? "bg-line-strong")} title={etapa(s)} />
-                  <span className="truncate">{st.nome.split(" ")[0]}</span>
-                </p>
-              </Link>
-            );
-          })}
+          {folhas.map((f) => (
+            <Link key={f.id} href={`/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(f.id)}`} className="group block" aria-label={`${f.aluno.nome}: ${f.pendente ? "aguardando correção" : etapa(f.s)}`}>
+              <motion.div initial={{ opacity: 0, y: -16 }} animate={{ opacity: 1, y: 0 }} transition={{ type: "spring", stiffness: 200, damping: 22 }} whileHover={{ y: -2 }}>
+                <FolhaMini aluno={f.aluno} foto={f.foto} corrigida={f.s === "pronta"} />
+              </motion.div>
+              <p className="mt-2 flex items-center gap-1.5 font-hand text-[19px] leading-none text-pencil">
+                <span className={cx("h-2 w-2 shrink-0 rounded-full", f.pendente ? "bg-amber" : COR_ETAPA[f.s] ?? "bg-line-strong")} />
+                <span className="truncate">{f.aluno.nome.split(" ")[0]}</span>
+              </p>
+            </Link>
+          ))}
         </div>
       )}
     </section>

@@ -20,12 +20,13 @@ import {
   listarTurmas,
   vincularProva,
 } from "./cadastro.ts";
-import { PASTA_RESULTADOS } from "./config.ts";
+import { MODELO_PLANO, PASTA_RESULTADOS } from "./config.ts";
 import { desempenhoProva, desempenhoTurma, historicoAluno, mapaAvaliacao } from "./desempenho.ts";
 import { ErroRespostaIA } from "./featherless.ts";
+import { montarPlano } from "./etapas/plano.ts";
 import { montarTurma } from "./etapas/turma.ts";
-import { corrigirProva } from "./pipeline.ts";
-import { QuestaoAvaliacao } from "./schemas.ts";
+import { corrigirProva, provaPendente } from "./pipeline.ts";
+import { PedidoPlano, QuestaoAvaliacao, type RespostaPlano } from "./schemas.ts";
 
 const TAMANHO_MAX_FOTO = 4 * 1024 * 1024;
 const app = new Hono();
@@ -107,7 +108,7 @@ app.get("/api/turmas/:id/desempenho", async (c) => {
   const turma = await lerTurma(c.req.param("id"));
   if (!turma) return naoAchou(c, "Turma");
   const [alunos, avaliacoes, provas] = await Promise.all([listarAlunos(turma.id), listarAvaliacoes(turma.id), listarProvas()]);
-  return c.json(desempenhoTurma(turma, alunos, avaliacoes, provas.filter((p) => p.turmaId === turma.id)));
+  return c.json(desempenhoTurma(turma, alunos, avaliacoes, provas.filter((p) => p.turmaId === turma.id && !p.pendente)));
 });
 
 // ===========================================================================
@@ -117,7 +118,7 @@ app.get("/api/avaliacoes/:id", async (c) => {
   const av = await lerAvaliacao(c.req.param("id"));
   if (!av) return naoAchou(c, "Avaliação");
   const provas = (await listarProvas()).filter((p) => p.avaliacaoId === av.id);
-  return c.json({ ...av, provas: provas.map((p) => ({ id: p.id, alunoId: p.alunoId ?? null, aluno: p.aluno, degrau: p.degrau, criadaEm: p.criadaEm ?? null })) });
+  return c.json({ ...av, provas: provas.map((p) => ({ id: p.id, alunoId: p.alunoId ?? null, aluno: p.aluno, degrau: p.degrau, criadaEm: p.criadaEm ?? null, pendente: p.pendente ?? null })) });
 });
 
 /** O que o mapa da turma consome: desempenho por aluno, por questão e por degrau. */
@@ -126,7 +127,7 @@ app.get("/api/avaliacoes/:id/mapa", async (c) => {
   if (!av) return naoAchou(c, "Avaliação");
   const [turma, alunos, provas] = await Promise.all([lerTurma(av.turmaId), listarAlunos(av.turmaId), listarProvas()]);
   if (!turma) return naoAchou(c, "Turma");
-  return c.json(mapaAvaliacao(turma, av, alunos, provas.filter((p) => p.avaliacaoId === av.id)));
+  return c.json(mapaAvaliacao(turma, av, alunos, provas.filter((p) => p.avaliacaoId === av.id && !p.pendente)));
 });
 
 // ===========================================================================
@@ -136,7 +137,7 @@ app.get("/api/alunos/:id", async (c) => {
   const aluno = await lerAluno(c.req.param("id"));
   if (!aluno) return c.json({ erro: "Aluno não encontrado." }, 404);
   const [provas, avaliacoes] = await Promise.all([listarProvas(), listarAvaliacoes(aluno.turmaId)]);
-  return c.json(historicoAluno(aluno, provas.filter((p) => p.alunoId === aluno.id), avaliacoes));
+  return c.json(historicoAluno(aluno, provas.filter((p) => p.alunoId === aluno.id && !p.pendente), avaliacoes));
 });
 
 // ===========================================================================
@@ -157,8 +158,9 @@ app.post("/api/provas", async (c) => {
   if (alvo.alunoId && !(await lerAluno(alvo.alunoId))) return c.json({ erro: "Aluno não encontrado." }, 404);
 
   const id = `prova-${Date.now()}`;
+  const buffer = Buffer.from(await foto.arrayBuffer());
   try {
-    const correcao = await corrigirProva(Buffer.from(await foto.arrayBuffer()), id, alvo.nome, (e, d) => console.log(`[${id}] ${e} ${d ?? ""}`));
+    const correcao = await corrigirProva(buffer, id, alvo.nome, (e, d) => console.log(`[${id}] ${e} ${d ?? ""}`));
     if (usaBlob()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
     return c.json(await vincularProva(correcao, alvo));
   } catch (e) {
@@ -166,7 +168,16 @@ app.post("/api/provas", async (c) => {
     if (e instanceof ErroRespostaIA) console.error(`[${id}] ${e.name}: ${e.motivo}`);
     else console.error(e);
     const mensagem = (e as Error).message;
-    return c.json({ erro: mensagem.includes("FEATHERLESS_API_KEY") ? mensagem : "Não consegui corrigir esta prova: " + mensagem }, 500);
+    // A foto entra na plataforma mesmo assim, como prova pendente.
+    try {
+      const pendente = await provaPendente(buffer, id, alvo.nome, mensagem);
+      if (usaBlob()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
+      return c.json(await vincularProva(pendente, alvo), 202);
+    } catch (e2) {
+      if (e2 instanceof ErroCadastro) throw e2;
+      console.error(e2);
+      return c.json({ erro: "Não consegui abrir esta imagem: " + (e2 as Error).message }, 400);
+    }
   }
 });
 
@@ -180,7 +191,7 @@ app.get("/api/provas", async (c) => {
       (!q.alunoId || p.alunoId === q.alunoId) &&
       (!q.semAluno || !p.alunoId),
   );
-  return c.json(provas.map((p) => ({ id: p.id, aluno: p.aluno, degrau: p.degrau, turmaId: p.turmaId ?? null, avaliacaoId: p.avaliacaoId ?? null, alunoId: p.alunoId ?? null, criadaEm: p.criadaEm ?? null })));
+  return c.json(provas.map((p) => ({ id: p.id, aluno: p.aluno, degrau: p.degrau, turmaId: p.turmaId ?? null, avaliacaoId: p.avaliacaoId ?? null, alunoId: p.alunoId ?? null, criadaEm: p.criadaEm ?? null, pendente: p.pendente ?? null })));
 });
 
 app.get("/api/provas/:id", async (c) => {
@@ -210,6 +221,42 @@ app.delete("/api/provas/:id", async (c) => {
 
 /** Legado: junta todas as provas salvas numa turma só. Prefira /api/avaliacoes/:id/mapa. */
 app.get("/api/turma", async (c) => c.json(montarTurma(c.req.query("nome") ?? "1º ano B", await listarProvas())));
+
+// ===========================================================================
+// Plano de aulas: a ordem vem pronta do front; o modelo escreve o roteiro.
+// O mesmo pedido devolve o mesmo plano sem chamar o modelo de novo (enquanto a instância viver).
+const planosProntos = new Map<string, RespostaPlano>();
+const MAX_PLANOS_GUARDADOS = 50;
+
+app.post("/api/plano", async (c) => {
+  let corpo: unknown;
+  try {
+    corpo = await c.req.json();
+  } catch {
+    return c.json({ erro: "Envie o pedido do plano em JSON." }, 400);
+  }
+  const pedido = PedidoPlano.safeParse(corpo);
+  if (!pedido.success) {
+    const problema = pedido.error.issues[0];
+    return c.json({ erro: `Pedido do plano inválido: ${problema?.path.join(".") ?? ""} ${problema?.message ?? ""}`.trim() }, 400);
+  }
+
+  const chave = JSON.stringify(pedido.data);
+  const pronto = planosProntos.get(chave);
+  if (pronto) return c.json(pronto);
+
+  try {
+    const plano: RespostaPlano = { aulas: await montarPlano(pedido.data), fonte: "agente", modelo: MODELO_PLANO };
+    if (planosProntos.size >= MAX_PLANOS_GUARDADOS) planosProntos.delete(planosProntos.keys().next().value!);
+    planosProntos.set(chave, plano);
+    return c.json(plano);
+  } catch (e) {
+    if (e instanceof ErroRespostaIA) console.error(`[plano] ${e.name}: ${e.motivo}`);
+    else console.error(e);
+    const mensagem = (e as Error).message;
+    return c.json({ erro: mensagem.includes("FEATHERLESS_API_KEY") ? mensagem : "Não consegui montar o plano de aulas: " + mensagem }, 500);
+  }
+});
 
 // ===========================================================================
 // Imagens tratadas

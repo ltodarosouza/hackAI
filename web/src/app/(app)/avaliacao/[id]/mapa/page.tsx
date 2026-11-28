@@ -4,8 +4,10 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Sparkles, X } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
-import { SKILL, STUDENT, STUDENTS, heatOf, serieLabel, type Student } from "@/lib/data";
+import { PROVA, SKILL, STUDENTS, TURMA_ROSTER, heatOf, serieLabel, type Student } from "@/lib/data";
 import { planoExemplo } from "@/lib/plano-exemplo";
+import { pedidoDoPlano, type PlanoAulas } from "@/lib/plano";
+import { usePlanoAgente } from "@/lib/use-plano-agente";
 import { SkillMap } from "@/components/skill-map";
 import { CascataPlano, RoteiroAula, lista } from "@/components/cascata";
 import { Avatar, Bncc, Button, Counter, cx, spring } from "@/components/ui";
@@ -13,19 +15,36 @@ import { Avatar, Bncc, Button, Counter, cx, spring } from "@/components/ui";
 type Modo = "diagnostico" | "plano";
 
 export default function Mapa() {
-  const { prontos, ultimo, corrigirTurma, turmaIniciada } = useDemo();
+  const { envios, status, ultimo, corrigirTurma, loteAtivo } = useDemo();
   const [node, setNode] = useState<string | null>(null);
   const [aluno, setAluno] = useState<Student | null>(null);
   const [filtro, setFiltro] = useState<"tudo" | "antigos" | "atual">("tudo");
 
-  const done = useMemo(() => prontos.map((id) => STUDENT[id]), [prontos]);
+  const done = useMemo(
+    () => envios.filter((envio) => status[envio.id] === "pronta").map((envio) => envio.aluno),
+    [envios, status],
+  );
   const { raiz } = useMemo(() => heatOf(done), [done]);
-  const total = STUDENTS.length;
-  const completo = done.length === total;
+  const total = Math.max(STUDENTS.length, TURMA_ROSTER.length, envios.length);
+  const completo = done.length >= total;
+  const existemPendentes = envios.some((envio) => status[envio.id] === "recebida");
 
   /* ---- plano de aulas: calculado só com as provas já corrigidas ---- */
   const [modo, setModo] = useState<Modo>("diagnostico");
-  const plano = useMemo(() => planoExemplo(done), [done]);
+  const exemplo = useMemo(() => planoExemplo(done), [done]);
+  // o agente escreve o roteiro de cada aula; enquanto isso (ou se falhar) vale o roteiro de exemplo
+  const pedido = useMemo(
+    () => (modo === "plano" && exemplo.cascata.passos.length > 0 ? pedidoDoPlano(exemplo.cascata, done, PROVA, total) : null),
+    [modo, exemplo, done, total],
+  );
+  const agente = usePlanoAgente(pedido);
+  const plano: PlanoAulas = useMemo(
+    () =>
+      agente.estado === "pronto"
+        ? { ...exemplo, aulas: { ...exemplo.aulas, ...agente.resposta.aulas }, fonte: "agente" }
+        : exemplo,
+    [agente, exemplo],
+  );
   const passos = plano.cascata.passos;
   const [passoBruto, setPasso] = useState(-1);
   const [automatico, setAutomatico] = useState(true);
@@ -167,7 +186,7 @@ export default function Mapa() {
           <SkillMap
             students={done}
             total={total}
-            pulse={modo === "plano" ? null : ultimo ? STUDENT[ultimo] : null}
+            pulse={modo === "plano" ? null : (done.find((st) => st.id === ultimo) ?? null)}
             selectedNode={node}
             selectedStudent={modo === "plano" ? null : aluno}
             filtro={modo === "plano" ? "tudo" : filtro}
@@ -195,7 +214,7 @@ export default function Mapa() {
           {modo === "plano" ? <LegendaPlano /> : <Legend />}
 
           <AnimatePresence>
-            {!turmaIniciada && done.length < total && (
+            {existemPendentes && !loteAtivo && (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -206,7 +225,7 @@ export default function Mapa() {
                   <p className="font-display text-xl font-medium">O mapa esquenta conforme as provas são corrigidas</p>
                   <p className="text-sm text-ink-soft">Cada aluno acende o caminho do erro até a habilidade-raiz.</p>
                   <Button onClick={corrigirTurma} className="mt-2">
-                    <Sparkles size={16} /> Corrigir turma
+                    <Sparkles size={16} /> Corrigir provas recebidas
                   </Button>
                 </div>
               </motion.div>
@@ -222,6 +241,15 @@ export default function Mapa() {
               <div>
                 <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Ordem das aulas</p>
                 <p className="mt-0.5 text-sm text-ink-soft">Cada lacuna é retomada dentro de uma aula do conteúdo atual.</p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-ink-faint" aria-live="polite">
+                  {agente.estado === "escrevendo" && (
+                    <>
+                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber" /> Escrevendo o roteiro das aulas…
+                    </>
+                  )}
+                  {agente.estado === "pronto" && "Roteiros escritos a partir da correção desta turma."}
+                  {agente.estado === "falhou" && "Não consegui escrever os roteiros agora. Mostrando um roteiro de exemplo."}
+                </p>
               </div>
               {passos.length > 0 && (
                 <Button

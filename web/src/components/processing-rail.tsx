@@ -3,17 +3,20 @@
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useDemo } from "@/lib/demo-store";
-import { PROVA, STUDENTS } from "@/lib/data";
+import { PROVA } from "@/lib/data";
 import { Avatar, StatusRing, spring, statusMeta } from "./ui";
 
 /** faixa inferior: provas na fila em qualquer aba */
-export function ProcessingRail({ hidden }: { hidden?: boolean }) {
-  const { status, turmaIniciada, prontos } = useDemo();
-  const busy = Object.values(status).some((s) => s === "lendo" || s === "corrigindo");
-  const naFila = turmaIniciada && Object.values(status).some((s) => s === "recebida");
-  // só enquanto há prova sendo processada: parada esperando foto, ela cobriria o conteúdo à toa
-  const visible = !hidden && (busy || naFila);
-  const atual = STUDENTS.find((s) => status[s.id] === "lendo" || status[s.id] === "corrigindo");
+export function ProcessingRail({ hidden }: { hidden?: boolean } = {}) {
+  const { status, envios, corrigindoId, loteAtivo } = useDemo();
+  const busy = Boolean(corrigindoId) || envios.some((e) => {
+    const s = status[e.id];
+    return s === "lendo" || s === "corrigindo";
+  });
+  const concluidos = envios.filter((e) => status[e.id] === "pronta").length;
+  const visible = !hidden && (busy || (loteAtivo && concluidos < envios.length));
+  const atual = corrigindoId ? envios.find((e) => e.id === corrigindoId) : undefined;
+  const atualStatus = atual ? status[atual.id] : undefined;
 
   return (
     <AnimatePresence>
@@ -37,16 +40,14 @@ export function ProcessingRail({ hidden }: { hidden?: boolean }) {
                 >
                   {atual ? (
                     <>
-                      <p className="font-semibold">{atual.nome}</p>
-                      <p className="text-xs text-ink-faint">{statusMeta(status[atual.id]).label}…</p>
+                      <p className="font-semibold">{atual.aluno.nome}</p>
+                      <p className="text-xs text-ink-faint">{statusMeta(atualStatus ?? "recebida").label}…</p>
                     </>
                   ) : (
                     <>
-                      <p className="font-semibold">
-                        {prontos.length === STUDENTS.length ? "Turma corrigida" : "Aguardando"}
-                      </p>
+                      <p className="font-semibold">{loteAtivo ? "Correção em andamento" : "Aguardando correção"}</p>
                       <p className="text-xs text-ink-faint">
-                        {prontos.length}/{STUDENTS.length} provas diagnosticadas
+                        {concluidos}/{envios.length} provas corrigidas
                       </p>
                     </>
                   )}
@@ -54,16 +55,16 @@ export function ProcessingRail({ hidden }: { hidden?: boolean }) {
               </AnimatePresence>
             </div>
             <div className="hidden items-center -space-x-1.5 md:flex">
-              {STUDENTS.map((s) => (
-                <Link key={s.id} href={`/avaliacao/${PROVA.id}/correcao?aluno=${s.id}`}>
+              {envios.map((envio) => (
+                <Link key={envio.id} href={`/avaliacao/${PROVA.id}/correcao?aluno=${encodeURIComponent(envio.aluno.id)}`}>
                   <motion.span
                     className="block"
-                    animate={{ y: status[s.id] === "lendo" || status[s.id] === "corrigindo" ? -6 : 0 }}
+                    animate={{ y: status[envio.id] === "lendo" || status[envio.id] === "corrigindo" ? -6 : 0 }}
                     transition={spring}
                   >
-                    <StatusRing status={status[s.id]} size={34}>
-                      <span style={{ opacity: status[s.id] === "pronta" ? 1 : 0.55 }}>
-                        <Avatar st={s} size={26} />
+                    <StatusRing status={status[envio.id] ?? "recebida"} size={34}>
+                      <span style={{ opacity: status[envio.id] === "pronta" ? 1 : 0.55 }}>
+                        <Avatar st={envio.aluno} size={26} />
                       </span>
                     </StatusRing>
                   </motion.span>

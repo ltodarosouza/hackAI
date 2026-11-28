@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import { ChevronLeft } from "lucide-react";
 import { DemoProvider, useDemo } from "@/lib/demo-store";
-import { PROVA, STUDENTS } from "@/lib/data";
+import { PROVA, TURMA_ROSTER } from "@/lib/data";
 import { ProcessingRail } from "@/components/processing-rail";
 import { spring } from "@/components/ui";
 
@@ -19,8 +19,10 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
 
 function Workspace({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { status } = useDemo();
-  const recebidas = Object.values(status).filter((s) => s !== "aguardando").length;
+  const { envios, status } = useDemo();
+  const recebidas = envios.length;
+  const corrigidas = envios.filter((e) => status[e.id] === "pronta").length;
+  const total = Math.max(TURMA_ROSTER.length, recebidas);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -42,7 +44,8 @@ function Workspace({ children }: { children: React.ReactNode }) {
             </div>
           </div>
           <div className="hidden items-center gap-5 text-sm md:flex">
-            <Meter label="recebidas" value={recebidas} total={STUDENTS.length} color="#2b3a8c" />
+            <Meter label="recebidas" value={recebidas} total={total} color="#2b3a8c" />
+            <Meter label="corrigidas" value={corrigidas} total={total} color="#4f9474" />
           </div>
         </div>
 
