@@ -343,6 +343,23 @@ export const TURMAS = [
   { id: "1c", nome: "1º C", alunos: 28, turno: "Tarde", ultima: "Prova 3 — Conjuntos", ativa: false },
 ];
 
+export type Avaliacao = {
+  id: string;
+  titulo: string;
+  turma: string;
+  data: string;
+  /** destino do atalho; só a prova atual existe na demo */
+  href?: string;
+};
+
+/** avaliações já concluídas (mock) */
+export const ANTERIORES: Avaliacao[] = [
+  { id: "prova-2b", titulo: "Prova 2 — Funções afins", turma: "2º B", data: "29 out 2026" },
+  { id: "prova-2a", titulo: "Prova 2 — Funções afins", turma: "2º A", data: "28 out 2026" },
+  { id: "prova-1c", titulo: "Prova 3 — Conjuntos", turma: "1º C", data: "21 out 2026" },
+  { id: "diag-2b", titulo: "Diagnóstica — Frações", turma: "2º B", data: "12 ago 2026" },
+];
+
 /* --------------------------- Helpers --------------------------- */
 
 export const serieLabel = (sr: Serie) => (sr === "EM" ? "Ensino Médio" : `${sr} ano`);
