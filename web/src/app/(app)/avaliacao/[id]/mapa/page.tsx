@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Sparkles, X } from "lucide-react";
 import { useDemo } from "@/lib/demo-store";
-import { SKILL, STUDENT, STUDENTS, heatOf, serieLabel, type Student } from "@/lib/data";
+import { SKILL, STUDENTS, TURMA_ROSTER, heatOf, serieLabel, type Student } from "@/lib/data";
 import { planoExemplo } from "@/lib/plano-exemplo";
 import { SkillMap } from "@/components/skill-map";
 import { CascataPlano, RoteiroAula, lista } from "@/components/cascata";
@@ -13,15 +13,19 @@ import { Avatar, Bncc, Button, Counter, cx, spring } from "@/components/ui";
 type Modo = "diagnostico" | "plano";
 
 export default function Mapa() {
-  const { prontos, ultimo, corrigirTurma, turmaIniciada } = useDemo();
+  const { envios, status, ultimo, corrigirTurma, loteAtivo } = useDemo();
   const [node, setNode] = useState<string | null>(null);
   const [aluno, setAluno] = useState<Student | null>(null);
   const [filtro, setFiltro] = useState<"tudo" | "antigos" | "atual">("tudo");
 
-  const done = useMemo(() => prontos.map((id) => STUDENT[id]), [prontos]);
+  const done = useMemo(
+    () => envios.filter((envio) => status[envio.id] === "pronta").map((envio) => envio.aluno),
+    [envios, status],
+  );
   const { raiz } = useMemo(() => heatOf(done), [done]);
-  const total = STUDENTS.length;
-  const completo = done.length === total;
+  const total = Math.max(STUDENTS.length, TURMA_ROSTER.length, envios.length);
+  const completo = done.length >= total;
+  const existemPendentes = envios.some((envio) => status[envio.id] === "recebida");
 
   /* ---- plano de aulas: calculado só com as provas já corrigidas ---- */
   const [modo, setModo] = useState<Modo>("diagnostico");
@@ -167,7 +171,7 @@ export default function Mapa() {
           <SkillMap
             students={done}
             total={total}
-            pulse={modo === "plano" ? null : ultimo ? STUDENT[ultimo] : null}
+            pulse={modo === "plano" ? null : (done.find((st) => st.id === ultimo) ?? null)}
             selectedNode={node}
             selectedStudent={modo === "plano" ? null : aluno}
             filtro={modo === "plano" ? "tudo" : filtro}
@@ -195,7 +199,7 @@ export default function Mapa() {
           {modo === "plano" ? <LegendaPlano /> : <Legend />}
 
           <AnimatePresence>
-            {!turmaIniciada && done.length < total && (
+            {existemPendentes && !loteAtivo && (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
@@ -206,7 +210,7 @@ export default function Mapa() {
                   <p className="font-display text-xl font-medium">O mapa esquenta conforme as provas são corrigidas</p>
                   <p className="text-sm text-ink-soft">Cada aluno acende o caminho do erro até a habilidade-raiz.</p>
                   <Button onClick={corrigirTurma} className="mt-2">
-                    <Sparkles size={16} /> Corrigir turma
+                    <Sparkles size={16} /> Corrigir provas recebidas
                   </Button>
                 </div>
               </motion.div>
