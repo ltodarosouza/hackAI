@@ -1,15 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ANTERIORES, PROGRESSO, PROVA } from "@/lib/data";
 import { useConta } from "@/lib/conta";
 import { cx, softSpring } from "@/components/ui";
 
-export default function Avaliacoes() {
+export default function Page() {
+  return (
+    <Suspense fallback={null}>
+      <Lista />
+    </Suspense>
+  );
+}
+
+/** recomeça o estado quando a sidebar troca de turma na URL */
+function Lista() {
+  const turmaId = useSearchParams().get("turma");
+  return <Avaliacoes key={turmaId ?? "todas"} turmaId={turmaId} />;
+}
+
+function Avaliacoes({ turmaId }: { turmaId: string | null }) {
   const turmas = useConta().conta?.turmas ?? [];
-  const [turma, setTurma] = useState("todas");
+  const [turma, setTurma] = useState(turmas.find((t) => t.id === turmaId)?.nome ?? "todas");
   const anteriores = ANTERIORES.filter((a) => turma === "todas" || a.turma === turma);
   const mostrarAtual = turma === "todas" || turma === PROVA.turma;
   const base = `/avaliacao/${PROVA.id}`;

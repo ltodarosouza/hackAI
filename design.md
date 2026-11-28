@@ -180,6 +180,9 @@ Fonte: [`ui.tsx`](web/src/components/ui.tsx), [`sidebar.tsx`](web/src/components
 - Nunca esconder/desabilitar um item porque a seção está vazia — mantenha e explique o estado vazio dentro dela.
 - Rótulos de uma palavra quando possível; ícones `lucide-react` com mesmo tamanho e traço (17–18px). Não misturar conjuntos de ícones. Centralizar ícones assimétricos **opticamente**.
 - Badges só para algo que realmente exige atenção.
+- **Sidebar**: Início; **Avaliações** como grupo fixo com a cascata sempre à vista (Todas, Captura, Correção, Mapa da turma, Grupos, Relatório), ligada por linhas de árvore com cotovelo arredondado; e **Turmas** (atalho para `/avaliacoes?turma=<id>`). Todo item leva a uma tela real; sem links mortos. **Item atual = barrinha de tinta (`ink`, 3px) na borda esquerda + texto em negrito** — sem fundo, cartão ou sombra; a barra desliza entre itens e o cotovelo da árvore escurece. Itens com ≥ 44px de altura e foco visível. Ponto amarelo na turma = tem prova em andamento (com texto para leitores de tela). Rodapé só mostra o professor.
+- **Sidebar retrátil**: botão no topo recolhe para uma faixa de 72px só com ícones (a escolha é lembrada); recolhida, Avaliações vira um ícone que leva a Todas.
+- **Wayfinding dentro de uma avaliação**: o botão de voltar do cabeçalho leva a Avaliações; a sidebar mantém "Avaliações" ativa.
 
 ### Feedback
 Quatro tipos: **status** (anel de progresso), **conclusão** (sage), **aviso** (amber), **erro** (pen). Valide inline, não só no envio. Confirmação em diálogo apenas para ações destrutivas e irreversíveis — e com parcimônia.
