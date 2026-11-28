@@ -2,9 +2,8 @@
 
 /* ==================================================================
    Conta do professor (demo, só no navegador).
-   Com backend: POST /login → sessão; GET/POST /turmas.
-   As turmas guardam só o NOME. Os alunos de cada turma surgem
-   conforme as provas são fotografadas e atribuídas a um aluno.
+   Dados fixos (mock): existe UMA turma só, com 5 alunos fixos
+   (ver TURMA_ROSTER em data.ts). Não há criação de turma.
    ================================================================== */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
@@ -19,8 +18,6 @@ type ContaState = {
   pronto: boolean;
   entrar: (email: string) => void;
   sair: () => void;
-  definirTurmas: (nomes: string[]) => void;
-  adicionarTurma: (nome: string) => Turma | null;
 };
 
 const KEY = "raiz-conta";
@@ -32,6 +29,9 @@ export const turmaId = (nome: string) =>
     .replace(/[̀-ͯ]/g, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "");
+
+/** a única turma da demo */
+export const TURMA_FIXA: Turma = { id: turmaId(PROVA.turma), nome: PROVA.turma };
 
 /** "ana.lucia@escola.br" → "Ana Lucia" */
 const nomeDoEmail = (email: string) =>
@@ -52,7 +52,7 @@ export function ContaProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     try {
       const raw = localStorage.getItem(KEY);
-      if (raw) setConta(JSON.parse(raw));
+      if (raw) setConta({ ...JSON.parse(raw), turmas: [TURMA_FIXA] });
     } catch {}
     setPronto(true);
   }, []);
@@ -67,37 +67,16 @@ export function ContaProvider({ children }: { children: React.ReactNode }) {
 
   const entrar = useCallback(
     (email: string) => {
-      // mesma conta de antes? mantém as turmas
-      const anterior = conta?.email === email ? conta : null;
-      salvar({ email, nome: nomeDoEmail(email), turmas: anterior?.turmas ?? [] });
+      salvar({ email, nome: nomeDoEmail(email), turmas: [TURMA_FIXA] });
     },
-    [conta, salvar],
+    [salvar],
   );
 
   const sair = useCallback(() => salvar(null), [salvar]);
 
-  const definirTurmas = useCallback(
-    (nomes: string[]) => {
-      if (!conta) return;
-      salvar({ ...conta, turmas: nomes.map((nome) => ({ id: turmaId(nome), nome })) });
-    },
-    [conta, salvar],
-  );
-
-  const adicionarTurma = useCallback(
-    (nome: string) => {
-      if (!conta) return null;
-      const t = { id: turmaId(nome), nome: nome.trim() };
-      if (!t.id || conta.turmas.some((x) => x.id === t.id)) return null;
-      salvar({ ...conta, turmas: [...conta.turmas, t] });
-      return t;
-    },
-    [conta, salvar],
-  );
-
   const value = useMemo(
-    () => ({ conta, pronto, entrar, sair, definirTurmas, adicionarTurma }),
-    [conta, pronto, entrar, sair, definirTurmas, adicionarTurma],
+    () => ({ conta, pronto, entrar, sair }),
+    [conta, pronto, entrar, sair],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

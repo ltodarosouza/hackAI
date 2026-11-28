@@ -209,7 +209,7 @@ export default function Capturar() {
         >
           <span className={`h-[60px] w-[60px] rounded-full ${fase === "enviada" ? "bg-sage" : fase === "erro" ? "bg-pen" : "bg-white"}`} />
         </motion.button>
-        <span className="w-12 text-center text-xs text-white/60">16/16</span>
+        <span className="w-12 text-center text-xs text-white/60">{TURMA_ROSTER.length}/{TURMA_ROSTER.length}</span>
       </div>
 
       <input

@@ -21,7 +21,7 @@ export default function Login() {
 
   // já entrou? segue em frente
   useEffect(() => {
-    if (pronto && conta && !enviando) router.replace(conta.turmas.length ? "/" : "/bem-vindo");
+    if (pronto && conta && !enviando) router.replace("/");
   }, [pronto, conta, enviando, router]);
 
   const erroEmail = tocado.email && !EMAIL_OK.test(email) ? "Digite um e-mail válido" : null;
@@ -35,9 +35,8 @@ export default function Login() {
     setEnviando(true);
     // demo: qualquer e-mail/senha válidos entram
     setTimeout(() => {
-      const mesma = conta?.email === email.trim().toLowerCase();
       entrar(email.trim().toLowerCase());
-      router.replace(mesma && conta?.turmas.length ? "/" : "/bem-vindo");
+      router.replace("/");
     }, 600);
   };
 
@@ -69,7 +68,7 @@ export default function Login() {
         >
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Entrar</p>
           <h1 className="mt-1 font-display text-[34px] font-medium leading-tight tracking-tight">Bom te ver por aqui.</h1>
-          <p className="mt-2 text-sm text-ink-soft">Use o e-mail da escola para acessar suas turmas e avaliações.</p>
+          <p className="mt-2 text-sm text-ink-soft">Use o e-mail da escola para acessar suas avaliações.</p>
 
           <Campo label="E-mail" erro={erroEmail}>
             <input

@@ -171,22 +171,11 @@ const AVATAR_CORES = ["#E9D8FD", "#FDE2C8", "#CDEBDD", "#D6E4FF", "#FBD5DC", "#F
 
 /** [nome, mapa questão→erro ('certo' | raiz | 'branco')] */
 const ROSTER: [string, Record<number, string>][] = [
-  ["Ana Beatriz", {}],
-  ["Bruno Henrique", { 2: "int_mult", 3: "int_mult", 4: "int_mult" }],
-  ["Carla Souza", { 2: "int_mult", 3: "int_mult", 4: "int_mult", 5: "fracoes" }],
-  ["Davi Lucas", { 3: "eq2" }],
-  ["Eduarda Lima", { 2: "int_mult", 3: "int_mult" }],
-  ["Felipe Rocha", { 2: "int_mult", 3: "int_mult", 4: "int_mult", 1: "int_soma" }],
-  ["Gabriela Melo", { 3: "eq2", 4: "branco" }],
-  ["Heitor Alves", { 3: "int_mult", 4: "int_mult" }],
-  ["Isabela Nunes", { 5: "fracoes" }],
+  ["Henrique Alves", { 2: "int_mult", 3: "int_mult", 4: "int_mult" }],
   ["João Pedro", { 2: "int_mult", 3: "int_mult", 4: "int_mult" }],
-  ["Kauã Ferreira", { 2: "int_mult", 3: "int_mult", 4: "int_mult" }],
-  ["Larissa Costa", { 5: "fracoes", 4: "branco" }],
+  ["Lucas Ferreira", { 5: "fracoes" }],
   ["Mateus Ribeiro", { 2: "int_mult", 4: "int_mult" }],
-  ["Nicole Araújo", { 5: "fracoes" }],
-  ["Otávio Martins", { 2: "int_mult", 3: "int_mult", 4: "int_mult" }],
-  ["Pietra Gomes", { 1: "int_soma" }],
+  ["Sofia Andrade", {}],
 ];
 
 /** aluno cuja prova é fotografada AO VIVO na demo */
@@ -257,7 +246,7 @@ export const STUDENT = Object.fromEntries(STUDENTS.map((a) => [a.id, a])) as Rec
 export type RosterEntry = { id: string; nome: string; iniciais: string; cor: string };
 
 /** alunos que fizeram provas anteriores mas NÃO entregaram esta */
-const AUSENTES = ["Rafael Dias"];
+const AUSENTES: string[] = [];
 
 /** todos os alunos que a turma já conhece, em ordem alfabética */
 export const TURMA_ROSTER: RosterEntry[] = [...ROSTER.map(([n]) => n), ...AUSENTES].map((nome, i) => {
@@ -360,13 +349,11 @@ export const groupOf = (st: Student) => GROUPS.find((g) => g.raiz === st.raiz) ?
 /* --------------------------- Turmas --------------------------- */
 
 export const TURMAS = [
-  { id: "2b", nome: "2º B", alunos: 16, turno: "Manhã", ultima: PROVA.titulo, ativa: true },
-  { id: "2a", nome: "2º A", alunos: 31, turno: "Manhã", ultima: "Prova 2 — Funções afins", ativa: false },
-  { id: "1c", nome: "1º C", alunos: 28, turno: "Tarde", ultima: "Prova 3 — Conjuntos", ativa: false },
+  { id: "2b", nome: "2º B", alunos: 5, turno: "Manhã", ultima: PROVA.titulo, ativa: true },
 ];
 
 /** progresso da prova atual (mock): total de alunos da turma, fotos batidas e provas corrigidas e revisadas */
-export const PROGRESSO = { alunos: 16, capturadas: 15, revisadas: 6 };
+export const PROGRESSO = { alunos: 5, capturadas: 4, revisadas: 2 };
 
 export type Pendente = {
   id: string;
@@ -381,9 +368,6 @@ export type Pendente = {
 /** correções ainda não terminadas (mock), da mais recente para a mais antiga; só a primeira tem dados reais na demo */
 export const PENDENTES: Pendente[] = [
   { id: PROVA.id, turma: PROVA.turma, titulo: "Prova 3", data: "26 nov", ...PROGRESSO },
-  { id: "prova-3-2a", turma: "2º A", titulo: "Prova 3", data: "25 nov", alunos: 31, capturadas: 30, revisadas: 25 },
-  { id: "prova-4-1c", turma: "1º C", titulo: "Prova 4", data: "22 nov", alunos: 28, capturadas: 20, revisadas: 3 },
-  { id: "diag-3a", turma: "3º A", titulo: "Diagnóstica", data: "20 nov", alunos: 29, capturadas: 10, revisadas: 0 },
 ];
 
 export type Avaliacao = {
@@ -398,8 +382,6 @@ export type Avaliacao = {
 /** avaliações já concluídas (mock) */
 export const ANTERIORES: Avaliacao[] = [
   { id: "prova-2b", titulo: "Prova 2 — Funções afins", turma: "2º B", data: "29 out 2026", href: "/avaliacao/prova-2b/mapa" },
-  { id: "prova-2a", titulo: "Prova 2 — Funções afins", turma: "2º A", data: "28 out 2026" },
-  { id: "prova-1c", titulo: "Prova 3 — Conjuntos", turma: "1º C", data: "21 out 2026" },
   { id: "diag-2b", titulo: "Diagnóstica — Frações", turma: "2º B", data: "12 ago 2026", href: "/avaliacao/diag-2b/mapa" },
 ];
 
@@ -496,22 +478,11 @@ export const PROVAS_CONCLUIDAS: Record<string, ProvaConcluida> = {
       fracoes: "Soma numeradores e denominadores",
     },
     [
-      ["Ana Beatriz", {}],
-      ["Bruno Henrique", { 1: P2.q1, 2: P2.q2 }],
-      ["Carla Souza", { 1: P2.q1, 2: P2.q2, 4: P2.q4 }],
-      ["Davi Lucas", { 3: P2.q3 }],
-      ["Eduarda Lima", { 1: P2.q1, 2: P2.q2 }],
-      ["Felipe Rocha", { 1: P2.q1, 2: P2.q2, 3: P2.q3 }],
-      ["Gabriela Melo", { 4: P2.q4 }],
-      ["Heitor Alves", { 1: P2.q1 }],
-      ["Isabela Nunes", { 4: P2.q4 }],
+      ["Henrique Alves", { 1: P2.q1 }],
       ["João Pedro", { 1: P2.q1, 2: P2.q2 }],
-      ["Kauã Ferreira", { 2: P2.q2 }],
-      ["Larissa Costa", { 4: P2.q4, 3: "branco" }],
+      ["Lucas Ferreira", { 4: P2.q4 }],
       ["Mateus Ribeiro", {}],
-      ["Nicole Araújo", { 4: P2.q4 }],
-      ["Otávio Martins", { 1: P2.q1, 2: P2.q2 }],
-      ["Pietra Gomes", { 3: P2.q3 }],
+      ["Sofia Andrade", { 3: P2.q3 }],
     ],
   ),
   "diag-2b": montarProvaConcluida(
@@ -532,22 +503,11 @@ export const PROVAS_CONCLUIDAS: Record<string, ProvaConcluida> = {
       nat_ops: "Erra múltiplos e divisões com números naturais",
     },
     [
-      ["Ana Beatriz", {}],
-      ["Bruno Henrique", { 1: D.q1f, 4: D.q4f }],
-      ["Carla Souza", { 1: D.q1f, 2: D.q2f, 4: D.q4f }],
-      ["Davi Lucas", { 1: D.q1n, 3: D.q3n }],
-      ["Eduarda Lima", { 4: D.q4f }],
-      ["Felipe Rocha", { 1: D.q1f, 4: D.q4f }],
-      ["Gabriela Melo", {}],
-      ["Heitor Alves", { 3: D.q3n }],
-      ["Isabela Nunes", { 1: D.q1f, 2: D.q2f, 4: D.q4f }],
+      ["Henrique Alves", { 3: D.q3n }],
       ["João Pedro", { 1: D.q1n, 3: D.q3n }],
-      ["Kauã Ferreira", { 4: D.q4f }],
-      ["Larissa Costa", { 1: D.q1f, 4: D.q4f }],
+      ["Lucas Ferreira", { 1: D.q1f, 4: D.q4f }],
       ["Mateus Ribeiro", { 2: D.q2f }],
-      ["Nicole Araújo", { 1: D.q1f, 2: D.q2f }],
-      ["Otávio Martins", { 3: D.q3n }],
-      ["Pietra Gomes", {}],
+      ["Sofia Andrade", {}],
     ],
   ),
 };
