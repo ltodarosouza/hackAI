@@ -1,141 +1,233 @@
 "use client";
 
-import { motion } from "motion/react";
-import { FileDown } from "lucide-react";
-import { GROUPS, PROVA, SERIES, SKILL, STUDENTS, groupOf, serieLabel } from "@/lib/data";
-import { Button, SectionTitle, cx, softSpring } from "@/components/ui";
+import Link from "next/link";
+import { useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { GROUPS, PROVA, SKILL, STUDENTS, groupOf, haQuanto, heatColor, serieLabel } from "@/lib/data";
+import { Button, SectionTitle, SkillChip, cx, softSpring, spring } from "@/components/ui";
+import { CRESCER, Conta, Ficha, POSTIT, PenCircle, assentou } from "@/components/mesa";
+
+// cores dos grupos vindas dos tokens atuais (a paleta mudou no design.md)
+const TONE_HEX = { pen: "var(--color-pen)", amber: "var(--color-amber)", brand: "var(--color-brand)", sage: "var(--color-sage)" } as const;
+const enter = (i: number) => ({ initial: { opacity: 0, y: 14 }, animate: { opacity: 1, y: 0 }, transition: { ...softSpring, delay: i * 0.06 } });
 
 export default function Relatorio() {
   const total = STUDENTS.length;
   const media = STUDENTS.reduce((a, s) => a + s.nota, 0) / total;
-
-  // lacunas por série-raiz
-  const porSerie = SERIES.map((sr) => ({
-    sr,
-    n: STUDENTS.filter((s) => s.raiz && SKILL[s.raiz].serie === sr).length,
-  })).reverse();
-  const maxSerie = Math.max(...porSerie.map((p) => p.n), 1);
   const antigos = STUDENTS.filter((s) => s.raiz && SKILL[s.raiz].serie !== "EM").length;
 
-  // por questão
-  const porQuestao = PROVA.questoes.map((q) => {
-    const erros = STUDENTS.map((s) => s.respostas.find((r) => r.q === q.n)!).filter((r) => r.status === "errada");
-    const causas: Record<string, number> = {};
-    erros.forEach((r) => (causas[r.skill!] = (causas[r.skill!] ?? 0) + 1));
-    const dom = Object.entries(causas).sort((a, b) => b[1] - a[1])[0];
-    return { q, erros: erros.length, dom };
-  });
+  const contRaiz: Record<string, number> = {};
+  STUDENTS.forEach((s) => s.raiz && (contRaiz[s.raiz] = (contRaiz[s.raiz] ?? 0) + 1));
+  const [topId, topN] = Object.entries(contRaiz).sort((a, b) => b[1] - a[1])[0];
 
   return (
+    // a mesa do professor: pontilhado na página inteira (design.md §11)
+    <div className="dotgrid min-h-[calc(100vh-69px)]">
     <div className="mx-auto max-w-[1080px] px-10 py-8 pb-28">
-      <SectionTitle eyebrow={`Relatório · ${PROVA.titulo}`} title="O que a nota não mostra">
-        <Button variant="soft" onClick={() => window.print()}>
-          <FileDown size={16} /> Exportar PDF
-        </Button>
+      <SectionTitle eyebrow={PROVA.titulo} title="Relatório">
+        <div className="no-print flex items-center gap-2">
+          <Button variant="soft" onClick={() => window.print()}>
+            Exportar PDF
+          </Button>
+        </div>
       </SectionTitle>
 
-      {/* manchete */}
-      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={softSpring} className="card mt-8 grid grid-cols-[1.4fr_1fr_1fr_1fr] divide-x divide-line">
-        <div className="p-7">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-pen">Causa principal</p>
-          <p className="mt-2 font-display text-[26px] font-medium leading-tight">
-            9 de 16 alunos travaram em <span className="text-pen">multiplicação de inteiros</span> (7º ano)
+      {/* três fichas presas com fita, caindo na mesa; a caneta circula a causa principal */}
+      <div className="mt-10 grid gap-x-5 gap-y-8 md:grid-cols-[1.5fr_1fr_1fr]">
+        <Ficha i={0} fita={POSTIT.amarelo} className="flex flex-col justify-between px-6 pb-5 pt-7">
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Causa principal</p>
+          <div className="mt-2">
+            <h2 className="font-display text-2xl font-medium leading-tight tracking-tight">{SKILL[topId].nome}</h2>
+            <p className="mt-1 font-hand text-[20px] leading-none text-pen">
+              {serieLabel(SKILL[topId].serie)}, {haQuanto(SKILL[topId].serie)}
+            </p>
+          </div>
+          {/* gap maior: o círculo de caneta passa um pouco da borda do número */}
+          <p className="mt-4 flex items-baseline gap-6 pl-1">
+            <span className="relative inline-block font-display text-[40px] font-medium leading-none tracking-tight text-pen">
+              <Conta valor={topN} atraso={assentou(0) - 0.35} />
+              {/* a caneta circula só depois que o número terminou de crescer */}
+              <PenCircle delay={assentou(0) + 1.2} />
+            </span>
+            <span className="text-sm text-ink-soft">de {total} alunos</span>
           </p>
-        </div>
-        <Kpi label="média da turma" value={media.toFixed(1).replace(".", ",")} />
-        <Kpi label="lacunas de anos anteriores" value={`${antigos}/${total}`} accent />
-        <Kpi label="grupos de recomposição" value={String(GROUPS.length)} />
-      </motion.div>
+        </Ficha>
 
-      <div className="mt-5 grid grid-cols-2 gap-5">
-        {/* por série */}
-        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 0.1 }} className="card p-7">
-          <p className="font-semibold">Onde está a raiz de cada aluno</p>
-          <p className="text-sm text-ink-soft">Série da habilidade que falta</p>
-          <div className="mt-6 flex h-[180px] items-end gap-4">
-            {porSerie.map(({ sr, n }, i) => (
-              <div key={sr} className="flex flex-1 flex-col items-center gap-2">
-                <span className="font-display text-lg tabular-nums">{n}</span>
-                <motion.div
-                  className={cx("w-full rounded-t-xl rounded-b-md", sr === "EM" ? "bg-brand" : n === maxSerie ? "bg-pen" : "bg-heat-2")}
-                  initial={{ height: 0 }}
-                  animate={{ height: `${Math.max(4, (n / maxSerie) * 130)}px` }}
-                  transition={{ type: "spring", stiffness: 120, damping: 18, delay: 0.3 + i * 0.07 }}
-                />
-                <span className="text-xs text-ink-faint">{sr === "EM" ? "Atual" : sr}</span>
-              </div>
-            ))}
-          </div>
-        </motion.div>
+        <Ficha i={1} fita={POSTIT.azul} className="px-6 pb-5 pt-7">
+          <p className="font-display text-[40px] font-medium leading-none tracking-tight">
+            <Conta valor={media} casas={1} atraso={assentou(1) - 0.35} />
+          </p>
+          <p className="mt-3 text-sm leading-snug text-ink-soft">média da turma</p>
+        </Ficha>
 
-        {/* grupos */}
-        <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 0.15 }} className="card p-7">
-          <p className="font-semibold">Grupos e próximos passos</p>
-          <div className="mt-4 flex flex-col divide-y divide-line">
-            {GROUPS.map((g) => {
-              const n = STUDENTS.filter((s) => groupOf(s).id === g.id).length;
-              return (
-                <div key={g.id} className="flex items-center justify-between py-3">
-                  <div>
-                    <p className="text-sm font-semibold">{g.titulo}</p>
-                    <p className="text-xs text-ink-soft">{g.atividade.titulo}</p>
-                  </div>
-                  <span className="rounded-full bg-paper-deep px-2.5 py-1 text-xs font-semibold tabular-nums">{n} alunos</span>
-                </div>
-              );
-            })}
-          </div>
-        </motion.div>
+        <Ficha i={2} fita={POSTIT.amarelo} className="px-6 pb-5 pt-7">
+          <p className="font-display text-[40px] font-medium leading-none tracking-tight">
+            <Conta valor={antigos} atraso={assentou(2) - 0.35} />
+            <span className="text-2xl text-ink-faint">/{total}</span>
+          </p>
+          <p className="mt-3 text-sm leading-snug text-ink-soft">com lacuna de anos anteriores</p>
+        </Ficha>
       </div>
 
-      {/* por questão */}
-      <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ ...softSpring, delay: 0.2 }} className="card mt-5 overflow-hidden">
-        <div className="grid grid-cols-[60px_1fr_180px_1fr] gap-4 border-b border-line bg-paper-deep/50 px-7 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-ink-faint">
-          <span>Q</span>
-          <span>Conteúdo cobrado</span>
-          <span>Erros</span>
-          <span>Causa dominante</span>
-        </div>
-        {porQuestao.map(({ q, erros, dom }, i) => (
-          <div key={q.n} className="grid grid-cols-[60px_1fr_180px_1fr] items-center gap-4 border-b border-line px-7 py-4 last:border-0">
-            <span className="font-display text-xl">Q{q.n}</span>
-            <div>
-              <p className="text-sm font-medium">{SKILL[q.skill].nome}</p>
-              <p className="font-mono text-[11px] text-ink-faint">{q.enunciado}</p>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="h-2 flex-1 overflow-hidden rounded-full bg-paper-deep">
-                <motion.div
-                  className="h-full rounded-full bg-pen"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${(erros / total) * 100}%` }}
-                  transition={{ type: "spring", stiffness: 100, damping: 20, delay: 0.4 + i * 0.06 }}
-                />
-              </div>
-              <span className="w-10 text-right text-sm tabular-nums">{Math.round((erros / total) * 100)}%</span>
-            </div>
-            <div className="text-sm">
-              {dom ? (
-                <>
-                  <span className="font-medium">{SKILL[dom[0]].nome}</span>
-                  <span className="text-ink-faint"> · {SKILL[dom[0]].serie === "EM" ? "atual" : serieLabel(SKILL[dom[0]].serie)}</span>
-                </>
-              ) : (
-                <span className="text-ink-faint">—</span>
-              )}
-            </div>
-          </div>
-        ))}
-      </motion.div>
+      <div className="mt-8">
+        <Questoes total={total} />
+      </div>
+
+      <GruposBar />
+    </div>
     </div>
   );
 }
 
-function Kpi({ label, value, accent }: { label: string; value: string; accent?: boolean }) {
+/* --------------------------- anel de proporção --------------------------- */
+
+function Ring({
+  value,
+  color,
+  size,
+  stroke = 9,
+  atraso = 0.25,
+  children,
+}: {
+  value: number;
+  color: string;
+  size: number;
+  stroke?: number;
+  atraso?: number;
+  children?: React.ReactNode;
+}) {
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
   return (
-    <div className="flex flex-col justify-center p-7">
-      <p className={cx("font-display text-[40px] font-medium leading-none tabular-nums", accent && "text-pen")}>{value}</p>
-      <p className="mt-2 text-xs text-ink-faint">{label}</p>
-    </div>
+    <span className="relative inline-grid shrink-0 place-items-center" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="absolute inset-0 -rotate-90" aria-hidden>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke="#efefef" strokeWidth={stroke} />
+        <motion.circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          initial={{ strokeDashoffset: c }}
+          animate={{ strokeDashoffset: c * (1 - value) }}
+          // mesma curva e duração do número de dentro: anel e número crescem juntos
+          transition={{ duration: 1.8, ease: CRESCER, delay: atraso }}
+        />
+      </svg>
+      <span className="relative">{children}</span>
+    </span>
+  );
+}
+
+/* --------------------------- erros por questão --------------------------- */
+
+function Questoes({ total }: { total: number }) {
+  const dados = PROVA.questoes.map((q) => {
+    const erros = STUDENTS.map((s) => s.respostas.find((r) => r.q === q.n)!).filter((r) => r.status === "errada");
+    const causas: Record<string, number> = {};
+    erros.forEach((r) => (causas[r.skill!] = (causas[r.skill!] ?? 0) + 1));
+    const dom = Object.entries(causas).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    return { q, ratio: erros.length / total, dom };
+  });
+  const pior = dados.reduce((a, b) => (b.ratio > a.ratio ? b : a));
+  const [sel, setSel] = useState(pior.q.n);
+  const d = dados.find((x) => x.q.n === sel)!;
+
+  return (
+    <motion.div {...enter(3)} className="card p-7">
+      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Erros por questão</p>
+
+      <div role="tablist" aria-label="Questões" className="mt-5 flex justify-between gap-2">
+        {dados.map(({ q, ratio }, i) => {
+          const on = sel === q.n;
+          const atraso = 0.9 + i * 0.12; // um anel depois do outro, da esquerda para a direita
+          return (
+            <motion.button
+              key={q.n}
+              role="tab"
+              aria-selected={on}
+              aria-label={`Questão ${q.n}: ${Math.round(ratio * 100)}% de erro`}
+              whileTap={{ scale: 0.98 }}
+              transition={spring}
+              onClick={() => setSel(q.n)}
+              className={cx("flex flex-col items-center gap-2 rounded-xl px-1.5 pb-2 pt-1.5 transition-colors duration-200", on ? "bg-paper-deep" : "hover:bg-paper-deep/60")}
+            >
+              <Ring value={ratio} color={heatColor(Math.min(1, ratio * 1.6))} size={64} stroke={7} atraso={atraso}>
+                <span className="text-sm font-semibold">
+                  <Conta valor={Math.round(ratio * 100)} atraso={atraso} />%
+                </span>
+              </Ring>
+              <span className={cx("font-display text-base", on ? "text-ink" : "text-ink-faint")}>Q{q.n}</span>
+            </motion.button>
+          );
+        })}
+      </div>
+
+      <AnimatePresence mode="wait">
+        <motion.div
+          key={sel}
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={{ opacity: 0, y: -6 }}
+          transition={spring}
+          className="mt-5 flex min-h-[64px] flex-col gap-2 border-t border-line pt-4"
+        >
+          <p className="font-mono text-[13px] text-ink-soft">{d.q.enunciado}</p>
+          {d.dom ? (
+            <div className="flex items-center gap-2 text-sm text-ink-soft">
+              causa <SkillChip id={d.dom} />
+            </div>
+          ) : (
+            <span className="text-sm text-sage">Sem erros de raciocínio</span>
+          )}
+        </motion.div>
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+/* --------------------------- grupos (uma barra) --------------------------- */
+
+function GruposBar() {
+  const total = STUDENTS.length;
+  const partes = GROUPS.map((g) => ({ g, n: STUDENTS.filter((s) => groupOf(s).id === g.id).length }));
+
+  return (
+    <motion.div {...enter(5)} className="card mt-5 p-7">
+      <div className="flex items-center justify-between">
+        <p className="text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint">Grupos de recomposição</p>
+        <Link href={`/avaliacao/${PROVA.id}/grupos`} className="no-print text-sm font-semibold text-brand hover:underline">
+          Abrir grupos
+        </Link>
+      </div>
+
+      <div className="mt-5 flex h-4 gap-1 overflow-hidden rounded-full">
+        {partes.map(({ g, n }, i) => (
+          <motion.span
+            key={g.id}
+            className="h-full first:rounded-l-full last:rounded-r-full"
+            style={{ background: TONE_HEX[g.tom] }}
+            initial={{ width: 0 }}
+            animate={{ width: `${(n / total) * 100}%` }}
+            transition={{ duration: 1.8, ease: CRESCER, delay: 1.2 + i * 0.12 }}
+          />
+        ))}
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">
+        {partes.map(({ g, n }) => (
+          <div key={g.id} className="flex items-start gap-2.5">
+            <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: TONE_HEX[g.tom] }} />
+            <div>
+              <p className="text-sm font-semibold leading-tight">{g.titulo}</p>
+              <p className="mt-0.5 text-xs tabular-nums text-ink-faint">{n} alunos</p>
+            </div>
+          </div>
+        ))}
+      </div>
+    </motion.div>
   );
 }

@@ -19,7 +19,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
 
 function Workspace({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { prontos, status } = useDemo();
+  const { status } = useDemo();
   const recebidas = Object.values(status).filter((s) => s !== "aguardando").length;
 
   return (
@@ -43,7 +43,6 @@ function Workspace({ children }: { children: React.ReactNode }) {
           </div>
           <div className="hidden items-center gap-5 text-sm md:flex">
             <Meter label="recebidas" value={recebidas} total={STUDENTS.length} color="#2b3a8c" />
-            <Meter label="corrigidas" value={prontos.length} total={STUDENTS.length} color="#4f9474" />
           </div>
         </div>
 
@@ -51,15 +50,17 @@ function Workspace({ children }: { children: React.ReactNode }) {
 
       <motion.div
         key={path}
-        initial={{ opacity: 0, y: 10 }}
+        // troca de aba: fade curto com deslocamento mínimo (sem quique)
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ type: "spring", stiffness: 220, damping: 28 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
         className="flex-1"
       >
         {children}
       </motion.div>
 
-      <ProcessingRail />
+      {/* em Grupos e Relatório a fila cobria o conteúdo */}
+      <ProcessingRail hidden={path.endsWith("/grupos") || path.endsWith("/relatorio")} />
     </div>
   );
 }

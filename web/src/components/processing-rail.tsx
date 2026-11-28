@@ -7,11 +7,12 @@ import { PROVA, STUDENTS } from "@/lib/data";
 import { Avatar, StatusRing, spring, statusMeta } from "./ui";
 
 /** faixa inferior: provas na fila em qualquer aba */
-export function ProcessingRail() {
+export function ProcessingRail({ hidden }: { hidden?: boolean }) {
   const { status, turmaIniciada, prontos } = useDemo();
   const busy = Object.values(status).some((s) => s === "lendo" || s === "corrigindo");
-  // some quando a turma inteira termina, para não cobrir o conteúdo
-  const visible = busy || (turmaIniciada && prontos.length < STUDENTS.length);
+  const naFila = turmaIniciada && Object.values(status).some((s) => s === "recebida");
+  // só enquanto há prova sendo processada: parada esperando foto, ela cobriria o conteúdo à toa
+  const visible = !hidden && (busy || naFila);
   const atual = STUDENTS.find((s) => status[s.id] === "lendo" || status[s.id] === "corrigindo");
 
   return (
