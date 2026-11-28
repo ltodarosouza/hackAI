@@ -39,7 +39,30 @@ export type CorrecaoProva = {
   roteiro: unknown[];
 };
 
+/** Reduz fotos grandes antes do envio para caber no limite de requisição. */
+export async function reduzirFoto(foto: Blob): Promise<Blob> {
+  try {
+    const bitmap = await createImageBitmap(foto);
+    try {
+      const escala = Math.min(1, 2000 / Math.max(bitmap.width, bitmap.height));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(bitmap.width * escala));
+      canvas.height = Math.max(1, Math.round(bitmap.height * escala));
+      const contexto = canvas.getContext("2d");
+      if (!contexto) return foto;
+      contexto.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      const reduzida = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+      return reduzida ?? foto;
+    } finally {
+      bitmap.close();
+    }
+  } catch {
+    return foto;
+  }
+}
+
 export async function enviarProva(foto: Blob, aluno?: string): Promise<CorrecaoProva> {
+  foto = await reduzirFoto(foto);
   const form = new FormData();
   if (typeof File !== "undefined" && foto instanceof File) {
     form.append("foto", foto);
