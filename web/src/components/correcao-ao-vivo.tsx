@@ -89,7 +89,7 @@ function caixaDoTrecho(texto: string, trecho: string | null, caixa: Caixa): Caix
 }
 
 /** Tudo o que deve estar desenhado agora, na ordem em que um professor faria. */
-function marcasDa(c: CorrecaoProva): Marca[] {
+function marcasDa(c: CorrecaoProva, replay = false): Marca[] {
   const marcas: Marca[] = [];
   for (const q of c.leitura.questoes) {
     const pagina = q.pagina ?? 0;
@@ -97,9 +97,10 @@ function marcasDa(c: CorrecaoProva): Marca[] {
     const id = `${pagina}-${q.n}`;
     const d = c.diagnosticos.find((x) => x.n === q.n && (x.pagina ?? 0) === pagina);
     const linhas = q.linhas.filter((l) => l.texto.trim());
+    if (replay) linhas.forEach((l) => marcas.push({ ...base, k: `leitura-${id}-${l.i}`, tipo: "leitura", caixa: l.caixa }));
     if (!d) {
       // lida, ainda não conferida: o agente está passando o marca-texto
-      linhas.forEach((l) => marcas.push({ ...base, k: `leitura-${id}-${l.i}`, tipo: "leitura", caixa: l.caixa }));
+      if (!replay) linhas.forEach((l) => marcas.push({ ...base, k: `leitura-${id}-${l.i}`, tipo: "leitura", caixa: l.caixa }));
       continue;
     }
     const ultima = linhas[linhas.length - 1];
@@ -467,21 +468,51 @@ type Props = {
   nome: string;
   highlightQ?: number | null;
   onHoverQ?: (q: number | null) => void;
+  onReplay?: (ativo: boolean, andamento?: string) => void;
 };
 
-export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: Props) {
+const CHAVE_CORRECOES_VISTAS = "raiz:correcao-vista";
+
+export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ, onReplay }: Props) {
   const reduzido = useReducedMotion();
   const estado = estadoDa(correcao);
   const paginas = paginasDa(correcao);
-  const marcas = useMemo(() => marcasDa(correcao), [correcao]);
+  const [sessao, setSessao] = useState<{ id: string; pronto: boolean; replay: boolean; vistas: string[] }>({ id: correcao.id, pronto: false, replay: false, vistas: [] });
+  const marcas = useMemo(() => marcasDa(correcao, sessao.id === correcao.id && sessao.replay), [correcao, sessao.id, sessao.replay]);
   const posicoes = useMemo(
     () => posicoesDosTextos(marcas, paginasDa(correcao).map((p) => p.largura / p.altura)),
     [marcas, correcao],
   );
 
-  // Aberta já pronta: tudo aparece de uma vez, sem animação. Aberta durante a correção: fila.
-  const [vistas, setVistas] = useState<string[]>(() => (estado === "corrigindo" ? [] : marcas.map((m) => m.k)));
-  const iniciais = useRef(new Set(vistas));
+  const vistas = useMemo(() => sessao.id === correcao.id ? sessao.vistas : [], [sessao.id, sessao.vistas, correcao.id]);
+  const replay = sessao.id === correcao.id && sessao.replay;
+  const iniciais = useRef(new Set<string>());
+  useEffect(() => {
+    let assistidas: string[] = [];
+    try {
+      const valor: unknown = JSON.parse(window.localStorage.getItem(CHAVE_CORRECOES_VISTAS) ?? "[]");
+      if (Array.isArray(valor)) assistidas = valor.filter((id): id is string => typeof id === "string");
+    } catch { /* armazenamento indisponível ou inválido */ }
+    const deveReproduzir = estado === "pronta" && !assistidas.includes(correcao.id);
+    const iniciaisDaProva = deveReproduzir || estado === "corrigindo" ? [] : marcasDa(correcao).map((m) => m.k);
+    iniciais.current = new Set(iniciaisDaProva); // já vista: aparece pronta, sem animar cada traço
+    setSessao({ id: correcao.id, pronto: true, replay: deveReproduzir, vistas: iniciaisDaProva });
+    onReplay?.(deveReproduzir, deveReproduzir ? "Lendo a prova" : undefined);
+  // Inicializa uma vez por prova; atualizações do polling não reiniciam o replay.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [correcao.id]);
+  useEffect(() => {
+    if (sessao.id !== correcao.id || !sessao.pronto || !replay) return;
+    if (reduzido || marcas.every((m) => vistas.includes(m.k))) {
+      try {
+        const atuais = JSON.parse(window.localStorage.getItem(CHAVE_CORRECOES_VISTAS) ?? "[]");
+        const lista = Array.isArray(atuais) ? atuais.filter((id): id is string => typeof id === "string") : [];
+        if (!lista.includes(correcao.id)) window.localStorage.setItem(CHAVE_CORRECOES_VISTAS, JSON.stringify([...lista, correcao.id]));
+      } catch { /* armazenamento indisponível */ }
+      onReplay?.(false);
+      setSessao((s) => ({ ...s, replay: false, vistas: marcas.map((m) => m.k) }));
+    }
+  }, [correcao.id, marcas, onReplay, reduzido, replay, sessao.id, sessao.pronto, vistas]);
   const naFila = marcas.find((m) => !vistas.includes(m.k));
   const ultimaVista = useMemo(() => {
     for (let i = vistas.length - 1; i >= 0; i--) {
@@ -501,20 +532,20 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
       : RITMO[ultimaVista.tipo];
   const todas = marcas.map((m) => m.k).join("|");
   useEffect(() => {
-    if (!proxima) return;
+    if (!sessao.pronto || !proxima) return;
     if (reduzido) {
-      setVistas(todas.split("|"));
+      setSessao((s) => ({ ...s, vistas: todas.split("|") }));
       return;
     }
-    const t = setTimeout(() => setVistas((v) => (v.includes(proxima) ? v : [...v, proxima])), esperar);
+    const t = setTimeout(() => setSessao((s) => ({ ...s, vistas: s.vistas.includes(proxima) ? s.vistas : [...s.vistas, proxima] })), esperar);
     return () => clearTimeout(t);
-  }, [proxima, esperar, reduzido, todas]);
+  }, [proxima, esperar, reduzido, todas, sessao.pronto]);
 
   // Página que o agente está lendo agora ("Lendo a página 2" → 1).
   const lendo = estado === "corrigindo" && /^Lendo/.test(correcao.andamento ?? "")
     ? Math.max(0, Number(/página (\d+)/.exec(correcao.andamento ?? "")?.[1] ?? 1) - 1)
     : null;
-  const desenhando = estado === "corrigindo" || !!naFila;
+  const desenhando = estado === "corrigindo" || (sessao.pronto && !!naFila);
   const canetaSemPosicao = desenhando ? ultimaVista : undefined;
   // a caneta vai ao texto já empurrado para fora de quem colidiu
   const caneta = canetaSemPosicao && { ...canetaSemPosicao, pos: posicoes.get(canetaSemPosicao.k) };
@@ -566,7 +597,9 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
   }, [chaveCaneta, paginaDaCaneta, yCaneta, desenhando, reduzido]);
 
   const certas = correcao.diagnosticos.filter((d) => d.resultado === "certa").length;
-  const legenda = estado === "pronta"
+  const legenda = replay
+    ? (naFila?.tipo === "leitura" ? "Lendo a prova" : naFila ? `Conferindo a questão ${naFila.q}` : "Corrigindo")
+    : estado === "pronta"
     ? `Correção pronta · ${certas} de ${correcao.leitura.questoes.length} certas`
     : estado === "erro"
       ? "A correção parou"
@@ -579,7 +612,9 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
           const W = img.largura;
           const H = img.altura;
           const traco = Math.max(3, W * 0.0036);
-          const daPagina = marcas.filter((m) => m.pagina === k && vistas.includes(m.k));
+          // no replay, o marca-texto de uma questão some quando ela começa a ser corrigida (como ao vivo)
+          const corrigidas = new Set(marcas.filter((m) => m.tipo !== "leitura" && vistas.includes(m.k)).map((m) => `${m.pagina}-${m.q}`));
+          const daPagina = marcas.filter((m) => m.pagina === k && vistas.includes(m.k) && !(replay && m.tipo === "leitura" && corrigidas.has(`${m.pagina}-${m.q}`)));
           const anima = (m: Marca) => !reduzido && !iniciais.current.has(m.k);
           const apagada = (q: number) => highlightQ != null && q !== highlightQ && q !== -1;
           return (
@@ -781,7 +816,7 @@ export function CorrecaoAoVivo({ correcao, fotos, nome, highlightQ, onHoverQ }: 
           {paginas.length > 1 && <span className="font-normal text-ink-faint"> · {paginas.length} páginas</span>}
         </span>
         <span role="status" className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1 ${estado === "erro" ? "bg-amber-soft text-ink" : "bg-paper-deep text-ink-soft"}`}>
-          {estado === "corrigindo" && <Loader2 size={13} className="animate-spin" />}
+          {(estado === "corrigindo" || replay) && <Loader2 size={13} className="animate-spin" />}
           {legenda}
         </span>
       </figcaption>
