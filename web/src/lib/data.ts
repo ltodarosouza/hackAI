@@ -343,6 +343,9 @@ export const TURMAS = [
   { id: "1c", nome: "1º C", alunos: 28, turno: "Tarde", ultima: "Prova 3 — Conjuntos", ativa: false },
 ];
 
+/** progresso da prova atual (mock). A plataforma não conhece o total de alunos da turma: só fotos e revisões. */
+export const PROGRESSO = { capturadas: 15, revisadas: 6 };
+
 export type Avaliacao = {
   id: string;
   titulo: string;

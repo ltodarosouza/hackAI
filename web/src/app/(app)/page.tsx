@@ -3,23 +3,14 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ArrowRight, Camera, Check, ChevronRight, Plus } from "lucide-react";
-import { ANTERIORES, PROVA, TURMAS } from "@/lib/data";
+import { ArrowRight, Camera, ChevronRight, Plus } from "lucide-react";
+import { ANTERIORES, PROGRESSO, PROVA, TURMAS } from "@/lib/data";
 import { cx, softSpring } from "@/components/ui";
 
 const fadeUp = {
   hidden: { opacity: 0, y: 14 },
   show: (i: number) => ({ opacity: 1, y: 0, transition: { ...softSpring, delay: i * 0.07 } }),
 };
-
-/** passos da avaliação (iguais às abas do workspace); estado mockado da prova atual */
-const PASSOS = [
-  { label: "Captura", detalhe: "15/16", estado: "andamento" },
-  { label: "Correção", detalhe: "0/16", estado: "pendente" },
-  { label: "Mapa", detalhe: "", estado: "pendente" },
-  { label: "Grupos", detalhe: "", estado: "pendente" },
-  { label: "Relatório", detalhe: "", estado: "pendente" },
-] as { label: string; detalhe: string; estado: "concluido" | "andamento" | "pendente" }[];
 
 export default function Inicio() {
   const [turma, setTurma] = useState("todas");
@@ -72,53 +63,35 @@ export default function Inicio() {
         </Link>
       </motion.div>
 
-      {/* continuar de onde parou */}
+      {/* continuar de onde parou: só turma, prova, data, fotos tiradas e revisadas */}
       <motion.section initial="hidden" animate="show" custom={2} variants={fadeUp} className="mt-10">
         <h2 className="mb-3 font-display text-xl font-medium">Continuar de onde parou</h2>
-        <div className="card p-6">
-          <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="font-display text-xl font-medium">{PROVA.titulo}</p>
-              <p className="text-sm text-ink-soft">
-                Turma {PROVA.turma} · aplicada em {PROVA.data}
-              </p>
+        <div className="card p-7">
+          <p className="font-display text-4xl font-medium tracking-tight">Turma {PROVA.turma}</p>
+          <p className="mt-1 text-base text-ink-soft">
+            {PROVA.titulo} · {PROVA.data}
+          </p>
+
+          <div className="mt-7 grid grid-cols-2 gap-4">
+            <div className="rounded-2xl bg-paper-deep p-5">
+              <p className="font-display text-4xl font-medium tabular-nums">{PROGRESSO.capturadas}</p>
+              <p className="mt-1 text-base text-ink-soft">fotos tiradas</p>
             </div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-pen-soft px-3 py-1 text-xs font-semibold text-pen">
-              <span className="h-2 w-2 animate-pulse rounded-full bg-pen" /> Em andamento
-            </span>
+            <div className="rounded-2xl bg-paper-deep p-5">
+              <p className="font-display text-4xl font-medium tabular-nums">
+                {PROGRESSO.revisadas}
+                <span className="text-ink-faint"> de {PROGRESSO.capturadas}</span>
+              </p>
+              <p className="mt-1 text-base text-ink-soft">provas revisadas</p>
+            </div>
           </div>
 
-          <ol className="mt-6 flex items-center">
-            {PASSOS.map((p, i) => (
-              <li key={p.label} className="flex flex-1 items-center last:flex-none">
-                <div className="flex items-center gap-2">
-                  <span
-                    className={cx(
-                      "grid h-6 w-6 place-items-center rounded-full text-[11px] font-bold",
-                      p.estado === "andamento" ? "bg-ink text-white" : "bg-paper-deep text-ink-faint",
-                    )}
-                  >
-                    {p.estado === "concluido" ? <Check size={13} /> : i + 1}
-                  </span>
-                  <span className={cx("text-sm", p.estado === "andamento" ? "font-semibold text-ink" : "text-ink-faint")}>
-                    {p.label}
-                    {p.detalhe && <span className="ml-1.5 tabular-nums text-ink-soft">{p.detalhe}</span>}
-                  </span>
-                </div>
-                {i < PASSOS.length - 1 && <span className="mx-3 h-px flex-1 bg-line-strong" />}
-              </li>
-            ))}
-          </ol>
-
-          <div className="mt-6 flex items-center justify-between border-t border-line pt-5">
-            <p className="text-sm text-ink-soft">1 prova ainda não foi fotografada.</p>
-            <Link
-              href={`${base}/captura`}
-              className="inline-flex items-center gap-2 rounded-full bg-brand-soft px-4 py-2.5 text-sm font-semibold text-brand hover:bg-[#dde2f5]"
-            >
-              Continuar captura <ArrowRight size={16} />
-            </Link>
-          </div>
+          <Link
+            href={`${base}/correcao`}
+            className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-full bg-brand-soft px-6 text-base font-semibold text-brand hover:bg-[#dde2f5]"
+          >
+            Continuar revisão <ArrowRight size={18} />
+          </Link>
         </div>
       </motion.section>
 

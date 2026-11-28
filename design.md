@@ -216,6 +216,20 @@ Oito perguntas para revisar qualquer tela nova:
 7. **Acabamento** — nada é aleatório: todo espaçamento, tempo e alinhamento é uma escolha defensável.
 8. **Encanto** — consequência dos sete anteriores, não confete por cima. A emoção-alvo: *confiança tranquila*.
 
+### Quem usa: professor de escola pública, pouca fluência digital
+
+Esta é a régua mais forte do produto. Quando ela conflitar com qualquer outra seção, vale esta.
+
+- **Pouca informação, muita clareza.** Cada tela/cartão responde a uma pergunta. Se um dado não ajuda a decidir o próximo passo, não aparece.
+- **Só mostre o que a plataforma realmente sabe.** Ela não sabe quantos alunos a turma tem; sabe quantas fotos foram tiradas e quantas provas foram revisadas. Nunca exiba totais, "faltam N" ou percentuais inventados (ex.: "15/16"). O único denominador permitido é o que o sistema conta (revisadas **de** fotos tiradas).
+- **Linguagem do dia a dia**: "fotos tiradas", "provas revisadas", "Continuar revisão". Sem jargão (captura, diagnóstico, pipeline, status) e sem siglas.
+- **Texto grande**: nada abaixo de 16px (`text-base`) em cartões de ação; números em `font-display` bem grandes. `text-xs` fica só para metadados secundários, nunca para o essencial.
+- **Um botão por cartão, com verbo claro** e alvo ≥ 48px de altura.
+- **Sem steppers, badges de estado ou barras de pipeline na tela inicial.** O botão já leva ao passo certo; o professor não precisa entender as etapas.
+
+#### Cartão "Continuar de onde parou"
+Contém **apenas**: turma, nome da prova, data da prova, quantidade de fotos tiradas, quantidade de provas revisadas (“N de M”) e um botão "Continuar revisão". Nada além disso (sem total de alunos, sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
+
 ---
 
 ## 9. Acessibilidade (checklist)
