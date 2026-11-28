@@ -6,7 +6,6 @@ import { motion } from "motion/react";
 import { ChevronLeft } from "lucide-react";
 import { DemoProvider, useDemo } from "@/lib/demo-store";
 import { PROVA, TURMA_ROSTER } from "@/lib/data";
-import { ProcessingRail } from "@/components/processing-rail";
 import { spring } from "@/components/ui";
 
 export default function WorkspaceLayout({ children }: { children: React.ReactNode }) {
@@ -63,8 +62,6 @@ function Workspace({ children }: { children: React.ReactNode }) {
         {children}
       </motion.div>
 
-      {/* em Grupos e Relatório a fila cobria o conteúdo */}
-      <ProcessingRail hidden={path.endsWith("/grupos") || path.endsWith("/relatorio")} />
     </div>
   );
 }

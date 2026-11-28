@@ -53,7 +53,7 @@ export function Sidebar() {
       animate={{ width: collapsed ? 72 : 248 }}
       transition={reduce ? { duration: 0 } : spring}
       className={cx(
-        "no-print sticky top-0 hidden h-screen shrink-0 flex-col gap-6 overflow-x-hidden overflow-y-auto border-r border-line bg-paper/80 py-6 backdrop-blur lg:flex",
+        "no-print sticky top-0 hidden h-screen shrink-0 flex-col gap-6 overflow-x-hidden overflow-y-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden border-r border-line bg-paper/80 py-6 backdrop-blur lg:flex",
         collapsed ? "px-3" : "px-4",
       )}
     >

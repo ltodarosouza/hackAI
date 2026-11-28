@@ -69,7 +69,7 @@ function Correcao() {
   }, [loteAtivo, progresso, total]);
 
   return (
-    <div className="flex flex-col gap-5 px-4 py-6 pb-28 md:px-8">
+    <div className="flex flex-col gap-5 px-4 py-6 pb-16 md:px-8">
       <section aria-label="Provas enviadas" className="card overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
           <div>
@@ -80,7 +80,7 @@ function Correcao() {
           {total > 0 && <Button onClick={corrigirTurma} disabled={!pendentes || loteAtivo || !!corrigindoId}>Corrigir todas</Button>}
         </div>
         {total ? (
-          <div className="scroll-thin flex gap-1 overflow-x-auto px-3 py-2">
+          <div className="flex flex-wrap gap-1 px-3 py-2">
             {envios.map((envio) => {
               const st = statusEnvio(envio.id, envio.aluno.id);
               return (
@@ -143,7 +143,7 @@ function Correcao() {
           )}
         </section>
 
-        <aside className="h-fit xl:sticky xl:top-[150px]">
+        <aside className="h-fit">
           {selecionado && faseAtual === "recebida" && selecionado.correcao.pendente && (
             <div role="status" className="card mb-4 flex flex-col gap-2 p-5">
               <p className="text-sm font-semibold text-ink">Aguardando correção</p>
@@ -160,7 +160,7 @@ function Correcao() {
           {selecionado && (faseAtual === "lendo" || faseAtual === "corrigindo") && (
             <div className="card mb-4 flex flex-col gap-3 p-5">
               <p className="text-sm font-semibold text-ink">Correção do modelo</p>
-              <p className="inline-flex items-center gap-2 text-sm text-ink-soft"><Loader2 size={15} className="animate-spin" /> Corrigindo esta prova…</p>
+              <AgenteTrabalhando key={selecionado.id} inicioEm={corrigindoId === selecionado.id || corrigindoId === selecionado.aluno.id ? inicioEm : undefined} />
             </div>
           )}
           <AnimatePresence mode="wait">
@@ -184,6 +184,59 @@ function Correcao() {
         </aside>
       </div>
     </div>
+  );
+}
+
+/** o que o agente faz com a prova, em português do dia a dia (cerca de 1 minuto no total) */
+const PASSOS_AGENTE = [
+  "Endireitando a foto da folha",
+  "Lendo o nome no cabeçalho",
+  "Separando as questões",
+  "Lendo o raciocínio linha a linha",
+  "Refazendo cada conta do aluno",
+  "Procurando onde o raciocínio desviou",
+  "Ligando o erro à habilidade da BNCC",
+  "Escrevendo o diagnóstico",
+];
+const MS_POR_PASSO = 6500;
+
+/** O agente trabalhando: o passo de agora brilha, os anteriores ganham um ✓. */
+function AgenteTrabalhando({ inicioEm }: { inicioEm?: number }) {
+  const [inicio] = useState(() => inicioEm ?? Date.now());
+  const [agora, setAgora] = useState(() => Date.now());
+  useEffect(() => {
+    const iv = setInterval(() => setAgora(Date.now()), 500);
+    return () => clearInterval(iv);
+  }, []);
+  // o último passo fica brilhando até a correção voltar
+  const atual = Math.min(Math.floor(Math.max(agora - inicio, 0) / MS_POR_PASSO), PASSOS_AGENTE.length - 1);
+  const visiveis = PASSOS_AGENTE.slice(Math.max(0, atual - 3), atual + 1);
+  return (
+    <ul className="flex flex-col gap-1.5" aria-live="polite">
+      <AnimatePresence initial={false}>
+        {visiveis.map((texto) => {
+          const feito = PASSOS_AGENTE.indexOf(texto) < atual;
+          return (
+            <motion.li
+              key={texto}
+              layout="position"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: feito ? 0.55 : 1, y: 0 }}
+              exit={{ opacity: 0, transition: { duration: 0.15 } }}
+              transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className="flex items-center gap-2 text-sm"
+            >
+              {feito ? (
+                <Check size={14} strokeWidth={3} className="shrink-0 text-sage" />
+              ) : (
+                <Loader2 size={14} className="shrink-0 animate-spin text-brand" />
+              )}
+              <span className={feito ? "text-ink-soft" : "shimmer font-medium"}>{texto}{feito ? "" : "…"}</span>
+            </motion.li>
+          );
+        })}
+      </AnimatePresence>
+    </ul>
   );
 }
 
