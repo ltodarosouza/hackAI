@@ -248,6 +248,32 @@ export const STUDENTS: Student[] = ROSTER.map(([nome, erros], i) => {
 
 export const STUDENT = Object.fromEntries(STUDENTS.map((a) => [a.id, a])) as Record<string, Student>;
 
+/* ------------------- Lista de chamada da turma ------------------- */
+
+export type RosterEntry = { numero: number; id: string; nome: string; iniciais: string; cor: string };
+
+/** alunos matriculados que NÃO entregaram prova (faltaram) */
+const AUSENTES = ["Rafael Dias"];
+
+/** a turma inteira, na ordem da lista de chamada */
+export const TURMA_ROSTER: RosterEntry[] = [...ROSTER.map(([n]) => n), ...AUSENTES].map((nome, i) => {
+  const partes = nome.split(" ");
+  return {
+    numero: i + 1,
+    id: slug(nome),
+    nome,
+    iniciais: (partes[0][0] + (partes[1]?.[0] ?? "")).toUpperCase(),
+    cor: AVATAR_CORES[i % AVATAR_CORES.length],
+  };
+});
+
+/** lista de chamada "lida" da foto no cadastro de turma (demo) */
+export const CHAMADA_EXEMPLO = [
+  "Alice Monteiro", "Arthur Campos", "Beatriz Oliveira", "Caio Fernandes", "Clara Pires", "Daniel Moraes",
+  "Elisa Barros", "Enzo Cardoso", "Giovana Ramos", "Guilherme Teles", "Helena Duarte", "Igor Batista",
+  "Júlia Santana", "Lucas Prado", "Manuela Rezende", "Miguel Antunes", "Rafaela Lopes", "Theo Vasconcelos",
+];
+
 /* --------------------------- Grupos --------------------------- */
 
 export type Group = {

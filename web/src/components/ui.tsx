@@ -11,7 +11,7 @@ export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
 }
 
-export function Avatar({ st, size = 32, ring }: { st: Student; size?: number; ring?: string }) {
+export function Avatar({ st, size = 32, ring }: { st: Pick<Student, "nome" | "iniciais" | "cor">; size?: number; ring?: string }) {
   return (
     <span
       className="inline-grid shrink-0 place-items-center rounded-full font-semibold text-ink"

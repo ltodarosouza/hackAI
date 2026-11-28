@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { motion } from "motion/react";
-import { BookOpen, Home, LifeBuoy, Settings, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { BookOpen, Home, LifeBuoy, Menu, Settings, Users, X } from "lucide-react";
 import { PROVA, TURMAS } from "@/lib/data";
 import { cx, spring } from "./ui";
 
@@ -24,6 +25,65 @@ export function Logo() {
 }
 
 export function Sidebar() {
+  return (
+    <aside className="no-print sticky top-0 hidden h-screen w-[248px] shrink-0 flex-col gap-8 border-r border-line bg-paper/80 px-4 py-6 backdrop-blur lg:flex">
+      <SidebarContent pillId="nav-pill" />
+    </aside>
+  );
+}
+
+/** celular/tablet: barra no topo com menu em gaveta */
+export function MobileBar() {
+  const path = usePathname();
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [path]);
+
+  return (
+    <div className="no-print lg:hidden">
+      <div className="flex items-center justify-between border-b border-line bg-paper px-4 py-3">
+        <Logo />
+        <button
+          onClick={() => setOpen(true)}
+          aria-label="Abrir menu"
+          className="grid h-10 w-10 place-items-center rounded-full border border-line bg-surface text-ink-soft"
+        >
+          <Menu size={19} />
+        </button>
+      </div>
+      <AnimatePresence>
+        {open && (
+          <>
+            <motion.div
+              className="fixed inset-0 z-[70] bg-ink/30"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setOpen(false)}
+            />
+            <motion.aside
+              initial={{ x: "-100%" }}
+              animate={{ x: 0 }}
+              exit={{ x: "-100%" }}
+              transition={spring}
+              className="fixed inset-y-0 left-0 z-[71] flex w-[280px] flex-col gap-8 overflow-y-auto bg-paper px-4 py-6 shadow-lift"
+            >
+              <button
+                onClick={() => setOpen(false)}
+                aria-label="Fechar menu"
+                className="absolute right-3 top-5 grid h-9 w-9 place-items-center rounded-full text-ink-faint hover:bg-paper-deep"
+              >
+                <X size={18} />
+              </button>
+              <SidebarContent pillId="nav-pill-mobile" />
+            </motion.aside>
+          </>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function SidebarContent({ pillId }: { pillId: string }) {
   const path = usePathname();
   const nav = [
     { href: "/", label: "Início", icon: Home },
@@ -32,7 +92,7 @@ export function Sidebar() {
   ];
 
   return (
-    <aside className="no-print sticky top-0 flex h-screen w-[248px] shrink-0 flex-col gap-8 border-r border-line bg-paper/80 px-4 py-6 backdrop-blur">
+    <>
       <div className="px-2">
         <Logo />
       </div>
@@ -51,7 +111,7 @@ export function Sidebar() {
             >
               {active && (
                 <motion.span
-                  layoutId="nav-pill"
+                  layoutId={pillId}
                   className="absolute inset-0 rounded-xl bg-surface shadow-card"
                   transition={spring}
                 />
@@ -97,6 +157,6 @@ export function Sidebar() {
           </div>
         </div>
       </div>
-    </aside>
+    </>
   );
 }

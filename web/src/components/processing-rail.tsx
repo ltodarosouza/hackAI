@@ -22,10 +22,10 @@ export function ProcessingRail() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 90, opacity: 0 }}
           transition={spring}
-          className="no-print pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center pl-[248px]"
+          className="no-print pointer-events-none fixed inset-x-0 bottom-5 z-40 flex justify-center px-4 lg:pl-[248px]"
         >
           <div className="pointer-events-auto flex items-center gap-5 rounded-full border border-line bg-surface/90 py-2 pl-5 pr-3 shadow-lift backdrop-blur-md">
-            <div className="w-[190px] text-sm leading-tight">
+            <div className="w-[190px] shrink-0 text-sm leading-tight">
               <AnimatePresence mode="wait">
                 <motion.div
                   key={atual?.id ?? "fim"}
@@ -52,7 +52,7 @@ export function ProcessingRail() {
                 </motion.div>
               </AnimatePresence>
             </div>
-            <div className="flex items-center -space-x-1.5">
+            <div className="hidden items-center -space-x-1.5 md:flex">
               {STUDENTS.map((s) => (
                 <Link key={s.id} href={`/avaliacao/${PROVA.id}/correcao?aluno=${s.id}`}>
                   <motion.span
