@@ -30,6 +30,8 @@ type DemoState = {
   reais: Record<string, Student>;
   fotos: Record<string, string>;
   erroEnvio: string | null;
+  /** Foto salva na plataforma, mas sem correção (ex.: backend sem chave da IA). */
+  avisoEnvio: string | null;
   podeReenviar: boolean;
   idParaReenviar: string | null;
   enviarFoto: (foto: Blob, id?: string) => Promise<void>;
@@ -98,6 +100,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [reais, setReais] = useState<Record<string, Student>>({});
   const [fotos, setFotos] = useState<Record<string, string>>({});
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
+  const [avisoEnvio, setAvisoEnvio] = useState<string | null>(null);
   const [podeReenviar, setPodeReenviar] = useState(false);
   const [idParaReenviar, setIdParaReenviar] = useState<string | null>(null);
   const [naFila, setNaFila] = useState(0);
@@ -135,12 +138,25 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setStatus((s) => ({ ...s, [id]: "lendo" }));
     setChegou(id);
     setErroEnvio(null);
+    setAvisoEnvio(null);
     setPodeReenviar(false);
     setIdParaReenviar(null);
   }, []);
 
   const registrar = useCallback((slot: string, c: CorrecaoProva, envioId: string) => {
     if (ultimoEnvio.current[slot] !== envioId) return;
+    if (c.pendente) {
+      // A foto entrou na plataforma, mas não foi corrigida: fica como recebida.
+      const volta = reaisRef.current[slot] ? "pronta" : "recebida";
+      statusRef.current = { ...statusRef.current, [slot]: volta };
+      setStatus((s) => ({ ...s, [slot]: volta }));
+      setFotos((f) => ({ ...f, [slot]: urlResultado(c.imagem.arquivo) }));
+      setErroEnvio(null);
+      setAvisoEnvio(`Foto salva na plataforma, aguardando correção. ${c.pendente}`);
+      setPodeReenviar(false);
+      setIdParaReenviar(null);
+      return;
+    }
     // A leitura do cabeçalho pode mover a prova para o aluno identificado, como no fluxo da fila.
     const id = alunoPeloNome(c.leitura.aluno) ?? slot;
     if (id !== slot) {
@@ -163,6 +179,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setProntos((p) => (p.includes(id) ? p : [...p, id]));
     setUltimo(id);
     setErroEnvio(null);
+    setAvisoEnvio(null);
     setPodeReenviar(false);
     setIdParaReenviar(null);
   }, []);
@@ -264,6 +281,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setReais({});
     setFotos({});
     setErroEnvio(null);
+    setAvisoEnvio(null);
     setPodeReenviar(false);
     setIdParaReenviar(null);
     ultimoEnvio.current = {};
@@ -308,8 +326,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const value = useMemo(
-    () => ({ status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, idParaReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset }),
-    [status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, idParaReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset],
+    () => ({ status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, avisoEnvio, podeReenviar, idParaReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset }),
+    [status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, avisoEnvio, podeReenviar, idParaReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

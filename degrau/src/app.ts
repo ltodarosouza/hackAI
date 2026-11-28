@@ -24,7 +24,7 @@ import { PASTA_RESULTADOS } from "./config.ts";
 import { desempenhoProva, desempenhoTurma, historicoAluno, mapaAvaliacao } from "./desempenho.ts";
 import { ErroRespostaIA } from "./featherless.ts";
 import { montarTurma } from "./etapas/turma.ts";
-import { corrigirProva } from "./pipeline.ts";
+import { corrigirProva, provaPendente } from "./pipeline.ts";
 import { QuestaoAvaliacao } from "./schemas.ts";
 
 const TAMANHO_MAX_FOTO = 4 * 1024 * 1024;
@@ -107,7 +107,7 @@ app.get("/api/turmas/:id/desempenho", async (c) => {
   const turma = await lerTurma(c.req.param("id"));
   if (!turma) return naoAchou(c, "Turma");
   const [alunos, avaliacoes, provas] = await Promise.all([listarAlunos(turma.id), listarAvaliacoes(turma.id), listarProvas()]);
-  return c.json(desempenhoTurma(turma, alunos, avaliacoes, provas.filter((p) => p.turmaId === turma.id)));
+  return c.json(desempenhoTurma(turma, alunos, avaliacoes, provas.filter((p) => p.turmaId === turma.id && !p.pendente)));
 });
 
 // ===========================================================================
@@ -117,7 +117,7 @@ app.get("/api/avaliacoes/:id", async (c) => {
   const av = await lerAvaliacao(c.req.param("id"));
   if (!av) return naoAchou(c, "Avaliação");
   const provas = (await listarProvas()).filter((p) => p.avaliacaoId === av.id);
-  return c.json({ ...av, provas: provas.map((p) => ({ id: p.id, alunoId: p.alunoId ?? null, aluno: p.aluno, degrau: p.degrau, criadaEm: p.criadaEm ?? null })) });
+  return c.json({ ...av, provas: provas.map((p) => ({ id: p.id, alunoId: p.alunoId ?? null, aluno: p.aluno, degrau: p.degrau, criadaEm: p.criadaEm ?? null, pendente: p.pendente ?? null })) });
 });
 
 /** O que o mapa da turma consome: desempenho por aluno, por questão e por degrau. */
@@ -126,7 +126,7 @@ app.get("/api/avaliacoes/:id/mapa", async (c) => {
   if (!av) return naoAchou(c, "Avaliação");
   const [turma, alunos, provas] = await Promise.all([lerTurma(av.turmaId), listarAlunos(av.turmaId), listarProvas()]);
   if (!turma) return naoAchou(c, "Turma");
-  return c.json(mapaAvaliacao(turma, av, alunos, provas.filter((p) => p.avaliacaoId === av.id)));
+  return c.json(mapaAvaliacao(turma, av, alunos, provas.filter((p) => p.avaliacaoId === av.id && !p.pendente)));
 });
 
 // ===========================================================================
@@ -136,7 +136,7 @@ app.get("/api/alunos/:id", async (c) => {
   const aluno = await lerAluno(c.req.param("id"));
   if (!aluno) return c.json({ erro: "Aluno não encontrado." }, 404);
   const [provas, avaliacoes] = await Promise.all([listarProvas(), listarAvaliacoes(aluno.turmaId)]);
-  return c.json(historicoAluno(aluno, provas.filter((p) => p.alunoId === aluno.id), avaliacoes));
+  return c.json(historicoAluno(aluno, provas.filter((p) => p.alunoId === aluno.id && !p.pendente), avaliacoes));
 });
 
 // ===========================================================================
@@ -157,8 +157,9 @@ app.post("/api/provas", async (c) => {
   if (alvo.alunoId && !(await lerAluno(alvo.alunoId))) return c.json({ erro: "Aluno não encontrado." }, 404);
 
   const id = `prova-${Date.now()}`;
+  const buffer = Buffer.from(await foto.arrayBuffer());
   try {
-    const correcao = await corrigirProva(Buffer.from(await foto.arrayBuffer()), id, alvo.nome, (e, d) => console.log(`[${id}] ${e} ${d ?? ""}`));
+    const correcao = await corrigirProva(buffer, id, alvo.nome, (e, d) => console.log(`[${id}] ${e} ${d ?? ""}`));
     if (usaBlob()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
     return c.json(await vincularProva(correcao, alvo));
   } catch (e) {
@@ -166,7 +167,16 @@ app.post("/api/provas", async (c) => {
     if (e instanceof ErroRespostaIA) console.error(`[${id}] ${e.name}: ${e.motivo}`);
     else console.error(e);
     const mensagem = (e as Error).message;
-    return c.json({ erro: mensagem.includes("FEATHERLESS_API_KEY") ? mensagem : "Não consegui corrigir esta prova: " + mensagem }, 500);
+    // A foto entra na plataforma mesmo assim, como prova pendente.
+    try {
+      const pendente = await provaPendente(buffer, id, alvo.nome, mensagem);
+      if (usaBlob()) await salvar(`resultados/${id}.jpg`, await fs.readFile(path.join(PASTA_RESULTADOS, `${id}.jpg`)), "image/jpeg");
+      return c.json(await vincularProva(pendente, alvo), 202);
+    } catch (e2) {
+      if (e2 instanceof ErroCadastro) throw e2;
+      console.error(e2);
+      return c.json({ erro: "Não consegui abrir esta imagem: " + (e2 as Error).message }, 400);
+    }
   }
 });
 
@@ -180,7 +190,7 @@ app.get("/api/provas", async (c) => {
       (!q.alunoId || p.alunoId === q.alunoId) &&
       (!q.semAluno || !p.alunoId),
   );
-  return c.json(provas.map((p) => ({ id: p.id, aluno: p.aluno, degrau: p.degrau, turmaId: p.turmaId ?? null, avaliacaoId: p.avaliacaoId ?? null, alunoId: p.alunoId ?? null, criadaEm: p.criadaEm ?? null })));
+  return c.json(provas.map((p) => ({ id: p.id, aluno: p.aluno, degrau: p.degrau, turmaId: p.turmaId ?? null, avaliacaoId: p.avaliacaoId ?? null, alunoId: p.alunoId ?? null, criadaEm: p.criadaEm ?? null, pendente: p.pendente ?? null })));
 });
 
 app.get("/api/provas/:id", async (c) => {

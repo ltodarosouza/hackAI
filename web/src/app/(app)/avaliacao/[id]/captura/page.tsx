@@ -22,7 +22,7 @@ export default function Page() {
 }
 
 function Captura() {
-  const { status, chegou, corrigirTurma, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
+  const { status, chegou, corrigirTurma, turmaIniciada, enviarFoto, enviarFotos, naFila, erroEnvio, avisoEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
   const router = useRouter();
   const params = useSearchParams();
   const alunoSelecionado = TURMA_ROSTER.find((aluno) => aluno.id === params.get("aluno"));
@@ -101,6 +101,7 @@ function Captura() {
             {alunoSelecionado && <p className="mt-1 text-xs text-ink-soft">Foto para {alunoSelecionado.nome}</p>}
             {!alunoSelecionado && naFila > 0 && <p className="mt-2 text-xs text-ink-faint">+{naFila} {naFila === 1 ? "foto" : "fotos"} na fila</p>}
             {erroEnvio && <p className="mt-2 text-xs text-pen">{erroEnvio}</p>}
+            {avisoEnvio && <p className="mt-2 text-xs text-ink-faint">{avisoEnvio}</p>}
             {podeReenviar && idParaReenviar === (alunoSelecionado?.id ?? LIVE_STUDENT_ID) && (
               <button onClick={() => tentarDeNovo(alunoSelecionado?.id)} className="mt-1 text-xs font-semibold text-ink underline">Tentar de novo</button>
             )}

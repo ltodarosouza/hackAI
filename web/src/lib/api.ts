@@ -37,6 +37,8 @@ export type CorrecaoProva = {
   degrau: DegrauId | null;
   resumo: string;
   roteiro: unknown[];
+  /** A foto chegou, mas a correção não rodou (motivo). */
+  pendente?: string;
 };
 
 /** Reduz fotos grandes antes do envio para caber no limite de requisição. */
