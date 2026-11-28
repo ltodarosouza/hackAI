@@ -31,7 +31,7 @@ const LARGURA_MENU = 264;
 
 export function Logo({ compact }: { compact?: boolean }) {
   return (
-    <Link href="/" aria-label="Raiz — Início" className={cx("flex items-center gap-2.5 rounded-xl", FOCUS)}>
+    <Link href="/" aria-label="Fatto — Início" className={cx("flex items-center gap-2.5 rounded-xl", FOCUS)}>
       <span className="relative grid h-9 w-9 place-items-center rounded-[12px] bg-ink text-white shadow-lift">
         {/* raiz: um nó com ramificações para baixo */}
         <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
@@ -40,7 +40,7 @@ export function Logo({ compact }: { compact?: boolean }) {
           <circle cx="14.5" cy="15.5" r="1.8" fill="#d9412f" />
         </svg>
       </span>
-      {!compact && <span className="font-display text-[22px] font-semibold tracking-tight">Raiz</span>}
+      {!compact && <span className="font-display text-[22px] font-semibold tracking-tight">Fatto</span>}
     </Link>
   );
 }

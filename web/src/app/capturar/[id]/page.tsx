@@ -124,7 +124,7 @@ export default function Capturar() {
       {/* topo */}
       <div className="relative z-10 flex items-center justify-between px-5 pb-3 pt-[max(env(safe-area-inset-top),16px)]">
         <div>
-          <p className="text-[11px] uppercase tracking-[0.14em] text-white/50">Raiz · Captura</p>
+          <p className="text-[11px] uppercase tracking-[0.14em] text-white/50">Fatto · Captura</p>
           <p className="text-sm font-semibold">
             {PROVA.titulo.split(" — ")[0]} · {PROVA.turma}
           </p>
