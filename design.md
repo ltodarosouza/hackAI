@@ -78,8 +78,8 @@ Quatro famílias, cada uma com função fixa (carregadas via `next/font` em [`la
 | `font-hand` | Caveat | **Somente** anotações "à mão" do professor/IA na prova |
 
 ### Escala em uso
-- Título de página: `font-display text-[28–32px] font-medium leading-tight tracking-tight` (Fraunces com `SOFT` em 0 — serifa firme, não arredondada)
-- Título de seção: `font-display text-[26px]` / `text-xl`
+- Título de página: `font-display text-2xl (24px) font-medium leading-tight tracking-tight` (Fraunces com `SOFT` em 0 — serifa firme, não arredondada)
+- Título de seção: `font-display text-lg` / `text-xl`; título de cartão: `text-xl`
 - Eyebrow: `text-xs font-semibold uppercase tracking-[0.14em] text-ink-faint`
 - Corpo: `text-sm` (14px); metadados `text-xs`
 - Código/BNCC: `font-mono text-[11px] tracking-tight`
@@ -90,7 +90,7 @@ Quatro famílias, cada uma com função fixa (carregadas via `next/font` em [`la
 - **Leading inversamente proporcional ao tamanho**: `leading-tight` em títulos, mais solto no corpo.
 - Hierarquia = **peso + tamanho + leading** juntos, não só tamanho.
 - Prefira `rem`/Tailwind a px fixos em espaçamento para respeitar o tamanho de texto do usuário.
-- Mínimo de ~11px apenas para metadados mono; texto de leitura nunca abaixo de 14px.
+- Mínimo de ~11px apenas para metadados mono; texto de leitura nunca abaixo de 14px. A interface é compacta: corpo e rótulos em `text-sm`, sem `text-base` em cartões.
 
 ---
 
@@ -135,7 +135,7 @@ Chrome flutuante usa `bg-… /80–90 + backdrop-blur` (sidebar `bg-paper/80`, b
 - **Proximidade = relação**: espaçamento menor entre itens relacionados, maior entre grupos. Para sub-grupos use padding/alinhamento, **não** cards dentro de cards.
 - **Separar grupos** com borda, mudança de fundo ou divisor — não só gap.
 - **Margens**: conteúdo (fundos, artes) pode ir até a borda; controles interativos ficam sempre recuados.
-- **Evite elementos full-width por padrão**; larguras fixas de referência: sidebar 248px.
+- **Evite elementos full-width por padrão**; larguras de referência: sidebar 248px; coluna de conteúdo da tela inicial `max-w-[820px]` com `px-8 py-8`; cartões com padding `p-5` e espaço entre cartões `gap-3`.
 - **Divulgação progressiva**: caminho comum primeiro, avançado um nível abaixo; sinalize que existe mais (visibilidade parcial, controle de expandir).
 - **Wayfinding**: toda tela responde a "onde estou? para onde posso ir? como saio?". Nunca prender o usuário.
 - **Rótulos específicos**: nomeie pelo conteúdo ("Avaliações", "Mapa"), não por guarda-chuvas vagos.
@@ -156,7 +156,7 @@ Fonte: [`ui.tsx`](web/src/components/ui.tsx), [`sidebar.tsx`](web/src/components
 | `StatusRing` | Anel de progresso por estado; pulso apenas em estados "ocupados". |
 | `SkillChip` | `pen` para habilidade-raiz, `ink` para neutra. Ponto + nome + série. |
 | `Bncc` | Código da habilidade em mono sobre `paper-deep`. |
-| `SegmentedBar` | Barra horizontal segmentada (estilo "janela de contexto"), **sem texto dentro**: segmentos em ordem (`sage` corrigidas/revisadas, `amber` fotos batidas ainda sem correção) e trilho cinza `line-strong` para o que falta. Sempre acompanhada de legenda com cor + nome + número (cor nunca é o único sinal); `role=img` com `aria-label`. |
+| `SegmentedBar` | Barra horizontal segmentada (estilo "janela de contexto"), **sem texto dentro**: barra fina (`h-1.5`, pontas arredondadas), segmentos em ordem (`brand` azul = corrigidas/revisadas, `orange` = fotos batidas ainda sem correção) e trilho cinza claro `#e2e2e2` para o que falta. Sempre acompanhada de legenda com cor + nome + número (cor nunca é o único sinal); `role=img` com `aria-label`. |
 | `Counter` | Número animado com `tabular-nums`. |
 | `SectionTitle` | Eyebrow + título display + ações à direita. |
 | `Logo` | Quadrado `ink` com nó e raízes; ponto vermelho = a raiz do erro. |
@@ -234,12 +234,12 @@ Esta é a régua mais forte do produto. Quando ela conflitar com qualquer outra 
 - **Pouca informação, muita clareza.** Cada tela/cartão responde a uma pergunta. Se um dado não ajuda a decidir o próximo passo, não aparece.
 - **Só mostre o que a plataforma realmente sabe.** Ela sabe o total de alunos da turma, quantas fotos foram batidas e quantas provas foram corrigidas e revisadas. Nunca exiba percentuais ou números inventados.
 - **Linguagem do dia a dia**: "fotos tiradas", "provas revisadas", "Continuar revisão". Sem jargão (captura, diagnóstico, pipeline, status) e sem siglas.
-- **Texto grande**: nada abaixo de 16px (`text-base`) em cartões de ação; números em `font-display` bem grandes. `text-xs` fica só para metadados secundários, nunca para o essencial.
-- **Um botão por cartão, com verbo claro** e alvo ≥ 48px de altura.
+- **Texto legível, não gigante**: nada abaixo de 14px (`text-sm`) em cartões de ação; títulos de cartão em `font-display text-xl`. `text-xs` fica só para metadados secundários, nunca para o essencial.
+- **Um botão por cartão, com verbo claro** e alvo ≥ 44px de altura.
 - **Sem steppers, badges de estado ou barras de pipeline na tela inicial.** O botão já leva ao passo certo; o professor não precisa entender as etapas.
 
 #### Cartão "Continuar de onde parou"
-Contém **apenas**: turma, nome da prova, data da prova, o botão "Continuar revisão", a `SegmentedBar` (verde = corrigidas e revisadas, amarelo = fotos batidas sem correção, cinza = alunos sem foto) e a legenda abaixo dela (Total de alunos, Fotos batidas, Corrigidas — cor + nome + número). Layout: turma/prova à esquerda e botão à direita na primeira linha; barra em toda a largura do cartão e legenda em linha embaixo; padding 24px. Nada além disso (sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
+Contém **apenas**: turma, nome da prova, data da prova, o botão "Continuar revisão", a `SegmentedBar` (azul = corrigidas e revisadas, laranja = fotos batidas sem correção, cinza = alunos sem foto) e a legenda abaixo dela (Total de alunos, Fotos batidas, Corrigidas — cor + nome + número). Layout: turma/prova à esquerda e botão à direita na primeira linha; barra em toda a largura do cartão e legenda em linha embaixo; cartões empilhados em coluna única; padding 20px. Nada além disso (sem etapas, sem selo "Em andamento"). Implementação: [`page.tsx`](web/src/app/(app)/page.tsx); dados mockados em `PROGRESSO` ([`data.ts`](web/src/lib/data.ts)).
 
 ---
 

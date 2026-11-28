@@ -140,7 +140,7 @@ export function SegmentedBar({
   label: string;
 }) {
   return (
-    <div role="img" aria-label={label} className="flex h-3.5 w-full gap-0.5 overflow-hidden rounded-sm bg-line-strong">
+    <div role="img" aria-label={label} className="flex h-1.5 w-full gap-0.5 overflow-hidden rounded-full bg-[#e2e2e2]">
       {segments.map((sg, i) => (
         <motion.div
           key={i}
