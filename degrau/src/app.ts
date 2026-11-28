@@ -64,12 +64,20 @@ app.get("/api/provas/:id", async (c) => {
 app.get("/api/turma", async (c) => c.json(montarTurma(c.req.query("nome") ?? "1º ano B", await jsonsSalvos())));
 
 if (usaBlob) {
-  app.get("/resultados/:arquivo", async (c) => {
-    const arquivo = c.req.param("arquivo");
-    if (path.basename(arquivo) !== arquivo) return c.notFound();
+  async function urlResultado(arquivo: string) {
+    if (path.basename(arquivo) !== arquivo) return null;
     const { blobs } = await list({ prefix: `resultados/${arquivo}`, limit: 100 });
     const blob = blobs.find((item) => item.pathname === `resultados/${arquivo}`);
-    return blob ? c.redirect(blob.url, 302) : c.notFound();
+    return blob?.url ?? null;
+  }
+
+  app.get("/resultados/:arquivo", async (c) => {
+    const url = await urlResultado(c.req.param("arquivo"));
+    return url ? c.redirect(url, 302) : c.notFound();
+  });
+  app.get("/api/resultados/:arquivo", async (c) => {
+    const url = await urlResultado(c.req.param("arquivo"));
+    return url ? c.redirect(url, 302) : c.notFound();
   });
 } else {
   app.use("/resultados/*", serveStatic({ root: path.relative(process.cwd(), PASTA_RESULTADOS), rewriteRequestPath: (p) => p.replace(/^\/resultados/, "") }));
