@@ -15,3 +15,7 @@ Execute os testes com `npm test`.
 
 A rota `POST /api/provas` recebe uma prova para correção.
 O `web/` conversa com o backend por meio de `DEGRAU_API_URL`.
+
+## Deploy na Vercel
+
+Crie um projeto Vercel com root directory `degrau/`, defina `FEATHERLESS_API_KEY` e conecte um Blob store ao projeto. No projeto Vercel do `web/`, defina `DEGRAU_API_URL` como a URL do backend.

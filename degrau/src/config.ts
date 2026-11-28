@@ -3,6 +3,7 @@
  * Para trocar um modelo, mude só aqui (ou defina a variável de ambiente no .env).
  */
 import path from "node:path";
+import os from "node:os";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
 
@@ -42,6 +43,8 @@ export const CANDIDATOS_VISAO = [
 /** Etapa 0: tamanho da imagem usada pelo modelo E pela tela. */
 export const LADO_MAIOR_PX = 2000;
 export const PASTA_PROVAS = path.join(RAIZ, "data", "provas"); //       fotos originais
-export const PASTA_RESULTADOS = path.join(RAIZ, "data", "resultados"); // imagens tratadas + JSON
+export const PASTA_RESULTADOS = process.env.VERCEL
+  ? path.join(os.tmpdir(), "degrau-resultados")
+  : path.join(RAIZ, "data", "resultados"); // imagens tratadas + JSON
 export const PASTA_EXEMPLOS = path.join(RAIZ, "data", "exemplos"); //     JSON de exemplo para o front
 export const PORTA = Number(process.env.PORT ?? 8787);
