@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ANTERIORES, PENDENTES, PROGRESSO, PROVA, PROVAS_CONCLUIDAS } from "@/lib/data";
+import { ANTERIORES, PENDENTES, PROGRESSO, PROVA } from "@/lib/data";
 import { softSpring } from "@/components/ui";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
-import { rotaProva, rotaProvaDemo, temProvaDemo } from "@/lib/rotas";
+import { rotaProvaDemo, temProvaDemo } from "@/lib/rotas";
 import { CONTAINER, CabecalhoTurma, TurmaNaoEncontrada, useTurmaDaUrl } from "./cabecalho";
 
 /* Provas de uma turma: a lista da página de avaliações, fixa nesta turma
@@ -72,28 +72,15 @@ export default function ProvasDaTurma() {
             </div>
           ))}
 
-          {anteriores.map((a) => {
-            const conteudo = (
-              <>
-                <div className="flex-1">
-                  <p className="text-sm font-medium">{a.titulo}</p>
-                  <p className="text-xs text-ink-faint">{a.data}</p>
-                </div>
-                <span className="rounded-xl bg-sage-soft px-2.5 py-0.5 text-xs font-medium text-sage">Concluída</span>
-                {PROVAS_CONCLUIDAS[a.id] && <span className="text-sm font-medium text-ink-soft">Ver diagnóstico</span>}
-              </>
-            );
-            // só as provas com dados na demo abrem o diagnóstico da turma
-            return PROVAS_CONCLUIDAS[a.id] ? (
-              <Link key={a.id} href={rotaProva(id, a.id, "mapa")} className="flex items-center gap-4 px-5 py-3.5 hover:bg-paper-deep/50">
-                {conteudo}
-              </Link>
-            ) : (
-              <div key={a.id} className="flex items-center gap-4 px-5 py-3.5">
-                {conteudo}
+          {anteriores.map((a) => (
+            <div key={a.id} className="flex items-center gap-4 px-5 py-3.5">
+              <div className="flex-1">
+                <p className="text-sm font-medium">{a.titulo}</p>
+                <p className="text-xs text-ink-faint">{a.data}</p>
               </div>
-            );
-          })}
+              <span className="rounded-xl bg-sage-soft px-2.5 py-0.5 text-xs font-medium text-sage">Concluída</span>
+            </div>
+          ))}
         </motion.div>
       )}
 

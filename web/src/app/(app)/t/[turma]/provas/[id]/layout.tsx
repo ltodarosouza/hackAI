@@ -6,7 +6,7 @@ import { useParams, usePathname, useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { DemoProvider, useDemo } from "@/lib/demo-store";
-import { PROVA, PROVAS_CONCLUIDAS, TURMA_ROSTER } from "@/lib/data";
+import { PROVA, TURMA_ROSTER } from "@/lib/data";
 import { useConta } from "@/lib/conta";
 import { ABAS_RESULTADO, PASSOS, TURMA_DA_PROVA, corDaTurma, rotaProva, rotaTurma, type EtapaProva } from "@/lib/rotas";
 import { cx, spring } from "@/components/ui";
@@ -41,10 +41,6 @@ function Workspace({ children }: { children: React.ReactNode }) {
   const recebidas = envios.length + simulados.length;
   const corrigidas = envios.filter((e) => status[e.id] === "pronta").length + simulados.filter((d) => status[d.id] === "pronta").length;
   const total = Math.max(TURMA_ROSTER.length, recebidas);
-  // prova já concluída: cabeçalho e contagens dela, não da prova em andamento
-  const concluida = PROVAS_CONCLUIDAS[id];
-  const prova = concluida?.prova ?? PROVA;
-  const n = concluida?.alunos.length;
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -70,14 +66,14 @@ function Workspace({ children }: { children: React.ReactNode }) {
                   Provas
                 </Link>
                 <ChevronRight size={12} aria-hidden />
-                <span>{prova.data}</span>
+                <span>{PROVA.data}</span>
               </nav>
-              <h1 className="truncate font-display text-lg font-medium tracking-tight md:text-xl">{prova.titulo}</h1>
+              <h1 className="truncate font-display text-lg font-medium tracking-tight md:text-xl">{PROVA.titulo}</h1>
             </div>
           </div>
           <div className="hidden items-center gap-5 text-sm md:flex">
-            <Meter label="recebidas" value={n ?? recebidas} total={n ?? total} color="#2b3a8c" />
-            <Meter label="corrigidas" value={n ?? corrigidas} total={n ?? total} color="#4f9474" />
+            <Meter label="recebidas" value={recebidas} total={total} color="#2b3a8c" />
+            <Meter label="corrigidas" value={corrigidas} total={total} color="#4f9474" />
           </div>
         </div>
 
