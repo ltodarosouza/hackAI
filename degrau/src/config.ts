@@ -38,6 +38,9 @@ export const MODELO_PLANO = process.env.DEGRAU_MODELO_PLANO ?? MODELO_RACIOCINIO
  */
 export const RACIOCINIO_TEXTO = (["low", "medium", "high"] as const).find((v) => v === process.env.DEGRAU_RACIOCINIO_TEXTO) ?? "low";
 
+/** Esforço de raciocínio do modelo de visão na leitura. Transcrever não pede muito raciocínio, e é a etapa mais lenta. */
+export const RACIOCINIO_VISAO = (["low", "medium", "high"] as const).find((v) => v === process.env.DEGRAU_RACIOCINIO_VISAO) ?? "low";
+
 /** Diagnóstico da turma – lê os padrões de erro da turma inteira. Mesmo modelo de raciocínio por padrão. */
 export const MODELO_DIAGNOSTICO = process.env.DEGRAU_MODELO_DIAGNOSTICO ?? MODELO_RACIOCINIO;
 

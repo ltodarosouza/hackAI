@@ -205,17 +205,26 @@ async function imagemLocal(arquivo: string) {
   return caminho;
 }
 
+/** Quantas provas esta instância corrige ao mesmo tempo (as outras esperam na fila). */
+const PROVAS_SIMULTANEAS = Math.max(1, Number(process.env.DEGRAU_PROVAS_SIMULTANEAS ?? 3));
+let rodando = 0;
+const esperando: (() => void)[] = [];
+
 /**
  * Roda o agente e salva cada avanço na prova. As gravações vão em fila (uma de cada vez)
  * e só trocam os campos da correção: um PATCH de vínculo no meio do caminho não se perde.
  */
-let filaDoAgente: Promise<void> = Promise.resolve();
-
-/** Uma prova por vez nesta instância: herança da Featherless, que limitava chamadas simultâneas. */
-function rodarCorrecao(base: CorrecaoProva, paginas: Pagina[]) {
-  const vez = filaDoAgente.then(() => corrigirESalvar(base, paginas));
-  filaDoAgente = vez.catch(() => {});
-  return vez;
+async function rodarCorrecao(base: CorrecaoProva, paginas: Pagina[]) {
+  // quem sai passa a vaga direto para o próximo da fila (sem abrir brecha para furar a fila)
+  if (rodando >= PROVAS_SIMULTANEAS) await new Promise<void>((liberar) => esperando.push(liberar));
+  else rodando++;
+  try {
+    return await corrigirESalvar(base, paginas);
+  } finally {
+    const proximo = esperando.shift();
+    if (proximo) proximo();
+    else rodando--;
+  }
 }
 
 async function corrigirESalvar(base: CorrecaoProva, paginas: Pagina[]) {

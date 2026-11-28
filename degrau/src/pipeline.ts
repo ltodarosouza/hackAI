@@ -137,8 +137,8 @@ export type AvancoCorrecao = Pick<CorrecaoProva, "leitura" | "conferencias" | "d
   Partial<Pick<CorrecaoProva, "estado" | "andamento" | "pendente">>;
 
 /**
- * Etapas 1 a 4, publicando cada avanço. As chamadas à IA são em sequência (a Featherless
- * limita chamadas simultâneas), na mesma ordem de um professor: página por página, questão por questão.
+ * Etapas 1 a 4, publicando cada avanço. As páginas são lidas em sequência; os diagnósticos das
+ * questões de uma página rodam em paralelo (o OpenRouter aguenta) e cada um aparece assim que fica pronto.
  */
 export async function corrigirAoVivo(paginas: Pagina[], publicar: (a: AvancoCorrecao) => Promise<void>, progresso: Progresso = () => {}) {
   const leitura: Leitura = { aluno: null, questoes: [], modelo: "" };
@@ -166,13 +166,14 @@ export async function corrigirAoVivo(paginas: Pagina[], publicar: (a: AvancoCorr
     const questoes = lida.questoes.map((q) => ({ ...q, pagina: k }));
     leitura.questoes.push(...questoes);
 
-    for (const q of questoes) {
-      const conf = conferir(q);
-      conferencias.push(conf);
+    const confs = questoes.map((q) => conferir(q));
+    conferencias.push(...confs);
+    await publicar(agora(questoes.length > 1 ? `Conferindo ${questoes.length} questões` : `Conferindo a questão ${questoes[0]?.n ?? ""}`));
+    await Promise.all(questoes.map(async (q, i) => {
       progresso("diagnosticar", `página ${k + 1}, questão ${q.n}`);
-      await publicar(agora(`Conferindo a questão ${q.n}`));
-      diagnosticos.push({ ...(await diagnosticar(q, conf)), pagina: k });
-    }
+      diagnosticos.push({ ...(await diagnosticar(q, confs[i])), pagina: k });
+      await publicar(agora(`Questão ${q.n} conferida`));
+    }));
   }
 
   if (leitura.questoes.length === 0) {

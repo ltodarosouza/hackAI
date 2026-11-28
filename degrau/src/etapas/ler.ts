@@ -3,7 +3,7 @@
  * Saída: texto literal de cada linha + caixa normalizada de 0 a 1.
  */
 import { lerPrompt } from "../prompts.ts";
-import { MODELO_VISAO } from "../config.ts";
+import { MODELO_VISAO, RACIOCINIO_VISAO } from "../config.ts";
 import { conversar, imagemDataUrl, pedirJson } from "../featherless.ts";
 import { Leitura, type Caixa } from "../schemas.ts";
 
@@ -30,7 +30,7 @@ export async function ler(imagem: string, largura: number, altura: number, model
   const bruto = await pedirJson("ler", () => conversar(modelo, PROMPT, [
     { type: "text", text: "Transcreva esta prova seguindo as regras. Responda só com o JSON." },
     { type: "image_url", image_url: { url } },
-  ], 32000, { json: true })); // o modelo de visão também pode pensar antes de responder: limite folgado
+  ], 32000, { json: true, raciocinio: RACIOCINIO_VISAO })); // o modelo de visão também pode pensar antes de responder: limite folgado
   return Leitura.parse({
     aluno: bruto.aluno ?? null,
     modelo,
