@@ -6,7 +6,7 @@
    ================================================================== */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { LIVE_STUDENT_ID, PROVA, STUDENTS } from "./data";
+import { LIVE_STUDENT_ID, PROVA, STUDENTS, TURMA_ROSTER } from "./data";
 import { STUDENT, type Student } from "./data";
 import { aoGuardarFotos, enviarProva, garantirVinculo, retirarFotosPendentes, urlResultado, type AvaliacaoDemo, type CorrecaoProva } from "./api";
 import { paraAluno } from "./adaptar";
@@ -31,12 +31,13 @@ type DemoState = {
   fotos: Record<string, string>;
   erroEnvio: string | null;
   podeReenviar: boolean;
+  idParaReenviar: string | null;
   enviarFoto: (foto: Blob, id?: string) => Promise<void>;
   /** envia várias fotos, uma de cada vez */
   enviarFotos: (fotos: Blob[]) => Promise<void>;
   /** quantas fotos ainda esperam na fila de envio */
   naFila: number;
-  tentarDeNovo: () => void;
+  tentarDeNovo: (id?: string) => void;
   receber: (id?: string) => void;
   corrigirTurma: () => void;
   reset: () => void;
@@ -70,6 +71,13 @@ export function alunoPeloNome(lido: string | null | undefined): string | null {
   return parecidos.length === 1 ? parecidos[0].id : null;
 }
 
+function alunoBase(id: string): Student | undefined {
+  const existente = STUDENT[id];
+  if (existente) return existente;
+  const roster = TURMA_ROSTER.find((aluno) => aluno.id === id);
+  return roster ? { ...roster, nota: 0, respostas: [], raiz: null, tipo: "domina" } : undefined;
+}
+
 export function novoEnvioId() {
   return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
     ? crypto.randomUUID()
@@ -91,6 +99,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   const [fotos, setFotos] = useState<Record<string, string>>({});
   const [erroEnvio, setErroEnvio] = useState<string | null>(null);
   const [podeReenviar, setPodeReenviar] = useState(false);
+  const [idParaReenviar, setIdParaReenviar] = useState<string | null>(null);
   const [naFila, setNaFila] = useState(0);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const turmaIniciadaRef = useRef(false);
@@ -127,11 +136,12 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setChegou(id);
     setErroEnvio(null);
     setPodeReenviar(false);
+    setIdParaReenviar(null);
   }, []);
 
   const registrar = useCallback((slot: string, c: CorrecaoProva, envioId: string) => {
     if (ultimoEnvio.current[slot] !== envioId) return;
-    // A foto entrou no lugar do aluno ao vivo; se o nome lido é de outro aluno da turma, ela vai para ele.
+    // A leitura do cabeçalho pode mover a prova para o aluno identificado, como no fluxo da fila.
     const id = alunoPeloNome(c.leitura.aluno) ?? slot;
     if (id !== slot) {
       const volta = antesDoEnvio.current[slot] ?? "aguardando";
@@ -141,7 +151,9 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       ultimoEnvio.current[id] = envioId;
       setChegou(id);
     }
-    const aluno = paraAluno(c, STUDENT[id]);
+    const base = alunoBase(id);
+    if (!base) return;
+    const aluno = paraAluno(c, base);
     const novasReais = { ...reaisRef.current, [id]: aluno };
     reaisRef.current = novasReais;
     setReais(novasReais);
@@ -152,6 +164,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setUltimo(id);
     setErroEnvio(null);
     setPodeReenviar(false);
+    setIdParaReenviar(null);
   }, []);
 
   const falhar = useCallback((id: string, msg: string, envioId: string, permitirReenvio = false) => {
@@ -160,22 +173,24 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     statusRef.current = { ...statusRef.current, [id]: proximo };
     setStatus((s) => ({ ...s, [id]: proximo }));
     setErroEnvio(msg);
-    setPodeReenviar(permitirReenvio && id === LIVE_STUDENT_ID);
+    setPodeReenviar(permitirReenvio);
+    setIdParaReenviar(permitirReenvio ? id : null);
   }, []);
 
-  const enviarFoto = useCallback(async (foto: Blob, id: string = LIVE_STUDENT_ID) => {
-    if (!STUDENT[id] || emEnvio.current.has(id)) return;
-    ultimaFoto.current[id] = foto;
-    emEnvio.current.add(id);
+  const enviarFoto = useCallback(async (foto: Blob, id?: string) => {
+    const slot = id ?? LIVE_STUDENT_ID;
+    if (!alunoBase(slot) || emEnvio.current.has(slot)) return;
+    ultimaFoto.current[slot] = foto;
+    emEnvio.current.add(slot);
     const envioId = novoEnvioId();
-    marcarEnviando(id, envioId);
+    marcarEnviando(slot, envioId);
     try {
       const vinculo = await garantirVinculo(AVALIACAO_DEMO);
-      registrar(id, await enviarProva(foto, { vinculo }), envioId);
+      registrar(slot, await enviarProva(foto, { vinculo }), envioId);
     } catch (e) {
-      falhar(id, e instanceof Error ? e.message : String(e), envioId, true);
+      falhar(slot, e instanceof Error ? e.message : String(e), envioId, true);
     } finally {
-      emEnvio.current.delete(id);
+      emEnvio.current.delete(slot);
     }
   }, [marcarEnviando, registrar, falhar]);
 
@@ -190,7 +205,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
       while (fila.current.length) {
         const foto = fila.current.shift()!;
         setNaFila(fila.current.length);
-        await enviarFoto(foto, LIVE_STUDENT_ID);
+        await enviarFoto(foto);
       }
     } finally {
       filaRodando.current = false;
@@ -208,10 +223,11 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     return aoGuardarFotos(consumir);
   }, [enviarFotos]);
 
-  const tentarDeNovo = useCallback(() => {
-    const foto = ultimaFoto.current[LIVE_STUDENT_ID];
-    if (podeReenviar && foto) void enviarFoto(foto, LIVE_STUDENT_ID);
-  }, [enviarFoto, podeReenviar]);
+  const tentarDeNovo = useCallback((id?: string) => {
+    const alvo = id ?? LIVE_STUDENT_ID;
+    const foto = ultimaFoto.current[alvo];
+    if (podeReenviar && idParaReenviar === alvo && foto) void enviarFoto(foto, id);
+  }, [enviarFoto, podeReenviar, idParaReenviar]);
 
   const receber = useCallback(
     (id: string = LIVE_STUDENT_ID) => {
@@ -249,6 +265,7 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
     setFotos({});
     setErroEnvio(null);
     setPodeReenviar(false);
+    setIdParaReenviar(null);
     ultimoEnvio.current = {};
     ultimaFoto.current = {};
     antesDoEnvio.current = {};
@@ -291,8 +308,8 @@ export function DemoProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const value = useMemo(
-    () => ({ status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset }),
-    [status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset],
+    () => ({ status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, idParaReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset }),
+    [status, prontos, ultimo, chegou, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, idParaReenviar, enviarFoto, enviarFotos, naFila, tentarDeNovo, receber, corrigirTurma, reset],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

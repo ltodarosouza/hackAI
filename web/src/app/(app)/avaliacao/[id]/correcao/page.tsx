@@ -22,7 +22,7 @@ export default function Page() {
 function Correcao() {
   const params = useSearchParams();
   const router = useRouter();
-  const { status, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, tentarDeNovo } = useDemo();
+  const { status, turmaIniciada, reais, fotos, erroEnvio, podeReenviar, idParaReenviar, tentarDeNovo } = useDemo();
   const [hoverQ, setHoverQ] = useState<number | null>(null);
   const [vista, setVista] = useState<"corrigida" | "foto">("corrigida");
 
@@ -31,7 +31,7 @@ function Correcao() {
   const alunoDe = (id: string) => reais[id] ?? STUDENT[id];
   const st: Student | undefined = alunoDe(aluno.id);
   const s = status[aluno.id] ?? "aguardando";
-  const falhou = !!erroEnvio && st?.id === LIVE_STUDENT_ID && s === "aguardando";
+  const falhou = !!erroEnvio && st?.id === LIVE_STUDENT_ID && s === "aguardando" && idParaReenviar === LIVE_STUDENT_ID;
   const semProva = (s === "aguardando" && !falhou) || !st;
   const naoRealizada = semProva && turmaIniciada;
   const pronta = s === "pronta" && !!st;
@@ -120,7 +120,19 @@ function Correcao() {
           </div>
 
           {semProva ? (
-            <SemProva aluno={aluno} naoRealizada={naoRealizada} />
+            <>
+              <SemProva aluno={aluno} naoRealizada={naoRealizada} />
+              {s === "aguardando" && !falhou && (
+                <div className="mt-3 flex justify-center">
+                  <Link
+                    href={`/avaliacao/${PROVA.id}/captura?aluno=${aluno.id}`}
+                    className="inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-sm font-semibold text-white shadow-lift transition-colors hover:bg-[#2a2a2a]"
+                  >
+                    <Camera size={16} /> Enviar foto
+                  </Link>
+                </div>
+              )}
+            </>
           ) : (
             <div className="relative overflow-x-auto rounded-[28px] bg-paper-deep/70 px-3 py-6 md:px-6 md:py-10">
               <div className="min-w-[640px]">
@@ -136,7 +148,7 @@ function Correcao() {
           {falhou && (
             <div className="mt-3 flex justify-center">
               {podeReenviar ? (
-                <Button onClick={tentarDeNovo}>Tentar de novo</Button>
+                <Button onClick={() => tentarDeNovo(aluno.id)}>Tentar de novo</Button>
               ) : (
                 <Link href={`/avaliacao/${PROVA.id}/captura`}><Button>Enviar a foto de novo</Button></Link>
               )}
