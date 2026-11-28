@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { ANTERIORES, PROGRESSO, PROVA, TURMAS } from "@/lib/data";
+import { ANTERIORES, PROGRESSO, PROVA } from "@/lib/data";
+import { useConta } from "@/lib/conta";
 import { cx, softSpring } from "@/components/ui";
 
 export default function Avaliacoes() {
+  const turmas = useConta().conta?.turmas ?? [];
   const [turma, setTurma] = useState("todas");
   const anteriores = ANTERIORES.filter((a) => turma === "todas" || a.turma === turma);
   const mostrarAtual = turma === "todas" || turma === PROVA.turma;
@@ -21,7 +23,7 @@ export default function Avaliacoes() {
       >
         <h1 className="font-display text-3xl font-medium tracking-tight">Avaliações</h1>
         <div className="flex gap-1">
-          {[{ id: "todas", nome: "Todas" }, ...TURMAS].map((t) => {
+          {[{ id: "todas", nome: "Todas" }, ...turmas].map((t) => {
             const val = t.id === "todas" ? "todas" : t.nome;
             return (
               <button

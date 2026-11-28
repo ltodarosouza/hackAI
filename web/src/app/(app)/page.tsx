@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { Camera } from "lucide-react";
 import { PENDENTES, PROVA } from "@/lib/data";
 import { SegmentedBar, softSpring } from "@/components/ui";
+import { useConta } from "@/lib/conta";
 
 const MAX_VISIVEIS = 6;
 
@@ -18,6 +19,8 @@ const fadeUp = {
 };
 
 export default function Inicio() {
+  const { conta } = useConta();
+  const primeiroNome = conta?.nome.split(" ")[0];
   const visiveis = PENDENTES.slice(0, MAX_VISIVEIS);
   const base = `/avaliacao/${PROVA.id}`;
 
@@ -34,7 +37,7 @@ export default function Inicio() {
           Sexta-feira, 28 de novembro
         </p>
         <h1 className="font-display text-4xl font-medium leading-tight tracking-tight">
-          Bom dia, Ana Lúcia.{" "}
+          {primeiroNome ? `Bom dia, ${primeiroNome}.` : "Bom dia."}{" "}
           <span className="text-ink-soft">Vamos descobrir </span>
           <span className="relative inline-block">
             por quê

@@ -7,7 +7,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { QRCodeSVG } from "qrcode.react";
 import { Camera, Plus, Smartphone, Upload } from "lucide-react";
-import { PROVA, TURMAS } from "@/lib/data";
+import { PROVA } from "@/lib/data";
+import { alunosDaTurma, useConta } from "@/lib/conta";
 import { useCaptureUrl, useIsMobile } from "@/lib/use-mobile";
 import { Modal } from "./modal";
 import { Button, cx } from "./ui";
@@ -38,7 +39,9 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
   const url = useCaptureUrl(PROVA.id);
   const [etapa, setEtapa] = useState<"dados" | "qr">("dados");
   const [titulo, setTitulo] = useState(PROVA.titulo);
-  const [turma, setTurma] = useState(TURMAS[0].id);
+  const turmas = useConta().conta?.turmas ?? [];
+  const [escolhida, setTurma] = useState<string | null>(null);
+  const turma = escolhida ?? turmas[0]?.id;
 
   const fechar = () => {
     onClose();
@@ -70,7 +73,7 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
 
           <p className="mt-5 text-sm font-medium">Turma</p>
           <div className="mt-1.5 grid grid-cols-3 gap-2">
-            {TURMAS.map((t) => (
+            {turmas.map((t) => (
               <button
                 key={t.id}
                 onClick={() => setTurma(t.id)}
@@ -80,7 +83,7 @@ function NovaAvaliacaoModal({ open, onClose }: { open: boolean; onClose: () => v
                 )}
               >
                 <span className="block font-display text-lg font-medium leading-none">{t.nome}</span>
-                <span className={cx("text-[11px]", turma === t.id ? "text-white/70" : "text-ink-faint")}>{t.alunos} alunos</span>
+                <span className={cx("text-[11px]", turma === t.id ? "text-white/70" : "text-ink-faint")}>{alunosDaTurma(t) ? `${alunosDaTurma(t)} alunos` : "sem alunos ainda"}</span>
               </button>
             ))}
           </div>

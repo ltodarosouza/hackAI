@@ -10,7 +10,6 @@ import { PROVA, STUDENT, TURMA_ROSTER } from "@/lib/data";
 import { useCaptureUrl } from "@/lib/use-mobile";
 import { ExamThumb } from "@/components/exam-paper";
 import { NovaAvaliacaoButton } from "@/components/nova-avaliacao";
-import { NovaTurmaButton } from "@/components/nova-turma";
 import { Avatar, Button, StatusRing, cx, softSpring, spring, statusMeta } from "@/components/ui";
 
 export default function Captura() {
@@ -35,15 +34,11 @@ export default function Captura() {
         <h2 className="mt-1 font-display text-[24px] font-medium leading-tight tracking-tight">Da foto à correção em 4 passos</h2>
 
         <ol className="mt-6 flex flex-col">
-          <Passo n={1} titulo="Cadastre a turma" texto="Tire uma foto da lista de chamada. Os alunos e os números entram sozinhos.">
-            <NovaTurmaButton variant="ghost" className="-ml-3 mt-1" />
-          </Passo>
-
-          <Passo n={2} titulo="Crie a avaliação" texto="Escolha a turma e dê um nome à prova.">
+          <Passo n={1} titulo="Crie a avaliação" texto="Escolha a turma e dê um nome à prova.">
             <NovaAvaliacaoButton variant="soft" className="mt-2" />
           </Passo>
 
-          <Passo n={3} titulo="Fotografe as provas" texto="Uma foto por prova. O QR do cabeçalho identifica o aluno.">
+          <Passo n={2} titulo="Fotografe as provas" texto="Uma foto por prova. Ela é endireitada e lida na hora.">
             {/* celular: abre a câmera direto */}
             <Link
               href={`/capturar/${PROVA.id}`}
@@ -68,7 +63,9 @@ export default function Captura() {
             </button>
           </Passo>
 
-          <Passo n={4} titulo="Corrija a turma" texto="Quem não entregou fica como “prova não realizada”." last>
+          <Passo n={3} titulo="Confirme o aluno" texto="Lemos o nome no cabeçalho. Aluno novo entra na turma na hora; você só confirma se houver dúvida." />
+
+          <Passo n={4} titulo="Corrija a turma" texto="Quem já fez outras provas e não entregou esta fica como “prova não realizada”." last>
             <Button variant="primary" disabled={turmaIniciada} onClick={corrigir} className="mt-2 disabled:opacity-50">
               <Sparkles size={16} /> {turmaIniciada ? "Corrigindo turma…" : "Corrigir turma"}
             </Button>
@@ -154,7 +151,7 @@ export default function Captura() {
                   <div className="min-w-0 leading-tight">
                     <p className="truncate text-sm font-semibold">{a.nome}</p>
                     <p className="text-[11px] text-ink-faint">
-                      nº {a.numero} · {naoRealizada ? "Não realizada" : statusMeta(s).label}
+                      {naoRealizada ? "Não realizada" : statusMeta(s).label}
                     </p>
                   </div>
                 </div>
